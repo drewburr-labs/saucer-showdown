@@ -56,6 +56,12 @@ func _init() -> void:
 	_test_retry()
 	_test_pending()
 
+	_check(Updater.quote_cmd_args(PackedStringArray(["--headless", "--", "--relay=1.2.3.4"])) \
+			== " \"--headless\" \"--\" \"--relay=1.2.3.4\"", "relaunch arguments are quoted for cmd")
+	_check(Updater.quote_cmd_args(PackedStringArray(["--a", "100%"])) == "", "a % drops the arguments")
+	_check(Updater.quote_cmd_args(PackedStringArray(["C:\\dir\\"])) == "", "a trailing backslash drops the arguments")
+	_check(Updater.quote_cmd_args(PackedStringArray()) == "", "no arguments")
+
 	print("ALL TESTS PASSED" if _failed == 0 else "%d FAILED" % _failed)
 	_watchdog.stop()
 	quit(1 if _failed > 0 else 0)

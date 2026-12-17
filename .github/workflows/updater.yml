@@ -1,0 +1,103 @@
+name: Updater
+
+# Rehearses a real self-update on Linux and Windows: an old debug build finds a
+# newer one on a local feed, downloads it, installs it over itself and restarts
+# as the new build. On Windows it runs a second time with the old .exe held
+# open after the game quits, the way antivirus holds it, so the swap must wait.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/update/**"
+      - "scripts/main.gd"
+      - "tools/rehearse_update.sh"
+      - "export_presets.cfg"
+      - ".github/workflows/updater.yml"
+  pull_request:
+    paths:
+      - "scripts/update/**"
+      - "tools/rehearse_update.sh"
+      - ".github/workflows/updater.yml"
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore Godot and debug export templates
+        id: godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-windows-x86_64-debug
+
+      - name: Download Godot and debug export templates
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p ~/godot
+          unzip -q -j godot.zip -d ~/godot
+          mv ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          unzip -q -j templates.tpz \
+            templates/version.txt \
+            templates/linux_debug.x86_64 \
+            templates/windows_debug_x86_64.exe \
+            -d "$templates"
+          rm godot.zip templates.tpz
+
+      - name: Import the project
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Export old and new builds
+        run: tools/rehearse_update.sh build ~/godot/godot "$PWD/rehearsal"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-builds
+          path: rehearsal
+          retention-days: 3
+
+  rehearse:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-2022
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rehearsal-builds
+          path: rehearsal
+
+      - name: Update
+        run: |
+          chmod +x rehearsal/linux/*/saucer-showdown.x86_64
+          tools/rehearse_update.sh run rehearsal ${{ matrix.platform }}
+
+      - name: Update while the old .exe is locked
+        if: matrix.platform == 'windows'
+        run: tools/rehearse_update.sh run rehearsal windows lock

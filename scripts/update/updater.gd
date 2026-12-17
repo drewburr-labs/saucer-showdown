@@ -162,6 +162,30 @@ func check_pending(path: String) -> void:
 
 # ------------------------------------------------------------- pure helpers
 
+## The arguments this run was started with, user ones included, so the new
+## build starts the same way. Godot leaves --headless out of its list.
+static func relaunch_args() -> PackedStringArray:
+	var args := OS.get_cmdline_args()
+	if DisplayServer.get_name() == "headless" and not args.has("--headless"):
+		args.insert(0, "--headless")
+	var user := OS.get_cmdline_user_args()
+	if not user.is_empty():
+		args.append("--")
+		args.append_array(user)
+	return args
+
+
+## `args` quoted for the end of a line in a .cmd script, with a leading space;
+## empty if any can't be passed through cmd safely (then the game starts bare).
+static func quote_cmd_args(args: PackedStringArray) -> String:
+	var out := ""
+	for a in args:
+		if a.contains("\"") or a.contains("%") or a.ends_with("\\") or a.contains("\n") or a.contains("\r"):
+			return ""
+		out += " \"%s\"" % a
+	return out
+
+
 static func platform() -> String:
 	match OS.get_name():
 		"Windows":
@@ -315,7 +339,7 @@ func _install_in_place(exe: String) -> String:
 	var err := _unpack(_zip_path(), exe.get_base_dir(), exe.get_file())
 	if err != "":
 		return err
-	if OS.create_process(exe, OS.get_cmdline_args()) < 0:
+	if OS.create_process(exe, relaunch_args()) < 0:
 		return "installed, but couldn't restart; start the game again"
 	return ""
 
@@ -358,7 +382,7 @@ func _install_windows(exe: String) -> String:
 		":done",
 		"rmdir /S /Q \"%SRC%\"",
 		":launch",
-		"start \"\" \"%DST%\\%EXE%\"",
+		"start \"\" \"%DST%\\%EXE%\"" + quote_cmd_args(relaunch_args()),
 	]
 	var f := FileAccess.open(script, FileAccess.WRITE)
 	if f == null:

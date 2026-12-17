@@ -112,6 +112,7 @@ tools/
   make_sounds.gd       synthesises every sound in assets/sounds
   sim_trace.gd         plays fixed matches and writes the sim's checksums
   update_relay.sh      refreshes relay/ from a tag of drewburr-labs/game-relay, and fetches its server for test_net
+  rehearse_update.sh   exports an old and a new debug build and updates one to the other through a local feed
 tests/
   test_sim.gd          headless tests for every rule and win condition
   test_updater.gd      headless tests for version ordering and asset choice
@@ -247,7 +248,7 @@ A released build checks the repo's latest release when it starts, and again when
 - The releases must be publicly readable. While this repo is private the check gets a 404 and stays silent.
 - On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced. It retries for about 30 seconds while the old `.exe` stays locked (antivirus often holds it, especially in Downloads). If the restarted game isn't the version it installed, the HUD says the update failed instead of offering it again.
 
-To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for the button).
+To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for the button). `tools/rehearse_update.sh` does the whole thing: `build <godot> <dir>` exports debug builds stamped v0.0.1 and v0.0.2 for both platforms, and `run <dir> linux|windows` serves the new one on a local feed, starts the old one, and passes once the new build has replaced it and started. The Updater workflow runs it on Linux and Windows, and on Windows again with the old `.exe` held open after the game quits, as antivirus does.
 
 ## Known rough edges
 
