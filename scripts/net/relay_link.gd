@@ -52,7 +52,7 @@ func poll() -> Array:
 					out.append(["msg", ev[1], m])
 			"refused":
 				if ev[1] == RP.Refusal.OUTDATED:
-					out.append(["refused", "This version of the game can't use the relay. Update the game (F5)."])
+					out.append(["refused", "This version of the game can't use the relay. Update the game from the home screen."])
 				else:
 					out.append(["refused", ev[2]])
 				_closed = true

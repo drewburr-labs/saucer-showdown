@@ -54,7 +54,7 @@ Everyone keeps the unit they start the match with.
 - **Saucer damage:** a saucer takes 3 hits to bring down. It smokes after one and sparks after two; the bar beside its lives shows what's left. A fresh saucer is back to full.
 - **Saucer wrecks:** a downed saucer stays where it falls as a platform until its Overlord respawns.
 
-Other keys: Esc (or Start on a gamepad) opens the in-game menu (resume, restart, show controls, settings, back to the lobby or home), F1 controls, F3 hand Player 1's seat to a bot and watch (local games), F5 check for an update (and install it when one is offered; the home screen has a button for it too). Keyboard keys and gamepad buttons can be changed in Settings (every gamepad shares one set; the left stick always moves, and Start always opens the menu).
+Other keys: Esc (or Start on a gamepad) opens the in-game menu (resume, restart, show controls, settings, back to the lobby or home), F1 controls, F3 hand Player 1's seat to a bot and watch (local games). Keyboard keys and gamepad buttons can be changed in Settings (every gamepad shares one set; the left stick always moves, and Start always opens the menu).
 
 Every menu works with a gamepad alone: the d-pad or left stick moves between controls, A presses, B goes back, and LB / RB switch tabs in Settings. A on a text field (your name, a room code) opens an on-screen keyboard: X deletes, Y switches case, Start finishes and B cancels.
 
@@ -241,13 +241,13 @@ Publishing a GitHub release runs `.github/workflows/release.yml`. It stamps the 
 
 Use tags like `v0.2.0`. Running the workflow by hand from the Actions tab builds the same zips as an artifact without touching a release.
 
-A released build checks the repo's latest release when it starts, and again whenever you press F5 with nothing to install (the HUD says whether it is up to date). If that tag is newer than its own, the HUD offers the update; F5 then downloads the zip for the platform, checks it against the SHA-256 GitHub publishes for the asset, installs it over the running game and restarts. If that fails (say the release's builds are still being uploaded), F5 asks GitHub again and installs whatever it finds. Pre-releases and drafts are never offered.
+A released build checks the repo's latest release when it starts, and again whenever you press the update button on the home screen with nothing to install (it says whether the game is up to date). If that tag is newer than its own, the button offers the update; pressing it downloads the zip for the platform, checks it against the SHA-256 GitHub publishes for the asset, installs it over the running game and restarts. If that fails (say the release's builds are still being uploaded), pressing the button again asks GitHub again and installs whatever it finds. Pre-releases and drafts are never offered.
 
 - The check is off in the editor, in `dev` builds (anything not built by the workflow) and in builds exported with a `steam` feature tag, since Steam updates its own installs.
 - The releases must be publicly readable. While this repo is private the check gets a 404 and stays silent.
 - On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced.
 
-To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for F5).
+To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for the button).
 
 ## Known rough edges
 

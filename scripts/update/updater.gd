@@ -13,7 +13,8 @@ const EXE_NAMES := {"linux": "saucer-showdown.x86_64", "windows": "saucer-showdo
 const EXEC_PERMISSIONS := 0x1ED # rwxr-xr-x
 ## How long a one-off message ("You're up to date") stays on screen.
 const NOTE_MS := 5000
-## F5 within this long of a failure leaves the failure up rather than asking again.
+## Pressing the update button within this long of a failure leaves the failure
+## up rather than asking again.
 const RETRY_MS := 1000
 
 enum State { OFF, CHECKING, IDLE, AVAILABLE, DOWNLOADING, INSTALLING, FAILED }
@@ -26,8 +27,8 @@ var feed_url := "https://api.github.com/repos/%s/releases/latest" % RELEASES_REP
 
 var _asset := {} # the release asset for this platform
 var _auto := false
-var _manual := false # the current check was asked for with F5
-var _retry := false # install whatever the current check finds (F5 after a failure)
+var _manual := false # the current check was asked for with the update button
+var _retry := false # install whatever the current check finds (a retry after a failure)
 var _failed_at := -RETRY_MS * 100 # ticks of the last failed check or install
 var _note := ""
 var _note_until := 0
@@ -82,7 +83,7 @@ func install() -> void:
 		state = State.IDLE
 		_retry = true
 	if state == State.OFF or state == State.IDLE:
-		# Nothing known to install: F5 asks GitHub again and says what it found.
+		# Nothing known to install: ask GitHub again and says what it found.
 		if not enabled():
 			_say("Updates are off in this build (version %s)" % version)
 		else:
@@ -123,13 +124,13 @@ func status_text() -> String:
 		return _note
 	match state:
 		State.AVAILABLE:
-			return "Update %s is available  ·  F5 to install" % latest
+			return "Update %s is available  ·  install it from the home screen" % latest
 		State.DOWNLOADING:
 			return "Downloading %s…  %d%%" % [latest, int(progress() * 100.0)]
 		State.INSTALLING:
 			return "Installing %s, restarting…" % latest
 		State.FAILED:
-			return "Update failed: %s  ·  F5 to retry" % error
+			return "Update failed: %s" % error
 	return ""
 
 

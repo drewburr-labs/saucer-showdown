@@ -1315,8 +1315,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			else:
 				_seat(k1, 0, _local_idx())
 			_refresh_labels()
-		KEY_F5:
-			updater.install()
 
 
 func _exit_tree() -> void:

@@ -21,7 +21,7 @@ const HELP := [
 	["", ""],
 	["Win", "Shoot down the rival Overlord 3 times (3 hits each), bank 12 cows, or ride the tractor home."],
 	["", ""],
-	["", "F1 help  ·  F3 spectate bots (local)  ·  F5 update  ·  Esc menu"],
+	["", "F1 help  ·  F3 spectate bots (local)  ·  Esc menu"],
 ]
 
 ## Punctuation keys, which help reads better as the symbol than the name.

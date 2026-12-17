@@ -407,7 +407,7 @@ func _build_home() -> void:
 	buttons.add_child(UI.big_button("Play local", func() -> void: show_page("local")))
 	buttons.add_child(UI.big_button("Settings", func() -> void: _open_settings("home")))
 	buttons.add_child(UI.big_button("Quit", func() -> void: get_tree().quit()))
-	# What F5 does, for a gamepad: check, install, or retry a failed update.
+	# Checks for, installs, or retries a failed update: press it again to go on.
 	_update_btn = UI.button("", func() -> void:
 		if game.updater != null:
 			game.updater.install())
