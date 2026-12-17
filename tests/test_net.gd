@@ -66,7 +66,7 @@ class TwoDevices extends LocalInput:
 	func _read(device: String) -> Dictionary:
 		var s := _blank()
 		if device == "kb2":
-			s.merge({"move": Vector2.RIGHT, "jump": true, "swap": true, "join": true}, true)
+			s.merge({"move": Vector2.RIGHT, "jump": true, "join": true}, true)
 		return s
 
 

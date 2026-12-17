@@ -171,6 +171,9 @@ func _controls_tab() -> Control:
 		l.custom_minimum_size = Vector2(150, 0)
 		grid.add_child(l)
 		for device: String in DEVICES:
+			if not Settings.DEFAULT_KEYS[device].has(action):
+				grid.add_child(UI.label("", 15)) # e.g. Join: only Player 2's keyboard has one
+				continue
 			var id := "%s.%s" % [device, action]
 			var b := UI.button("")
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

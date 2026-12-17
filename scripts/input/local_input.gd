@@ -7,7 +7,7 @@ const Settings = preload("res://scripts/settings.gd")
 
 const DEVICES := ["kb1", "kb2", "pad0", "pad1", "pad2", "pad3"]
 ## A packet holds every device's state in InputFrame's 5-byte layout, with
-## SWAP and JOIN added to the button byte. It is what a machine sends the host.
+## JOIN added to the button byte. It is what a machine sends the host.
 const PACKET_BYTES := 6 * InputFrame.UNIT_BYTES
 const STICK_DEADZONE := 0.25
 const AIM_DEADZONE := 0.4
@@ -32,7 +32,7 @@ func state(device: String) -> Dictionary:
 	return _cur[device]
 
 
-## True on the tick `key` went down. Keys: jump, action, beam, swap, join.
+## True on the tick `key` went down. Keys: jump, action, beam, join.
 func pressed(device: String, key: String) -> bool:
 	return _cur[device][key] and not _prev[device][key]
 
@@ -54,7 +54,7 @@ func packet(solo := false) -> PackedByteArray:
 func _put(p: PackedByteArray, i: int, s: Dictionary, join: bool) -> void:
 	InputFrame.put(p, i, s)
 	var o := i * InputFrame.UNIT_BYTES + 4
-	p[o] = p[o] | (InputFrame.SWAP if s["swap"] else 0) | (InputFrame.JOIN if join else 0)
+	p[o] = p[o] | (InputFrame.JOIN if join else 0)
 
 
 ## Every device's state as one player's: sticks add up, buttons combine.
@@ -65,7 +65,7 @@ func _merged() -> Dictionary:
 		out["move"] += s["move"]
 		if out["aim"] == Vector2.ZERO:
 			out["aim"] = s["aim"]
-		for k in ["jump", "action", "beam", "swap"]:
+		for k in ["jump", "action", "beam"]:
 			out[k] = out[k] or s[k]
 	out["move"] = out["move"].limit_length(1.0)
 	return out
@@ -80,7 +80,7 @@ static func blank_packet() -> PackedByteArray:
 func _blank() -> Dictionary:
 	return {
 		"move": Vector2.ZERO, "aim": Vector2.ZERO,
-		"jump": false, "action": false, "beam": false, "swap": false, "join": false,
+		"jump": false, "action": false, "beam": false, "join": false,
 	}
 
 
@@ -99,8 +99,8 @@ func _keys(device: String) -> Dictionary:
 	s["jump"] = _any(Settings.keys(device, "jump"))
 	s["action"] = _any(Settings.keys(device, "action"))
 	s["beam"] = _any(Settings.keys(device, "beam"))
-	s["swap"] = _any(Settings.keys(device, "swap"))
-	s["join"] = s["swap"]
+	# Only the second keyboard has a join key: the first is always seated.
+	s["join"] = Settings.DEFAULT_KEYS[device].has("join") and _any(Settings.keys(device, "join"))
 	return s
 
 
@@ -117,7 +117,7 @@ func _pad(id: int) -> Dictionary:
 	var aim := Vector2(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X), Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
 	if aim.length() >= AIM_DEADZONE:
 		s["aim"] = aim.normalized()
-	for k in ["jump", "action", "beam", "swap"]:
+	for k in ["jump", "action", "beam"]:
 		s[k] = _held(id, k)
 	s["join"] = s["jump"] # Start is pause, handled by the menus
 	return s

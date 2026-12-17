@@ -29,10 +29,10 @@ const DEFAULTS := {
 }
 
 ## Rebindable actions, in the order the controls page lists them.
-const ACTIONS := ["left", "right", "up", "down", "jump", "action", "beam", "swap"]
+const ACTIONS := ["left", "right", "up", "down", "jump", "action", "beam", "join"]
 const ACTION_NAMES := {
 	"left": "Move left", "right": "Move right", "up": "Move up", "down": "Move down",
-	"jump": "Jump", "action": "Fire / use", "beam": "Tractor beam", "swap": "Switch unit / join",
+	"jump": "Jump", "action": "Fire / use", "beam": "Tractor beam", "join": "Join",
 }
 ## Gamepad triggers are axes, not buttons; bindings name them with these.
 const PAD_LT := 100
@@ -44,22 +44,23 @@ const PAD_BUTTON_NAMES := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "
 
 ## Bindings per device: keyboards "kb1" and "kb2" bind keycodes; "pad", shared
 ## by every gamepad, binds JOY_BUTTON_* indexes or PAD_LT / PAD_RT. The left
-## stick always moves as well, whatever the d-pad is bound to.
+## stick always moves as well, whatever the d-pad is bound to. Only the
+## second keyboard has a join key; gamepads join with jump.
 const DEFAULT_KEYS := {
 	"kb1": {
 		"left": [KEY_A], "right": [KEY_D], "up": [KEY_W], "down": [KEY_S],
-		"jump": [KEY_SPACE, KEY_W], "action": [KEY_J, KEY_F], "beam": [KEY_K, KEY_G], "swap": [KEY_Q],
+		"jump": [KEY_SPACE, KEY_W], "action": [KEY_J, KEY_F], "beam": [KEY_K, KEY_G],
 	},
 	"kb2": {
 		"left": [KEY_LEFT], "right": [KEY_RIGHT], "up": [KEY_UP], "down": [KEY_DOWN],
 		"jump": [KEY_UP, KEY_KP_0], "action": [KEY_PERIOD, KEY_KP_1], "beam": [KEY_SLASH, KEY_KP_2],
-		"swap": [KEY_ENTER, KEY_KP_ENTER],
+		"join": [KEY_ENTER, KEY_KP_ENTER],
 	},
 	"pad": {
 		"left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN],
 		"jump": [JOY_BUTTON_A], "action": [JOY_BUTTON_X, PAD_RT],
-		"beam": [JOY_BUTTON_B, JOY_BUTTON_RIGHT_SHOULDER], "swap": [JOY_BUTTON_Y],
+		"beam": [JOY_BUTTON_B, JOY_BUTTON_RIGHT_SHOULDER],
 	},
 }
 

@@ -615,7 +615,7 @@ func _assemble() -> void:
 			if p["greeted"] and t >= p["from"]:
 				packets[id] = p["inputs"][t]
 				p["inputs"].erase(t)
-		# Seat changes first, so a switch takes effect on this very tick.
+		# Joins first, so a new player plays from this very tick.
 		for id: int in packets:
 			var packet: PackedByteArray = packets[id]
 			for d in LocalInput.DEVICES.size():
@@ -623,11 +623,7 @@ func _assemble() -> void:
 				var b: int = packet[d * InputFrame.UNIT_BYTES + 4]
 				var pressed: int = b & ~int(_prev_buttons.get(key, 0))
 				_prev_buttons[key] = b
-				if humans.has(key):
-					if pressed & InputFrame.SWAP:
-						_seat(key, humans[key]["team"], humans[key]["idx"] + 1)
-						seats_changed = true
-				elif pressed & InputFrame.JOIN:
+				if not humans.has(key) and pressed & InputFrame.JOIN:
 					_join(key)
 					seats_changed = true
 		var frame := InputFrame.all_bots(sim.units.size())

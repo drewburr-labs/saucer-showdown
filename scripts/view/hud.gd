@@ -277,14 +277,13 @@ func _draw_net() -> void:
 
 ## Every row of the controls overlay, naming each action's first binding.
 func _help() -> Array:
-	var kb := "%s move  ·  %s jump  ·  %s fire / use  ·  %s tractor beam  ·  %s %s"
+	var kb := "%s move  ·  %s jump  ·  %s fire / use  ·  %s tractor beam"
 	return [
-		["P1", kb % [_moves("kb1"), _bound("kb1", "jump"), _bound("kb1", "action"), _bound("kb1", "beam"),
-				_bound("kb1", "swap"), "switch unit"]],
-		["P2", kb % [_moves("kb2"), _bound("kb2", "jump"), _bound("kb2", "action"), _bound("kb2", "beam"),
-				_bound("kb2", "swap"), "join / switch unit"]],
-		["Pad", "Stick move  ·  %s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  %s switch unit  ·  Start menu" % [
-				_bound("pad", "jump"), _bound("pad", "action"), _bound("pad", "beam"), _bound("pad", "swap")]],
+		["P1", kb % [_moves("kb1"), _bound("kb1", "jump"), _bound("kb1", "action"), _bound("kb1", "beam")]],
+		["P2", kb % [_moves("kb2"), _bound("kb2", "jump"), _bound("kb2", "action"), _bound("kb2", "beam")]
+				+ "  ·  %s join" % _bound("kb2", "join")],
+		["Pad", "Stick move  ·  %s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  Start menu" % [
+				_bound("pad", "jump"), _bound("pad", "action"), _bound("pad", "beam")]],
 	] + HELP
 
 

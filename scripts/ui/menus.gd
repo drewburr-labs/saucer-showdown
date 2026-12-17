@@ -335,7 +335,7 @@ func _refresh() -> void:
 				_local_btns[i].set_pressed_no_signal(game.TEAM_SIZES[i] == _local_greys)
 			for i in _role_btns.size():
 				_role_btns[i].set_pressed_no_signal(i == r)
-			_role_blurb.text = ROLE_BLURBS[r] + " %s switches unit mid-match." % _swap_key()
+			_role_blurb.text = ROLE_BLURBS[r]
 		"online":
 			_refresh_online()
 		"lobby":
@@ -770,7 +770,7 @@ func _p2_toggle() -> Button:
 
 
 func _p2_key() -> String:
-	return OS.get_keycode_string(Settings.keys("kb2", "swap")[0])
+	return OS.get_keycode_string(Settings.keys("kb2", "join")[0])
 
 
 ## A gamepad joins with its jump button.
@@ -858,10 +858,6 @@ func _role_icon(r: int, team: int) -> TextureRect:
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(40, 28)
 	return t
-
-
-func _swap_key() -> String:
-	return OS.get_keycode_string(Settings.keys("kb1", "swap")[0])
 
 
 func _build_pause() -> void:
