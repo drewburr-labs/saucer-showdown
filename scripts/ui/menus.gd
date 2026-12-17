@@ -70,12 +70,13 @@ var _team_lists: Array[VBoxContainer] = []
 var _lobby_name: LineEdit
 var _count: Label
 var _room_note: Label
-var _start_btn: Button
+var _ready_btn: Button # everyone's: the match starts when all are ready
 var _lobby_p2: Button
 var _waiting: Label
 var _lobby_sig := ""
 
 const SEAT_H := 38 # a lobby seat row's height
+const READY_GREEN := Color("7dff9a")
 
 var _pause_note: Label
 var _pause_btns := {} # name -> Button
@@ -680,10 +681,11 @@ func _build_lobby() -> void:
 	_waiting = UI.label("", 16, UI.DIM)
 	_waiting.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(_waiting)
-	_start_btn = UI.big_button("Start match", func() -> void: game.start_match())
-	_start_btn.custom_minimum_size = Vector2(240, 54)
-	bottom.add_child(_start_btn)
-	_first["lobby"] = _start_btn
+	_ready_btn = UI.big_button("Ready", func() -> void:
+		game.set_ready(not game.my_entry().get("ready", false)))
+	_ready_btn.custom_minimum_size = Vector2(240, 54)
+	bottom.add_child(_ready_btn)
+	_first["lobby"] = _ready_btn
 
 
 func _copy_room_code() -> void:
@@ -691,6 +693,15 @@ func _copy_room_code() -> void:
 		return
 	DisplayServer.clipboard_set(game.room_code)
 	_copied_t = 1.5
+
+
+## "Ann", "Ann and Bo", "Ann, Bo and 2 more".
+static func _names(list: PackedStringArray) -> String:
+	if list.size() == 1:
+		return list[0]
+	if list.size() == 2:
+		return "%s and %s" % [list[0], list[1]]
+	return "%s, %s and %d more" % [list[0], list[1], list.size() - 2]
 
 
 func _refresh_lobby() -> void:
@@ -728,14 +739,24 @@ func _refresh_lobby() -> void:
 		_room_note.text = "The room is full: to move, pick a player and ask to swap seats. Anyone else who tries to join will be told so%s." % (
 				", unless you pick a bigger team size" if host and game.greys_per_team < 3 else "")
 	else:
-		_room_note.text = "Pick an open seat to play it, or a player to ask to swap: the Overlord flies the saucer, Greys run the ground. %s bots fill every open seat." % \
+		_room_note.text = "Pick an open seat to play it, or a player to ask to swap: the Overlord flies the saucer, Greys run the ground. %s bots fill every open seat, and the match starts when everyone is ready." % \
 				Bot.SKILL_NAMES[game.bot_skill]
-	_start_btn.visible = host
-	var host_name := ""
+	var ready: bool = game.my_entry().get("ready", false)
+	_ready_btn.text = "Cancel ready" if ready else "Ready"
+	_ready_btn.tooltip_text = "Take it back: the match waits for you" if ready \
+			else "The match starts when everyone is ready"
+	var waiting_for := PackedStringArray()
 	for e: Dictionary in game.lobby:
-		if e["id"] == game.LOCAL:
-			host_name = e["name"]
-	_waiting.text = "" if host else "Waiting for %s to start the match…" % (host_name if host_name != "" else "the host")
+		if not e.get("ready", false) and e["id"] != me:
+			waiting_for.append(e["name"])
+	if ready:
+		_waiting.text = "Waiting for %s…" % _names(waiting_for) if not waiting_for.is_empty() else "Starting…"
+	elif game.lobby.size() == 1:
+		_waiting.text = "Ready starts the match"
+	elif waiting_for.is_empty():
+		_waiting.text = "Everyone else is ready"
+	else:
+		_waiting.text = "%d / %d ready" % [game.lobby.size() - waiting_for.size() - 1, game.lobby.size()]
 	if not host:
 		var ping: int = game.ping_ms
 		if ping >= 0:
@@ -781,7 +802,7 @@ func _refresh_lobby() -> void:
 ## Godot's guess at what's below them skips the Start button. Chain each
 ## team's seat buttons, and from the last go down to what's under its panel.
 func _link_seats(host: bool) -> void:
-	var under: Array[Control] = [_lobby_name, _start_btn if host else _lobby_name]
+	var under: Array[Control] = [_lobby_name, _ready_btn]
 	for team in 2:
 		var seats: Array[Button] = []
 		for c in _team_lists[team].get_children():
@@ -792,7 +813,7 @@ func _link_seats(host: bool) -> void:
 			b.focus_neighbor_bottom = b.get_path_to(seats[i + 1] if i + 1 < seats.size() else under[team])
 			if i > 0:
 				b.focus_neighbor_top = b.get_path_to(seats[i - 1])
-	_lobby_p2.focus_neighbor_right = _lobby_p2.get_path_to(_start_btn) if host else NodePath()
+	_lobby_p2.focus_neighbor_right = _lobby_p2.get_path_to(_ready_btn)
 
 
 ## A button that lets (or stops) a second player at this machine joining.
@@ -868,6 +889,8 @@ func _player_row(e: Dictionary, mine: bool, is_host: bool, team: int) -> Control
 		h.add_child(UI.label("you", 14, UI.DIM))
 	if is_host:
 		h.add_child(UI.label("HOST", 14, UI.GOLD))
+	if e.get("ready", false):
+		h.add_child(UI.label("READY", 14, READY_GREEN))
 	if not mine:
 		var hint := "asked · Cancel ›" if asked else ("wants your seat · Swap ›" if wants_mine else "Swap ›")
 		h.add_child(UI.label(hint, 14, UI.GOLD if wants_mine or asked else Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))

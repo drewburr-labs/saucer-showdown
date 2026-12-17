@@ -11,31 +11,36 @@ extends RefCounted
 ##                   TEAM    team, role             (lobby: wants this seat; role is Main.OVERLORD or GREY)
 ##                   SWAP    peer id                (lobby: wants to trade seats with them; 0 takes it back)
 ##                   NAME    player name            (lobby: renamed)
+##                   READY   ready                  (lobby: ready to start, or not any more)
 ##                   INPUT   epoch, tick, local input packet (LocalInput.packet())
-##                   NEXT    epoch                  (wants the next map after a win)
+##                   NEXT    epoch                  (wants the next map after a map win)
+##                   VOTE    epoch, replay          (after the match: play again, or back to the lobby)
 ##                   SUM     epoch, tick, checksum  (every Main.SUM_EVERY ticks)
 ##                   PING    msec                   (the host answers PONG with the same msec)
 ##   host -> client  REJECT  reason
-##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants], ...]   (who's in the room; wants: who they asked to swap with, or 0)
+##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready], ...]   (who's in the room; wants: who they asked to swap with, or 0)
 ##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused
 ##                   FRAME   epoch, tick, InputFrame   (confirmed: everyone's real input)
 ##                   SEATS   [[unit id, label, peer id, device], ...]
 ##                   PAUSE   paused
 ##                   SYNC    how many ticks early this client's inputs arrive, on average
 ##                   PONG    msec from the client's PING
+##                   VOTES   epoch, [peer id, ...]  (who has voted to play the match again)
 ## The epoch goes up with every new map, so stale inputs and frames are dropped.
 ## Between matches the room sits in the lobby: the host sends LOBBY whenever
-## it changes, START begins a match, and LOBBY with "in match" false ends it.
+## it changes, START begins a match once everyone is ready, and LOBBY with
+## "in match" false ends it. When a match is decided everyone votes: if they
+## all want to play again a new START replays it, otherwise LOBBY ends it.
 
 const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 7
+const PROTOCOL := 8
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 
-enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, SWAP }
+enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, SWAP, READY, VOTE, VOTES }
 
 var is_host := false
 ## Testing aid: hold every outgoing packet this long before sending it.

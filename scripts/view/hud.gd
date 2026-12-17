@@ -236,10 +236,27 @@ func _draw_banner(sim: Sim) -> void:
 	var blink := 0.55 + 0.35 * sin(_t * 3.0)
 	var next := "Press Enter for the next map"
 	if match_over:
-		var left := maxi(1, ceili((game.BACK_TO_LOBBY - game._win_ticks) / 60.0))
-		var where := "the lobby" if game.role != game.Role.OFFLINE else "the menu"
-		next = "Press Enter to go back to %s  ·  going in %d" % [where, left]
+		next = _vote_line()
 	_text(_font, Vector2(0, top + 166), next, 18, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER, Cfg.W)
+
+
+## Once the match is decided: how to vote, how the vote stands, and how long
+## until everyone goes back anyway.
+func _vote_line() -> String:
+	var left := maxi(1, ceili((game.BACK_TO_LOBBY - game._win_ticks) / 60.0))
+	var where := "the lobby" if game.role != game.Role.OFFLINE else "the menu"
+	var back := "%s or %s: back to %s" % [_bound("kb1", "action"), _bound("pad", "action"), where]
+	var parts := PackedStringArray()
+	if game.my_vote > 0:
+		parts.append("You want a rematch")
+	else:
+		parts.append("%s or %s: play again" % [_bound("kb1", "jump"), _bound("pad", "jump")])
+	parts.append(back)
+	var voters: int = game.voters().size()
+	if voters > 1:
+		parts.append("%d / %d want a rematch" % [game.replay_votes.size(), voters])
+	parts.append("%s in %d" % ["lobby" if game.role != game.Role.OFFLINE else "menu", left])
+	return "   ·   ".join(parts)
 
 
 func _draw_paused() -> void:

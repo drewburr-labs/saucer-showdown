@@ -18,8 +18,10 @@ extends Node2D
 ## playing behind them. Online, the room waits in the lobby between matches:
 ## everyone names themselves and picks a seat (a team, and whether they fly
 ## its Overlord or play a Grey), the host picks the team size and how well the
-## bots play, and starts, and
-## when the match is decided everyone comes back.
+## bots play, and the match starts once everyone says they're ready. When the
+## match is decided everyone votes: if they all want to play again it starts
+## over with the same seats, otherwise (or after BACK_TO_LOBBY) everyone comes
+## back to the lobby. Offline the one machine's vote decides.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const E = preload("res://scripts/sim/entities.gd")
@@ -48,7 +50,8 @@ const SYNC_EVERY := 30 # host tells clients how early their inputs arrive this o
 const TARGET_LEAD := 1.0 # ticks early a client's input should reach the host
 const WAIT_NOTICE := 30 # ticks stalled before the HUD says so
 const PING_EVERY := 60 # clients time a round trip to the host this often
-const BACK_TO_LOBBY := 600 # ticks after a match is won before everyone goes back on their own
+const BACK_TO_LOBBY := 600 # ticks after a match is won before everyone goes back on their own, unless all voted to play again
+const BANNER_HOLD := 60 # ticks the win banner ignores presses, so a held key can't skip it or vote
 const TEAM_SIZES := [1, 2, 3] # greys per team: 2v2, 3v3, 4v4
 ## What a player plays: a team's one Overlord (its saucer), or one of its Greys.
 const OVERLORD := 0
@@ -60,12 +63,14 @@ var in_match := false
 var humans: Dictionary = {} # host: "peer:device" -> {"team": int, "idx": int}; idx 0 is the Overlord
 var greys_per_team := 1 # 1 = 2v2, 2 = 3v3, 3 = 4v4
 var bot_skill: int = Bot.Skill.NORMAL # Bot.Skill: ours offline or hosting, the host's as a client
-var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY, "wants": peer id asked to swap seats with, or 0}], in join order
+var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY, "wants": peer id asked to swap seats with, or 0, "ready": bool}], in join order
 var in_lobby := false # online: the host has us in its room
 var player_name := "" # what this machine's player is called online
 var map_wins := [0, 0]
 var match_winner := -1
 var win_confirmed := false # sim.winner is set and every frame up to it is confirmed
+var replay_votes: Array = [] # peer ids that voted to play the decided match again
+var my_vote := 0 # this machine's vote on the decided match: 1 play again, -1 back to the lobby, 0 not yet
 var paused := false
 var show_help := false # the controls overlay, toggled with F1
 var updater: Updater
@@ -286,7 +291,7 @@ func _go_offline(reason: String) -> void:
 func _open_lobby() -> void:
 	_end_local_match()
 	in_lobby = true
-	lobby = [{"id": LOCAL, "name": player_name, "team": 0, "role": OVERLORD, "wants": 0}]
+	lobby = [{"id": LOCAL, "name": player_name, "team": 0, "role": OVERLORD, "wants": 0, "ready": false}]
 
 
 func _end_local_match() -> void:
@@ -337,6 +342,7 @@ func start_match() -> void:
 			idx = next_grey[e["team"]]
 			next_grey[e["team"]] += 1
 		humans[_key(e["id"], "kb1")] = {"team": e["team"], "idx": idx}
+		e["ready"] = false # next time round, everyone says so again
 	_start_match()
 	_send_lobby()
 
@@ -362,6 +368,8 @@ func _stop_match() -> void:
 	humans.clear()
 	map_wins = [0, 0]
 	match_winner = -1
+	replay_votes.clear()
+	my_vote = 0
 	_start_attract()
 
 
@@ -396,6 +404,13 @@ func _new_match() -> void:
 	_new_map()
 
 
+## Host or offline: everyone voted to play the decided match again, so it
+## starts over with the same seats.
+func _replay() -> void:
+	_new_match()
+	_say("Rematch!")
+
+
 func _new_map() -> void:
 	_epoch += 1
 	_seed = randi()
@@ -425,6 +440,8 @@ func _begin(p_seed: int, greys: int, skill: int, snapshot: PackedByteArray) -> v
 	win_confirmed = false
 	_win_ticks = 0
 	_next_sent = false
+	replay_votes.clear()
+	my_vote = 0
 	waiting_t = 0
 	_drift = 0
 	_view.sim = sim
@@ -473,6 +490,8 @@ func _physics_process(_delta: float) -> void:
 		_net_events()
 	if not in_match:
 		_step_attract()
+		if role == Role.HOST and in_lobby and everyone_ready():
+			start_match()
 		if role == Role.CLIENT and in_lobby and Engine.get_physics_frames() % PING_EVERY == 0:
 			net.send(LOCAL, [Msg.PING, Time.get_ticks_msec()])
 		if net != null:
@@ -710,7 +729,15 @@ func _check_win() -> void:
 		end_match()
 		return
 	# Ignore the first second so a held key can't skip the banner.
-	if _win_ticks <= 60 or not _wants_next():
+	if _win_ticks <= BANNER_HOLD:
+		return
+	if match_winner >= 0:
+		if _wants_next():
+			vote(true)
+		elif _wants_lobby():
+			vote(false)
+		return
+	if not _wants_next():
 		return
 	if role == Role.CLIENT:
 		if not _next_sent:
@@ -731,6 +758,76 @@ func _wants_next() -> bool:
 		if _input.pressed(device, "join") or _input.pressed(device, "jump"):
 			return true
 	return false
+
+
+## Fire, once the match is decided: back to the lobby rather than play again.
+func _wants_lobby() -> bool:
+	if _menu.is_open():
+		return false
+	for device: String in LocalInput.DEVICES:
+		if _input.pressed(device, "action"):
+			return true
+	return false
+
+
+## This machine's vote once the match is decided: play it again (`replay`),
+## or go back to the lobby. It replays only if every player in the room votes
+## to; one vote for the lobby, or BACK_TO_LOBBY ticks without everyone's
+## vote, takes everyone back.
+func vote(replay: bool) -> void:
+	if not in_match or match_winner < 0 or not win_confirmed or _win_ticks <= BANNER_HOLD:
+		return
+	var v := 1 if replay else -1
+	if v == my_vote:
+		return
+	my_vote = v
+	if role == Role.CLIENT:
+		net.send(LOCAL, [Msg.VOTE, _epoch, replay])
+	else:
+		_vote(LOCAL, replay)
+
+
+## Host or offline: peer `id` voted. (A client holds back its vote for
+## BANNER_HOLD ticks itself; here, its win may have only just been confirmed.)
+func _vote(id: int, replay: bool) -> void:
+	if not in_match or match_winner < 0 or not win_confirmed:
+		return
+	if not replay:
+		end_match()
+		return
+	if not id in replay_votes:
+		replay_votes.append(id)
+	if not _replay_if_agreed():
+		_send_votes()
+
+
+## Host or offline: replay the match if everyone has voted to. Returns
+## whether it did.
+func _replay_if_agreed() -> bool:
+	if not in_match or match_winner < 0 or replay_votes.is_empty():
+		return false
+	for id: int in voters():
+		if not id in replay_votes:
+			return false
+	_replay()
+	return true
+
+
+## Who votes on playing the match again: one vote per machine in the room.
+func voters() -> Array:
+	if role == Role.OFFLINE:
+		return [LOCAL]
+	var ids := []
+	for e: Dictionary in lobby:
+		ids.append(e["id"])
+	return ids
+
+
+## Host: tell everyone who has voted to play again.
+func _send_votes() -> void:
+	if role != Role.HOST or net == null or not in_match:
+		return
+	net.send(0, [Msg.VOTES, _epoch, replay_votes.duplicate()])
 
 
 ## Host: tell each client how many ticks early its inputs have been arriving.
@@ -759,6 +856,8 @@ func _net_events() -> void:
 					_drop_peer(ev[1])
 					_refresh_labels()
 					_send_lobby()
+					if not _replay_if_agreed():
+						_send_votes()
 					if had != "":
 						_say("%s left; a bot takes over." % had if seated else "%s left." % had)
 			"room":
@@ -810,7 +909,7 @@ func _host_msg(id: int, m: Array) -> void:
 				name = "Player %d" % (lobby.size() + 1)
 			var team := 0 if _team_count(0) <= _team_count(1) else 1
 			var r := _free_role(team, OVERLORD, id)
-			lobby.append({"id": id, "name": name, "team": team, "role": r, "wants": 0})
+			lobby.append({"id": id, "name": name, "team": team, "role": r, "wants": 0, "ready": false})
 			p["greeted"] = true
 			p["from"] = _confirmed
 			if in_match:
@@ -829,6 +928,12 @@ func _host_msg(id: int, m: Array) -> void:
 		Msg.NAME:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_STRING]):
 				_rename(id, m[1])
+		Msg.READY:
+			if p["greeted"] and NetPeer.valid(m, [TYPE_BOOL]):
+				_set_ready(id, m[1])
+		Msg.VOTE:
+			if p["greeted"] and NetPeer.valid(m, [TYPE_INT, TYPE_BOOL]) and m[1] == _epoch:
+				_vote(id, m[2])
 		Msg.INPUT:
 			if not in_match or not p["greeted"] or not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_PACKED_BYTE_ARRAY]):
 				return
@@ -841,7 +946,7 @@ func _host_msg(id: int, m: Array) -> void:
 				p["leads"] += 1
 		Msg.NEXT:
 			if in_match and p["greeted"] and NetPeer.valid(m, [TYPE_INT]) and m[1] == _epoch \
-					and win_confirmed and _win_ticks > 60:
+					and win_confirmed and _win_ticks > BANNER_HOLD and match_winner < 0:
 				_advance_map()
 		Msg.PING:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_INT]):
@@ -892,9 +997,9 @@ func _client_msg(m: Array) -> void:
 				return
 			var list := []
 			for e in m[4]:
-				if e is Array and e.size() == 5 and e[0] is int and e[1] is String and e[2] is int and e[2] in [0, 1] \
-						and e[3] is int and e[3] in [OVERLORD, GREY] and e[4] is int:
-					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4]})
+				if e is Array and e.size() == 6 and e[0] is int and e[1] is String and e[2] is int and e[2] in [0, 1] \
+						and e[3] is int and e[3] in [OVERLORD, GREY] and e[4] is int and e[5] is bool:
+					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5]})
 			lobby = list
 			in_lobby = true
 			if not in_match:
@@ -907,6 +1012,9 @@ func _client_msg(m: Array) -> void:
 		Msg.PAUSE:
 			if NetPeer.valid(m, [TYPE_BOOL]):
 				paused = m[1]
+		Msg.VOTES:
+			if NetPeer.valid(m, [TYPE_INT, TYPE_ARRAY]) and _started and m[1] == _epoch:
+				replay_votes = m[2].filter(func(v) -> bool: return v is int)
 		Msg.PONG:
 			if NetPeer.valid(m, [TYPE_INT]):
 				var rtt: int = Time.get_ticks_msec() - m[1]
@@ -1092,6 +1200,8 @@ func set_team_size(greys: int) -> String:
 		return ""
 	if lobby.size() > 2 * (1 + greys):
 		return "%d players won't fit in a %s." % [lobby.size(), size_name(greys)]
+	if greys != greys_per_team:
+		_unready_all()
 	greys_per_team = greys
 	for e: Dictionary in lobby:
 		e["wants"] = 0
@@ -1113,6 +1223,43 @@ func set_team_size(greys: int) -> String:
 	return ""
 
 
+## Say this player is ready to start (or isn't any more). The match starts
+## as soon as everyone in the room is ready.
+func set_ready(on: bool) -> void:
+	if not in_lobby or in_match:
+		return
+	if role == Role.CLIENT:
+		net.send(LOCAL, [Msg.READY, on])
+	else:
+		_set_ready(LOCAL, on)
+
+
+func _set_ready(id: int, on: bool) -> void:
+	if in_match:
+		return
+	for e: Dictionary in lobby:
+		if e["id"] == id and e.get("ready", false) != on:
+			e["ready"] = on
+			_send_lobby()
+
+
+## Host: the room's settings changed, so everyone says again that they're
+## happy to start with them.
+func _unready_all() -> void:
+	for e: Dictionary in lobby:
+		e["ready"] = false
+
+
+## Everyone in the room is ready to start.
+func everyone_ready() -> bool:
+	if lobby.is_empty():
+		return false
+	for e: Dictionary in lobby:
+		if not e.get("ready", false):
+			return false
+	return true
+
+
 ## Host or offline: how well the bots play, from the next map on. It's saved
 ## for next time too. Returns "" or why not.
 func set_bot_skill(skill: int) -> String:
@@ -1120,6 +1267,8 @@ func set_bot_skill(skill: int) -> String:
 		return "The host picks how well the bots play."
 	if not valid_skill(skill):
 		return ""
+	if skill != bot_skill and not in_match:
+		_unready_all()
 	bot_skill = skill
 	Settings.set_value("bot_skill", skill)
 	_send_lobby()
@@ -1175,7 +1324,7 @@ func _send_lobby() -> void:
 		return
 	var entries := []
 	for e: Dictionary in lobby:
-		entries.append([e["id"], e["name"], e["team"], e["role"], e["wants"]])
+		entries.append([e["id"], e["name"], e["team"], e["role"], e["wants"], e.get("ready", false)])
 	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries])
 
 

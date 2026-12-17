@@ -3,7 +3,8 @@ extends SceneTree
 ## full game with scripted "players". Checks that every machine's sim agrees
 ## on every tick, through a late join, a new map, a player leaving and a
 ## mismatched build being turned away; and that the lobby handles names,
-## teams, team sizes, bot difficulty, a full room and coming back after a match. Runs in real
+## teams, team sizes, bot difficulty, a full room, readying up, and the vote
+## to play again or come back after a match. Runs in real
 ## time, about 45 s; each section prints how long it took.
 ##   godot --headless --path . --script tests/test_net.gd
 
@@ -16,6 +17,7 @@ const InputFrame = preload("res://scripts/sim/input_frame.gd")
 const Watchdog = preload("res://tests/watchdog.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
+const Cfg = preload("res://scripts/sim/config.gd")
 
 ## Fails the run, saying where it was, if it takes longer than this; a normal
 ## run takes 44 s, nearly all of it real games running at real speed.
@@ -175,11 +177,30 @@ func _run() -> void:
 	_check(not solo.win_confirmed and solo.map_wins == [1, 0], "the next map starts clean, score kept")
 	_report()
 
-	_current = "offline match won: back to the local menu"
+	_current = "offline match won: vote to play again, or back to the local menu"
+	solo.set("_input", LocalInput.new()) # nobody presses anything from here on (Node has an _input method too)
+	var solo_seats: Dictionary = solo.humans.duplicate(true)
 	solo.sim._win(0, Sim.Win.MILITARY)
 	await physics_frame
 	_check(solo.match_winner == 0, "a second map win takes the match")
-	_check(await _until(func() -> bool: return not solo.in_match, 4.0), "a press after the banner ends the match")
+	solo.vote(true)
+	_check(solo.match_winner == 0, "a vote in the banner's first second doesn't count")
+	await _frames(Main.BANNER_HOLD)
+	_check(solo.in_match and solo.match_winner == 0, "the banner waits for a vote")
+	var rematch_from: int = solo._epoch
+	solo.vote(true)
+	_check(solo.in_match and solo.match_winner < 0 and solo.map_wins == [0, 0] and solo._epoch > rematch_from,
+			"voting to play again starts the match over (%s)" % [solo.map_wins])
+	_check(solo.humans == solo_seats, "with the same seats")
+	for i in 2:
+		await physics_frame
+		solo.sim._win(1, Sim.Win.TRACTOR)
+		await physics_frame
+		if i == 0:
+			solo._advance_map()
+	_check(solo.match_winner == 1, "the rematch is decided too")
+	solo._win_ticks = Main.BACK_TO_LOBBY - 3
+	_check(await _until(func() -> bool: return not solo.in_match, 1.0), "with no vote, the banner times out and ends the match")
 	await _settle()
 	_check(solo._menu.page() == "local", "and goes back to local setup (%s)" % solo._menu.page())
 	solo.queue_free()
@@ -542,9 +563,28 @@ func _lobby_tests() -> void:
 			"and everyone sees it")
 	_report()
 
-	_current = "lobby: the match uses the lobby's teams, then everyone comes back"
-	lh.start_match()
+	_current = "lobby: the match starts when everyone is ready"
 	var all := [la, lb, lc, ld]
+	for g in all:
+		g.set_ready(true)
+	_check(await _until(func() -> bool: return _ready_count(lh) == 4 and _ready_count(lc) == 4, 3.0), "everyone sees who's ready")
+	await _frames(10)
+	_check(not lh.in_match, "but the match waits for the host")
+	lh.set_bot_skill(Bot.Skill.EASY)
+	_check(await _until(func() -> bool: return _ready_count(la) == 0, 3.0), "a change of settings asks everyone again")
+	lh.set_bot_skill(Bot.Skill.HARD)
+	for g in [lh, la, lb, lc]:
+		g.set_ready(true)
+	la.set_ready(false)
+	_check(await _until(func() -> bool: return _ready_count(ld) == 3, 3.0), "Ann can take hers back (%d)" % _ready_count(ld))
+	la.set_ready(true)
+	_check(await _until(func() -> bool: return _ready_count(ld) == 4, 3.0), "and say it again")
+	await _frames(10)
+	_check(not lh.in_match, "the match still waits for Di")
+	ld.set_ready(true)
+	_report()
+
+	_current = "lobby: the match uses the lobby's teams"
 	_check(await _until(func() -> bool: return all.all(func(g) -> bool: return g._started and g.sim.tick > 60), 6.0), "everyone should be in the match")
 	_check(lh.sim.greys_per_team == 2 and la.sim.greys_per_team == 2, "it should be a 3v3")
 	_check(all.all(func(g) -> bool: return g.sim.skill == Bot.Skill.HARD) and lh.sim.skill == Bot.Skill.HARD,
@@ -565,13 +605,42 @@ func _lobby_tests() -> void:
 		if lh.sim.winner < 0:
 			lh.sim._win(1, Sim.Win.TRACTOR)
 		return lh.match_winner == 1, 3.0), "the host's win should decide the match")
-	_check(await _until(func() -> bool: return not lh.in_match and all.all(func(g) -> bool: return not g.in_match and g.in_lobby), 6.0),
-			"after the banner everyone goes back to the lobby")
+	_report()
+
+	_current = "lobby: everyone votes to play again, or one vote takes them back"
+	var everyone := [lh] + all
+	for g in everyone:
+		g.set("_input", LocalInput.new()) # only votes cast here count
+	for g in all:
+		_show_decided(g, 1)
+	_check(await _until(func() -> bool: return lh._win_ticks > Main.BANNER_HOLD, 3.0), "the host's banner is up")
+	for g in [lh, la, lb, lc]:
+		g.vote(true)
+	_check(await _until(func() -> bool: return ld.replay_votes.size() == 4, 3.0), "everyone sees who wants a rematch (%s)" % [ld.replay_votes])
+	_check(lh.match_winner == 1, "but it waits for the last vote")
+	var ep: int = lh._epoch
+	ld.vote(true)
+	_check(await _until(func() -> bool: return everyone.all(func(g) -> bool: return g.in_match and g._epoch > ep and g.match_winner < 0 \
+			and g.map_wins == [0, 0] and g.replay_votes.is_empty() and g.sim.tick > 30), 4.0), "when all vote, the match starts over for everyone")
+	_check(_teams(lh) == before and _ready_count(lh) == 0, "with the same teams")
+	lh.map_wins = [1, 0]
+	_check(await _until(func() -> bool:
+		if lh.sim.winner < 0:
+			lh.sim._win(0, Sim.Win.MILITARY)
+		return lh.match_winner == 0, 3.0), "the rematch is decided")
+	for g in all:
+		_show_decided(g, 0)
+	lb.vote(true)
+	la.vote(false)
+	_check(await _until(func() -> bool: return not lh.in_match and all.all(func(g) -> bool: return not g.in_match and g.in_lobby), 4.0),
+			"one vote for the lobby takes everyone back")
 	await _settle()
 	_check(all.all(func(g) -> bool: return g._menu.page() == "lobby"), "and sees it")
 	_check(_teams(lh) == before and lh.lobby.size() == 5, "with the same players on the same teams")
-	lh.start_match()
-	_check(await _until(func() -> bool: return all.all(func(g) -> bool: return g._started and g.sim.tick > 60), 6.0), "and the host can start the next match")
+	_check(_ready_count(lh) == 0 and _ready_count(la) == 0, "nobody is ready yet")
+	for g in everyone:
+		g.set_ready(true)
+	_check(await _until(func() -> bool: return all.all(func(g) -> bool: return g._started and g.sim.tick > 60), 6.0), "and once they are, the next match starts")
 	_check_sync(lh, la, 40)
 	_report()
 
@@ -587,6 +656,20 @@ func _lobby_tests() -> void:
 	for g in [lh, la, lb, lc, ld]:
 		g.queue_free()
 	await process_frame
+
+
+## A win written into the host's sim never reaches a client's (it plays the
+## host's inputs, which don't win), so show the client the decided match as
+## if its own sim had got there, banner time and all.
+func _show_decided(g: Node, team: int) -> void:
+	g.map_wins[team] = Cfg.MAPS_TO_WIN
+	g.match_winner = team
+	g.win_confirmed = true
+	g._win_ticks = Main.BANNER_HOLD + 1
+
+
+func _ready_count(g: Node) -> int:
+	return g.lobby.filter(func(e: Dictionary) -> bool: return e["ready"]).size()
 
 
 func _roles(g: Node) -> Array:
