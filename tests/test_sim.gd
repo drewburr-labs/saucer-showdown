@@ -46,6 +46,7 @@ func _init() -> void:
 	_run("same seed and frames give the same match", _test_lockstep)
 	_run("snapshot restores into a fresh sim", _test_snapshot)
 	_run("rollback with wrong guesses converges", _test_rollback)
+	_run("bot difficulty changes play and survives a snapshot", _test_bot_skill)
 	for s: Sim in _sims:
 		s.dispose()
 	_watchdog.stop()
@@ -558,3 +559,27 @@ func _test_rollback() -> void:
 	_check(bad < 0, "confirmed state split from the truth at tick %d" % bad)
 	_check(peer.tick == frames.size(), "peer should be predicting at the head (tick %d)" % peer.tick)
 	print("      4v4, rewind + %d ticks of replay every tick: %.0f us per tick" % [DELAY, us])
+
+
+func _test_bot_skill() -> void:
+	var hi := Sim.new(1, 1, 7)
+	var lo := Sim.new(1, 1, -3)
+	_sims.append_array([hi, lo])
+	_check(hi.skill == Bot.Skill.HARD and lo.skill == Bot.Skill.EASY, "an out-of-range skill is clamped")
+	_check(_sim(1, 1).skill == Bot.Skill.NORMAL, "bots play on Normal unless told otherwise")
+	var sums := []
+	for skill: int in [Bot.Skill.EASY, Bot.Skill.HARD]:
+		var a := Sim.new(21, 3, skill)
+		var b := Sim.new(21, 3, skill)
+		_sims.append_array([a, b])
+		_check(a.bots.all(func(bot: Bot) -> bool: return bot.skill == skill), "every bot takes the sim's skill")
+		var f := InputFrame.all_bots(a.units.size())
+		for t in 900:
+			a.step_frame(f)
+		sums.append(a.checksum())
+		b.load_state(a.save_state())
+		for t in 600:
+			a.step_frame(f)
+			b.step_frame(f)
+		_check(a.checksum() == b.checksum(), "%s bots carry on the same after a snapshot" % Bot.SKILL_NAMES[skill])
+	_check(sums[0] != sums[1], "Easy and Hard bots play differently")

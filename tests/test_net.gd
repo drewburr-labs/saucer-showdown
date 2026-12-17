@@ -3,7 +3,7 @@ extends SceneTree
 ## full game with scripted "players". Checks that every machine's sim agrees
 ## on every tick, through a late join, a new map, a player leaving and a
 ## mismatched build being turned away; and that the lobby handles names,
-## teams, team sizes, a full room and coming back after a match. Runs in real
+## teams, team sizes, bot difficulty, a full room and coming back after a match. Runs in real
 ## time, about 45 s; each section prints how long it took.
 ##   godot --headless --path . --script tests/test_net.gd
 
@@ -14,6 +14,8 @@ const RP = preload("res://relay/relay_protocol.gd")
 const LocalInput = preload("res://scripts/input/local_input.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 const Watchdog = preload("res://tests/watchdog.gd")
+const Settings = preload("res://scripts/settings.gd")
+const Bot = preload("res://scripts/sim/bot.gd")
 
 ## Fails the run, saying where it was, if it takes longer than this; a normal
 ## run takes 44 s, nearly all of it real games running at real speed.
@@ -77,9 +79,12 @@ var _started := 0 # msec, when the run began
 var _section_from := 0 # msec, when the current section began
 var _watchdog: Watchdog
 var _relay_server: GDScript
+var _scratch := "" # settings file for this run, so it leaves the player's alone
 
 
 func _initialize() -> void:
+	_scratch = "user://test_net_settings_%d.cfg" % OS.get_process_id()
+	Settings.path = _scratch
 	_relay_server = _load_relay_server()
 	if _relay_server == null:
 		printerr("test_net needs the relay server from game-relay %s in tests/relay_server/.\nFetch it with: tools/update_relay.sh --server" % _relay_tag("res://relay"))
@@ -427,6 +432,7 @@ func _run() -> void:
 	await process_frame
 	print("\n%s in %.1f s" % ["ALL TESTS PASSED" if _failed == 0 else "%d TEST(S) FAILED" % _failed,
 			(Time.get_ticks_msec() - _started) / 1000.0])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_scratch))
 	_watchdog.stop()
 	quit(1 if _failed > 0 else 0)
 
@@ -503,6 +509,11 @@ func _lobby_tests() -> void:
 	_check(await _until(func() -> bool: return ld.in_lobby and lh.lobby.size() == 5, 6.0), "now a fifth fits")
 	_check(lh.set_team_size(1).contains("won't fit"), "and the host can't shrink below five players")
 	_check(lh.greys_per_team == 2, "so it stays 3v3")
+	_check(lh.bot_skill == Bot.Skill.NORMAL, "bots start on Normal")
+	_check(la.set_bot_skill(Bot.Skill.HARD) != "" and la.bot_skill == Bot.Skill.NORMAL, "only the host picks the bot difficulty")
+	_check(lh.set_bot_skill(Bot.Skill.HARD) == "", "the host makes them Hard")
+	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.bot_skill == Bot.Skill.HARD), 3.0),
+			"and everyone sees it")
 	_report()
 
 	_current = "lobby: the match uses the lobby's teams, then everyone comes back"
@@ -510,6 +521,8 @@ func _lobby_tests() -> void:
 	var all := [la, lb, lc, ld]
 	_check(await _until(func() -> bool: return all.all(func(g) -> bool: return g._started and g.sim.tick > 60), 6.0), "everyone should be in the match")
 	_check(lh.sim.greys_per_team == 2 and la.sim.greys_per_team == 2, "it should be a 3v3")
+	_check(all.all(func(g) -> bool: return g.sim.skill == Bot.Skill.HARD) and lh.sim.skill == Bot.Skill.HARD,
+			"with Hard bots on every machine")
 	var teams_ok := true
 	for e: Dictionary in lh.lobby:
 		var key := "%d:kb1" % e["id"]

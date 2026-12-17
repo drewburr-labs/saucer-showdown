@@ -11,9 +11,21 @@ const FMath = preload("res://scripts/sim/fmath.gd")
 const AIM_ERROR := 0.2
 const AIM_ERROR_VS_OVERLORD := 0.45
 
+## How well bots play. Every bot takes the sim's skill (Sim.skill).
+enum Skill { EASY, NORMAL, HARD }
+const SKILL_NAMES := ["Easy", "Normal", "Hard"]
+# Per skill, Easy to Hard. Normal is the tuning the game was balanced on.
+const AIM_SCALE := [1.8, 1.0, 0.55] # times the aim error
+const REACH := [0.7, 0.85, 0.95] # of BOLT_RANGE: how far off they open fire
+const SAUCER_SPEED := [0.75, 1.0, 1.0] # how hard bot Overlords push the stick
+const SHOT_REST := [0.55, 0.0, 0.0] # seconds, give or take half, between shots
+const DUEL_PAUSE := [[1.4, 2.6], [0.9, 1.8], [0.5, 1.1]] # between pot-shots at the rival saucer
+const REPLAN := [[8.0, 14.0], [8.0, 14.0], [5.0, 9.0]] # seconds a Grey sticks to a plan
+
 var sim # Sim; untyped to avoid a preload cycle
 var u: E.Unit
 var rng := RandomNumberGenerator.new()
+var skill: int # Skill; the sim's
 
 # Grey workers
 var plan := "" # econ | tractor | warrior | speed
@@ -28,16 +40,19 @@ var task_cow = null
 var task_station := -1
 var via_station := -1
 var trigger_t := 0.0 # pause between pot-shots at the rival saucer
+var rest_t := 0.0 # Easy: pause before the next shot
 
 
 func _init(p_sim, p_unit: E.Unit, p_seed: int) -> void:
 	sim = p_sim
 	u = p_unit
 	rng.seed = p_seed
+	skill = sim.skill
 	air_x = u.pos.x
 
 
 func think() -> void:
+	rest_t = maxf(0.0, rest_t - Cfg.TICK)
 	u.in_move = Vector2.ZERO
 	u.in_aim = Vector2.ZERO
 	u.in_jump = false
@@ -115,7 +130,7 @@ func _choose_plan() -> void:
 		if roll <= 0.0:
 			plan = k
 			break
-	plan_t = rng.randf_range(8.0, 14.0)
+	plan_t = rng.randf_range(REPLAN[skill][0], REPLAN[skill][1])
 
 
 func _warrior() -> void:
@@ -125,9 +140,8 @@ func _warrior() -> void:
 		return
 	var d: Vector2 = t.pos - u.pos
 	var dist := d.length()
-	if dist < Cfg.BOLT_RANGE * 0.85:
-		u.in_aim = _aim_at(t)
-		u.in_action = true
+	if dist < Cfg.BOLT_RANGE * REACH[skill]:
+		_shoot(t)
 	if dist > 150.0 or absf(d.y) > 60.0:
 		_goto(t.pos, 100.0)
 	# Hop and hover at things overhead.
@@ -269,16 +283,14 @@ func _overlord() -> void:
 	# Weave, so a hovering saucer isn't a sitting duck.
 	if task == "hunt" or (threatened and u.fire_cd > 0.0):
 		move += Vector2(0.35 * FMath.cos_d(sim.time * 3.1 + u.id), 0.7 * FMath.sin_d(sim.time * 4.3 + u.id * 2.0))
-	u.in_move = move.limit_length(1.0)
+	u.in_move = move.limit_length(1.0) * SAUCER_SPEED[skill]
 
 	trigger_t -= Cfg.TICK
 	if not u.in_beam:
 		var t = _shot_target()
-		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0):
-			u.in_aim = _aim_at(t)
-			u.in_action = true
+		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0) and _shoot(t):
 			if t.kind == E.Kind.OVERLORD and u.fire_cd <= 0.0:
-				trigger_t = rng.randf_range(0.9, 1.8)
+				trigger_t = rng.randf_range(DUEL_PAUSE[skill][0], DUEL_PAUSE[skill][1])
 
 
 func _haul() -> Vector2:
@@ -376,7 +388,7 @@ func _pick_task() -> void:
 
 func _shot_target():
 	var best = null
-	var best_d := Cfg.BOLT_RANGE * 0.85
+	var best_d: float = Cfg.BOLT_RANGE * REACH[skill]
 	for e: E.Unit in sim.units:
 		if e.team == u.team or not e.alive or e.shield_t > 0.0:
 			continue
@@ -391,8 +403,21 @@ func _shot_target():
 	return best
 
 
+## Aim at `t` and pull the trigger, unless still resting from the last shot.
+## Returns whether it fired (or will, once the gun cools).
+func _shoot(t: E.Unit) -> bool:
+	if rest_t > 0.0:
+		return false
+	u.in_aim = _aim_at(t)
+	u.in_action = true
+	var rest: float = SHOT_REST[skill]
+	if rest > 0.0 and u.fire_cd <= 0.0:
+		rest_t = rng.randf_range(rest * 0.5, rest * 1.5)
+	return true
+
+
 func _aim_at(t: E.Unit) -> Vector2:
-	var err := AIM_ERROR_VS_OVERLORD if t.kind == E.Kind.OVERLORD else AIM_ERROR
+	var err: float = (AIM_ERROR_VS_OVERLORD if t.kind == E.Kind.OVERLORD else AIM_ERROR) * AIM_SCALE[skill]
 	return FMath.rotated((t.pos - u.pos).normalized(), rng.randf_range(-err, err))
 
 

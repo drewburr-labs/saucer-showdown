@@ -15,8 +15,8 @@ extends RefCounted
 ##                   SUM     epoch, tick, checksum  (every Main.SUM_EVERY ticks)
 ##                   PING    msec                   (the host answers PONG with the same msec)
 ##   host -> client  REJECT  reason
-##                   LOBBY   greys, in match, [[peer id, name, team, role], ...]   (who's in the room)
-##                   START   epoch, seed, greys, wins0, wins1, match winner, snapshot, paused
+##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role], ...]   (who's in the room)
+##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused
 ##                   FRAME   epoch, tick, InputFrame   (confirmed: everyone's real input)
 ##                   SEATS   [[unit id, label, peer id, device], ...]
 ##                   PAUSE   paused
@@ -30,7 +30,7 @@ const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 5
+const PROTOCOL := 6
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 

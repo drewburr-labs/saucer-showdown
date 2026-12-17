@@ -1,5 +1,5 @@
 extends RefCounted
-## The player's settings: name, sound, display and key and button bindings. Kept in
+## The player's settings: name, sound, display, bot difficulty and key and button bindings. Kept in
 ## user://settings.cfg, read on first use and written on every change.
 ## Nothing in the sim reads these.
 
@@ -26,6 +26,7 @@ const DEFAULTS := {
 	"show_fps": false,
 	"extra_players": false, # more players at this machine can join (Enter, or a gamepad's jump)
 	"role": 0, # what Player 1 plays in local games: 0 the Overlord, 1 a Grey (Main.OVERLORD / GREY)
+	"bot_skill": 1, # how well bots play in games we start: Bot.Skill (0 Easy, 1 Normal, 2 Hard)
 }
 
 ## Rebindable actions, in the order the controls page lists them.

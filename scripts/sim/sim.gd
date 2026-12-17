@@ -14,7 +14,7 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 1
+const STATE_VERSION := 2
 
 enum Win { NONE, MILITARY, ECONOMIC, TRACTOR }
 const WIN_NAMES := ["", "Military", "Economic", "Tractor"]
@@ -22,6 +22,7 @@ const WIN_NAMES := ["", "Military", "Economic", "Tractor"]
 var map: MapData
 var rng := RandomNumberGenerator.new()
 var greys_per_team := 1
+var skill := Bot.Skill.NORMAL # how well the bots play; fixed for the match
 var units: Array = [] # E.Unit, ordered team 0 [Overlord, greys...], then team 1
 var cows: Array = [] # E.Cow
 var bolts: Array = [] # E.Bolt
@@ -39,9 +40,10 @@ var _cow_t := Cfg.COW_SPAWN_EVERY
 var _next_id := 0 # every unit, cow, bolt and wreck gets a unique id
 
 
-func _init(p_seed: int = 1, p_greys: int = 1) -> void:
+func _init(p_seed: int = 1, p_greys: int = 1, p_skill: int = Bot.Skill.NORMAL) -> void:
 	rng.seed = p_seed
 	greys_per_team = p_greys
+	skill = clampi(p_skill, Bot.Skill.EASY, Bot.Skill.HARD)
 	map = MapData.new()
 	for i in map.stations.size():
 		station_owner.append(-1)
@@ -699,7 +701,7 @@ func save_state() -> PackedByteArray:
 	for b: Bot in bots:
 		bots_s.append([b.plan, b.plan_t, b.air_x, b.task, b.task_t,
 				_ref(live, b.task_unit), _ref(live, b.task_cow), b.task_station,
-				b.via_station, b.trigger_t, b.rng.state])
+				b.via_station, b.trigger_t, b.rng.state, b.rest_t])
 	return var_to_bytes([STATE_VERSION, greys_per_team, tick, time, winner, win_reason,
 			_cow_t, _next_id, rng.state, silo.duplicate(), station_owner.duplicate(),
 			[tractor.pos, tractor.dir, _ref(live, tractor.rider)],
@@ -766,6 +768,7 @@ func load_state(bytes: PackedByteArray) -> void:
 		b.plan = a[0]; b.plan_t = a[1]; b.air_x = a[2]; b.task = a[3]; b.task_t = a[4]
 		b.task_unit = live.get(a[5]); b.task_cow = live.get(a[6]); b.task_station = a[7]
 		b.via_station = a[8]; b.trigger_t = a[9]; b.rng.state = a[10]
+		b.rest_t = a[11]
 
 
 ## A 32-bit fingerprint of the whole state. Peers compare these to catch a

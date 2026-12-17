@@ -74,6 +74,12 @@ func _run() -> void:
 	_check(Settings.value("role") == g.GREY and m._role_btns[1].button_pressed and not m._role_btns[0].button_pressed,
 			"A on Grey picks it, and only it")
 	_check(m._local_blurb.text.contains("a Grey"), "the page says you'll play a Grey")
+	_check(m._skill_btns[1].button_pressed and g.bot_skill == 1, "bots start on Normal")
+	m._skill_btns[2].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(Settings.value("bot_skill") == 2 and g.bot_skill == 2 and m._skill_btns[2].button_pressed
+			and not m._skill_btns[1].button_pressed, "A on Hard picks it, and saves it")
+	_check(m._local_blurb.text.contains("Hard bots"), "the page says the bots are Hard")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
 

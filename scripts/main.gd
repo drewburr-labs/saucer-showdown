@@ -17,12 +17,14 @@ extends Node2D
 ## Outside a match the game sits in the menus (menus.gd) with a bot match
 ## playing behind them. Online, the room waits in the lobby between matches:
 ## everyone names themselves and picks a seat (a team, and whether they fly
-## its Overlord or play a Grey), the host picks the team size and starts, and
+## its Overlord or play a Grey), the host picks the team size and how well the
+## bots play, and starts, and
 ## when the match is decided everyone comes back.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const E = preload("res://scripts/sim/entities.gd")
 const Sim = preload("res://scripts/sim/sim.gd")
+const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 const LocalInput = preload("res://scripts/input/local_input.gd")
 const NetPeer = preload("res://scripts/net/net_peer.gd")
@@ -57,6 +59,7 @@ var sim: Sim # the match, or the bots playing behind the menus
 var in_match := false
 var humans: Dictionary = {} # host: "peer:device" -> {"team": int, "idx": int}; idx 0 is the Overlord
 var greys_per_team := 1 # 1 = 2v2, 2 = 3v3, 3 = 4v4
+var bot_skill: int = Bot.Skill.NORMAL # Bot.Skill: ours offline or hosting, the host's as a client
 var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY}], in join order
 var in_lobby := false # online: the host has us in its room
 var player_name := "" # what this machine's player is called online
@@ -123,6 +126,7 @@ var _drift := 0 # ticks to gain (+) or lose (-) to keep our inputs arriving on t
 
 func _ready() -> void:
 	randomize()
+	bot_skill = Settings.value("bot_skill")
 	_view = ArenaView.new()
 	add_child(_view)
 	_sound = Sound.new()
@@ -269,6 +273,7 @@ func _go_offline(reason: String) -> void:
 	_started = false
 	in_lobby = false
 	lobby.clear()
+	bot_skill = Settings.value("bot_skill")
 	for id: int in _peers.keys():
 		if id != LOCAL:
 			_drop_peer(id)
@@ -394,18 +399,19 @@ func _new_match() -> void:
 func _new_map() -> void:
 	_epoch += 1
 	_seed = randi()
-	_begin(_seed, greys_per_team, PackedByteArray())
+	_begin(_seed, greys_per_team, bot_skill, PackedByteArray())
 	for id: int in _peers:
 		if id != LOCAL and _peers[id]["greeted"]:
 			_send_start(id)
 
 
 ## Set up a map from its seed, or from the host's snapshot when joining late.
-func _begin(p_seed: int, greys: int, snapshot: PackedByteArray) -> void:
+func _begin(p_seed: int, greys: int, skill: int, snapshot: PackedByteArray) -> void:
 	if sim != null:
 		sim.dispose()
 	greys_per_team = greys
-	sim = Sim.new(p_seed, greys)
+	bot_skill = skill
+	sim = Sim.new(p_seed, greys, skill)
 	if not snapshot.is_empty():
 		sim.load_state(snapshot)
 	_cframes.clear()
@@ -445,7 +451,7 @@ func _begin(p_seed: int, greys: int, snapshot: PackedByteArray) -> void:
 ## confirmed frames since, so it can join or get back in step.
 func _send_start(peer: int) -> void:
 	var state: PackedByteArray = _states[_verified] if _verified < sim.tick else sim.save_state()
-	net.send(peer, [Msg.START, _epoch, _seed, greys_per_team, map_wins[0], map_wins[1], match_winner, state, paused])
+	net.send(peer, [Msg.START, _epoch, _seed, greys_per_team, bot_skill, map_wins[0], map_wins[1], match_winner, state, paused])
 	for t in range(_verified, _confirmed):
 		net.send(peer, [Msg.FRAME, _epoch, t, _cframes[t]])
 
@@ -853,18 +859,18 @@ func _client_msg(m: Array) -> void:
 			if NetPeer.valid(m, [TYPE_STRING]):
 				_go_offline(m[1])
 		Msg.START:
-			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT,
-					TYPE_PACKED_BYTE_ARRAY, TYPE_BOOL]) or not m[3] in TEAM_SIZES:
+			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT,
+					TYPE_PACKED_BYTE_ARRAY, TYPE_BOOL]) or not m[3] in TEAM_SIZES or not valid_skill(m[4]):
 				return
 			var resync: bool = _started and m[1] == _epoch
 			if not in_match:
 				in_match = true
 			_epoch = m[1]
 			_seed = m[2]
-			map_wins = [m[4], m[5]]
-			match_winner = m[6]
-			paused = m[8]
-			_begin(m[2], m[3], m[7])
+			map_wins = [m[5], m[6]]
+			match_winner = m[7]
+			paused = m[9]
+			_begin(m[2], m[3], m[4], m[8])
 			if resync:
 				_say("Back in step with the host.")
 			_started = true
@@ -878,10 +884,11 @@ func _client_msg(m: Array) -> void:
 			if NetPeer.valid(m, [TYPE_ARRAY]):
 				_apply_seats(m[1])
 		Msg.LOBBY:
-			if not NetPeer.valid(m, [TYPE_INT, TYPE_BOOL, TYPE_ARRAY]) or not m[1] in TEAM_SIZES:
+			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_ARRAY]) or not m[1] in TEAM_SIZES \
+					or not valid_skill(m[2]):
 				return
 			var list := []
-			for e in m[3]:
+			for e in m[4]:
 				if e is Array and e.size() == 4 and e[0] is int and e[1] is String and e[2] is int and e[2] in [0, 1] \
 						and e[3] is int and e[3] in [OVERLORD, GREY]:
 					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3]})
@@ -889,7 +896,8 @@ func _client_msg(m: Array) -> void:
 			in_lobby = true
 			if not in_match:
 				greys_per_team = m[1]
-			elif not m[2]:
+				bot_skill = m[2]
+			elif not m[3]:
 				# The host ended the match: back to the lobby.
 				_started = false
 				_stop_match()
@@ -1042,6 +1050,23 @@ func set_team_size(greys: int) -> String:
 	return ""
 
 
+## Host or offline: how well the bots play, from the next map on. It's saved
+## for next time too. Returns "" or why not.
+func set_bot_skill(skill: int) -> String:
+	if role == Role.CLIENT:
+		return "The host picks how well the bots play."
+	if not valid_skill(skill):
+		return ""
+	bot_skill = skill
+	Settings.set_value("bot_skill", skill)
+	_send_lobby()
+	return ""
+
+
+static func valid_skill(skill: int) -> bool:
+	return skill >= Bot.Skill.EASY and skill <= Bot.Skill.HARD
+
+
 ## Set this player's name, for now and (if `save`) next time too.
 func set_player_name(text: String, save := true) -> void:
 	var name := Settings.clean_name(text)
@@ -1088,7 +1113,7 @@ func _send_lobby() -> void:
 	var entries := []
 	for e: Dictionary in lobby:
 		entries.append([e["id"], e["name"], e["team"], e["role"]])
-	net.send(0, [Msg.LOBBY, greys_per_team, in_match, entries])
+	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries])
 
 
 ## Host or offline: pause or unpause the match for everyone.

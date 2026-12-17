@@ -13,6 +13,7 @@ const Cfg = preload("res://scripts/sim/config.gd")
 const Settings = preload("res://scripts/settings.gd")
 const UI = preload("res://scripts/ui/ui_kit.gd")
 const SettingsPage = preload("res://scripts/ui/settings_page.gd")
+const Bot = preload("res://scripts/sim/bot.gd")
 const PadKeyboard = preload("res://scripts/ui/pad_keyboard.gd")
 
 ## Actions that move or use focus; if focus has gone missing, the first of
@@ -23,6 +24,12 @@ const NAV_ACTIONS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept", "u
 const ROLE_BLURBS := [
 	"Fly your team's saucer: shoot, beam up cows and teammates, claim Probe Stations.",
 	"Run and jump: carry cows to your silo, become a warrior, ride the tractor.",
+]
+## What each bot difficulty means, by Bot.Skill.
+const SKILL_BLURBS := [
+	"Easy bots aim wide, shoot less often and fly slower saucers.",
+	"Normal bots play the game as it was balanced.",
+	"Hard bots aim true, open fire from further off and rethink their plans sooner.",
 ]
 ## Each role's sprite, for the role buttons and the lobby's seats.
 const ROLE_SPRITES := ["saucer", "grey"]
@@ -46,6 +53,7 @@ var _local_greys := 1
 var _local_blurb: Label
 var _role_btns: Array[Button] = [] # local setup: play the Overlord or a Grey
 var _role_blurb: Label
+var _skill_btns: Array[Button] = [] # bot difficulty, on the local and lobby pages
 var _p2_btns: Array[Button] = [] # the "2nd player" toggles, on the local and lobby pages
 var _online_name: LineEdit
 var _code: LineEdit
@@ -329,8 +337,9 @@ func _refresh() -> void:
 			var who := "Player 2 joins with %s and gamepads with %s, at any time." % [_p2_key(), _pad_join()] \
 					if Settings.value("extra_players") else "Any keyboard or gamepad plays as you."
 			var r: int = Settings.value("role")
-			_local_blurb.text = "You're Player 1 on %s, as %s. %s Bots fill every other seat. Best of 3 maps." % [
-					Cfg.TEAM_NAMES[0], "the Overlord" if r == game.OVERLORD else "a Grey", who]
+			_local_blurb.text = "You're Player 1 on %s, as %s. %s %s Best of 3 maps." % [
+					Cfg.TEAM_NAMES[0], "the Overlord" if r == game.OVERLORD else "a Grey", who,
+					SKILL_BLURBS[game.bot_skill]]
 			for i in _local_btns.size():
 				_local_btns[i].set_pressed_no_signal(game.TEAM_SIZES[i] == _local_greys)
 			for i in _role_btns.size():
@@ -342,6 +351,12 @@ func _refresh() -> void:
 			_refresh_lobby()
 		"pause":
 			_refresh_pause()
+	var host: bool = game.role != game.Role.CLIENT
+	for b in _skill_btns:
+		var k: int = b.get_meta("skill")
+		b.set_pressed_no_signal(k == game.bot_skill)
+		b.disabled = not host
+		b.tooltip_text = SKILL_BLURBS[k] if host else "The host picks how well the bots play."
 	var on: bool = Settings.value("extra_players")
 	for b in _p2_btns:
 		b.set_pressed_no_signal(on)
@@ -436,6 +451,22 @@ func _refresh_update(up) -> void:
 	_update_btn.disabled = up.state in [S.CHECKING, S.DOWNLOADING, S.INSTALLING]
 
 
+## Easy / Normal / Hard toggles for how well the bots play.
+func _skill_row() -> HBoxContainer:
+	var r := UI.row(8)
+	for k in Bot.SKILL_NAMES.size():
+		var b := UI.button(Bot.SKILL_NAMES[k])
+		b.toggle_mode = true
+		b.set_meta("skill", k)
+		b.pressed.connect(func() -> void:
+			var err: String = game.set_bot_skill(k)
+			if err != "":
+				game._say(err))
+		r.add_child(b)
+		_skill_btns.append(b)
+	return r
+
+
 func _build_local() -> void:
 	var box := _add_page("local", 560)
 	box.add_child(UI.title("PLAY LOCAL"))
@@ -449,6 +480,11 @@ func _build_local() -> void:
 		b.pressed.connect(func() -> void: _local_greys = greys)
 		sizes.add_child(b)
 		_local_btns.append(b)
+	box.add_child(UI.label("Bot difficulty", 15, UI.DIM))
+	var skills := _skill_row()
+	for b in skills.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(skills)
 	box.add_child(UI.label("You play", 15, UI.DIM))
 	var roles := UI.row()
 	box.add_child(roles)
@@ -576,6 +612,16 @@ func _build_lobby() -> void:
 				game._say(err))
 		sizes.add_child(b)
 		_size_btns.append(b)
+	var skill_box := UI.column(6)
+	skill_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(skill_box)
+	skill_box.add_child(UI.label("Bots", 15, UI.DIM))
+	var skills := _skill_row()
+	for b: Button in skills.get_children():
+		b.custom_minimum_size = Vector2(84, 44)
+		b.add_theme_font_override("font", UI.Art.title_font())
+		b.add_theme_font_size_override("font_size", 22)
+	skill_box.add_child(skills)
 
 	var teams := UI.row(18)
 	box.add_child(teams)
@@ -692,7 +738,8 @@ func _refresh_lobby() -> void:
 		_room_note.text = "The room is full. Anyone else who tries to join will be told so%s." % (
 				", unless you pick a bigger team size" if host and game.greys_per_team < 3 else "")
 	else:
-		_room_note.text = "Pick an open seat to play it: the Overlord flies the saucer, Greys run the ground. Bots fill every open seat."
+		_room_note.text = "Pick an open seat to play it: the Overlord flies the saucer, Greys run the ground. %s bots fill every open seat." % \
+				Bot.SKILL_NAMES[game.bot_skill]
 	_start_btn.visible = host
 	var host_name := ""
 	for e: Dictionary in game.lobby:
