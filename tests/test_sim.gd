@@ -40,7 +40,7 @@ func _init() -> void:
 	_run("cow heist out of the beam", _test_heist)
 	_run("overlord beams a teammate", _test_beam_teammate)
 	_run("worker bot banks a cow on its own", _test_bot_runs_cow)
-	_run("warrior bot doesn't camp a respawn shield", _test_bot_spares_shield)
+	_run("warrior bots don't camp the enemy spawn", _test_bot_spares_shield)
 	_run("bot matches stay sane", _test_bot_soak)
 	_run("deterministic trig matches sin and cos", _test_fmath)
 	_run("input frames pack and unpack", _test_input_frame)
@@ -400,7 +400,15 @@ func _test_bot_spares_shield() -> void:
 	_check(not w.in_action, "a warrior bot holds fire at a shielded grey")
 	victim.shield_t = 0.0
 	bot.think()
-	_check(w.in_action, "and fires once the shield is down")
+	_check(not w.in_action, "nor at an unarmed grey still by its spawn")
+	_give_cow(sim, victim)
+	bot.think()
+	_check(w.in_action, "but a grey bringing a cow home is fair game")
+	victim.carrying = null
+	victim.pos.x -= Bot.SPAWN_GRACE + 20.0
+	w.pos = victim.pos + Vector2(120.0, 0.0)
+	bot.think()
+	_check(w.in_action, "and so is one out in the field")
 
 
 func _test_bot_soak() -> void:

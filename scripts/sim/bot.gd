@@ -10,6 +10,9 @@ const FMath = preload("res://scripts/sim/fmath.gd")
 # Radians either way; bots shouldn't be snipers, least of all against saucers.
 const AIM_ERROR := 0.2
 const AIM_ERROR_VS_OVERLORD := 0.45
+# Px around a grey's spawn where bot warriors leave it be: about how far one
+# runs before its shield is gone, and a bit more.
+const SPAWN_GRACE := 400.0
 
 ## How well bots play. Every bot takes the sim's skill (Sim.skill).
 enum Skill { EASY, NORMAL, HARD }
@@ -156,8 +159,12 @@ func _pick_enemy():
 	var best_score := INF
 	for e: E.Unit in sim.units:
 		# Leave the freshly respawned alone, or warriors camp the spawn and
-		# fire at the shield until it drops.
+		# pick greys off the moment their shield drops. Bringing a cow home
+		# or riding the tractor still makes one fair game.
 		if e.team == u.team or not e.alive or e.shield_t > 0.0:
+			continue
+		if e.kind == E.Kind.GREY and e.carrying == null and not e.riding \
+				and e.pos.distance_to(sim.spawn_point(e)) < SPAWN_GRACE:
 			continue
 		var score := u.pos.distance_to(e.pos)
 		if e.riding:
