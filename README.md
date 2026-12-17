@@ -253,7 +253,7 @@ To rehearse an update against a local feed, debug exports accept `-- --update-fe
 ## Known rough edges
 
 - Bot balance: since saucers take 3 hits, bot-only matches mostly end in Economic wins after roughly 2–3 minutes, still short of the 3–5 minute target.
-- The Windows half of the updater has not been run on Windows yet.
+- The Windows half of the updater is only rehearsed in CI (a debug build on a GitHub runner), not yet on a player's machine.
 - The art and sound are a first pass, not final.
 - Online: all games go through the one relay, so players far from it get a longer ping. There's no matchmaking: you share a room code.
 - Online: a rollback correction moves remote players instantly instead of smoothing them into place, and an effect from a wrong prediction (say, a hit that didn't happen) stays on screen.
