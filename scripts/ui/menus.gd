@@ -72,7 +72,11 @@ var _online_status: Label
 var _room_code: Label
 var _room_hint: Label
 var _copied_t := 0.0 # how long the hint under the room code still says it was copied
-var _size_btns: Array[Button] = []
+var _size_btns: Array[Button] = [] # team size, on the match settings page
+var _match_summary: Label # the lobby's one line on the match: size, bots, length
+var _match_btn: Button # the host's way into match settings
+var _match_skill_blurb: Label
+var _match_length_blurb: Label
 var _team_heads: Array[Label] = []
 var _team_lists: Array[VBoxContainer] = []
 var _lobby_name: LineEdit
@@ -109,6 +113,7 @@ func _ready() -> void:
 	_build_local()
 	_build_online()
 	_build_lobby()
+	_build_match()
 	_build_pause()
 	var box := _add_page("settings", 760)
 	_settings = SettingsPage.new()
@@ -250,10 +255,11 @@ func _follow() -> void:
 			show_page("")
 		_after_room = "local" if game.role == game.Role.OFFLINE else "online"
 	elif game.in_lobby:
-		if _page != "lobby" and from_settings != "lobby":
+		if _page not in ["lobby", "match"] and from_settings != "lobby" \
+				or _page == "match" and game.role != game.Role.HOST:
 			show_page("lobby")
 		_after_room = "online"
-	elif _page in ["", "pause", "lobby"] or from_settings in ["pause", "lobby"]:
+	elif _page in ["", "pause", "lobby", "match"] or from_settings in ["pause", "lobby"]:
 		show_page("online" if game.role != game.Role.OFFLINE else _after_room)
 
 
@@ -322,6 +328,8 @@ func _escape() -> void:
 			_close_settings()
 		"local", "online":
 			_back_home()
+		"match":
+			show_page("lobby")
 
 
 func _back_home() -> void:
@@ -354,6 +362,8 @@ func _refresh() -> void:
 			_refresh_online()
 		"lobby":
 			_refresh_lobby()
+		"match":
+			_refresh_match()
 		"pause":
 			_refresh_pause()
 	var host: bool = game.role != game.Role.CLIENT
@@ -618,34 +628,18 @@ func _build_lobby() -> void:
 	code_box.add_child(_room_code)
 	_room_hint = UI.label("", 15, UI.DIM)
 	code_box.add_child(_room_hint)
-	var size_box := UI.column(6)
-	size_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(size_box)
-	size_box.add_child(UI.label("Team size", 15, UI.DIM))
-	var sizes := UI.row(8)
-	size_box.add_child(sizes)
-	for greys: int in [1, 2, 3]:
-		var b := UI.button("%dv%d" % [greys + 1, greys + 1])
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(84, 44)
-		b.add_theme_font_override("font", UI.Art.title_font())
-		b.add_theme_font_size_override("font_size", 22)
-		b.pressed.connect(func() -> void:
-			var err: String = game.set_team_size(greys)
-			if err != "":
-				game._say(err))
-		sizes.add_child(b)
-		_size_btns.append(b)
-	var skill_box := UI.column(6)
-	skill_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(skill_box)
-	skill_box.add_child(UI.label("Bots", 15, UI.DIM))
-	var skills := _skill_row()
-	for b: Button in skills.get_children():
-		b.custom_minimum_size = Vector2(84, 44)
-		b.add_theme_font_override("font", UI.Art.title_font())
-		b.add_theme_font_size_override("font_size", 22)
-	skill_box.add_child(skills)
+	var match_box := UI.column(6)
+	match_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(match_box)
+	var match_head := UI.label("MATCH", 14, UI.DIM)
+	match_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	match_box.add_child(match_head)
+	_match_summary = UI.title("", 30, Color.WHITE)
+	_match_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	match_box.add_child(_match_summary)
+	_match_btn = UI.button("Match settings", func() -> void: show_page("match"))
+	_match_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	match_box.add_child(_match_btn)
 
 	var teams := UI.row(18)
 	box.add_child(teams)
@@ -689,12 +683,6 @@ func _build_lobby() -> void:
 		_lobby_name.release_focus())
 	_lobby_name.focus_exited.connect(func() -> void: game.set_player_name(_lobby_name.text))
 	name_row.add_child(_lobby_name)
-	var gap0 := Control.new()
-	gap0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_row.add_child(gap0)
-	var match_label := UI.label("Match", 17, UI.DIM)
-	name_row.add_child(match_label)
-	name_row.add_child(_length_row())
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(gap)
@@ -742,6 +730,55 @@ static func _names(list: PackedStringArray) -> String:
 	return "%s, %s and %d more" % [list[0], list[1], list.size() - 2]
 
 
+## The host's match settings, off the lobby: team size, bots and match length.
+func _build_match() -> void:
+	var box := _add_page("match", 600)
+	box.add_child(UI.title("MATCH SETTINGS"))
+	box.add_child(UI.label("Team size", 15, UI.DIM))
+	var sizes := UI.row()
+	box.add_child(sizes)
+	for greys: int in [1, 2, 3]:
+		var b := UI.button("%dv%d" % [greys + 1, greys + 1])
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			var err: String = game.set_team_size(greys)
+			if err != "":
+				game._say(err))
+		sizes.add_child(b)
+		_size_btns.append(b)
+	box.add_child(UI.label("Bot difficulty", 15, UI.DIM))
+	var skills := _skill_row()
+	for b in skills.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(skills)
+	_match_skill_blurb = UI.label("", 15, UI.DIM, true)
+	box.add_child(_match_skill_blurb)
+	box.add_child(UI.label("Match length", 15, UI.DIM))
+	var lengths := _length_row()
+	for b in lengths.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(lengths)
+	_match_length_blurb = UI.label("", 15, UI.DIM, true)
+	box.add_child(_match_length_blurb)
+	box.add_child(UI.label("A change asks everyone in the room to ready up again.", 15, UI.GOLD, true))
+	var done := UI.big_button("Done", func() -> void: show_page("lobby"))
+	done.size_flags_horizontal = Control.SIZE_FILL
+	box.add_child(done)
+	_first["match"] = done
+
+
+func _refresh_match() -> void:
+	for i in _size_btns.size():
+		var greys: int = game.TEAM_SIZES[i]
+		_size_btns[i].set_pressed_no_signal(greys == game.greys_per_team)
+		var fits: bool = greys == game.greys_per_team or game.lobby.size() <= 2 * (1 + greys)
+		_size_btns[i].disabled = not fits
+		_size_btns[i].tooltip_text = "" if fits else "%d players won't fit in a %s." % [game.lobby.size(), game.size_name(greys)]
+	_match_skill_blurb.text = SKILL_BLURBS[game.bot_skill]
+	_match_length_blurb.text = LENGTH_BLURBS[game.maps_to_win]
+
+
 func _refresh_lobby() -> void:
 	var host: bool = game.role == game.Role.HOST
 	var me: int = game.my_id()
@@ -762,11 +799,9 @@ func _refresh_lobby() -> void:
 		_room_code.text = "DIRECT"
 		_room_hint.text = game.net_status
 
-	for i in _size_btns.size():
-		var greys: int = game.TEAM_SIZES[i]
-		_size_btns[i].set_pressed_no_signal(greys == game.greys_per_team)
-		_size_btns[i].disabled = not host or (greys != game.greys_per_team and game.lobby.size() > 2 * (1 + greys))
-		_size_btns[i].tooltip_text = "" if host else "The host picks the team size."
+	_match_summary.text = "%s  ·  %s bots  ·  %s" % [game.size_name(game.greys_per_team),
+			Bot.SKILL_NAMES[game.bot_skill], LENGTH_NAMES[game.maps_to_win]]
+	_match_btn.visible = host
 
 	for team in 2:
 		_team_heads[team].text = "%d / %d" % [game.team_count(team), per_team]

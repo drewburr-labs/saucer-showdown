@@ -32,7 +32,9 @@ func _initialize() -> void:
 			m.greys_per_team = 2
 			for e in [[11, "Sam", 1, 0, 0, true], [12, "Priya", 0, 1, 0, false], [13, "Jo", 1, 1, 0, true]]:
 				m.lobby.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5]})],
+		["match_settings", func() -> void: m._menu.show_page("match")],
 		["lobby_full", func() -> void:
+			m._menu.show_page("lobby")
 			for e in [[14, "Marcus", 1, 1, m.LOCAL, false], [15, "Lee", 0, 1, 0, true]]:
 				m.lobby.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5]})
 			m.lobby[0]["ready"] = true],
