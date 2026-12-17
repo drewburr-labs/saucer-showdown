@@ -16,6 +16,10 @@ const NOTE_MS := 5000
 ## Pressing the update button within this long of a failure leaves the failure
 ## up rather than asking again.
 const RETRY_MS := 1000
+## Windows: how many times the swap script tries to copy the new build over
+## the old one, a second apart. The old .exe can stay locked for a while after
+## the game quits (antivirus scans it, especially in Downloads).
+const SWAP_TRIES := 30
 
 enum State { OFF, CHECKING, IDLE, AVAILABLE, DOWNLOADING, INSTALLING, FAILED }
 
@@ -32,11 +36,14 @@ var _retry := false # install whatever the current check finds (a retry after a 
 var _failed_at := -RETRY_MS * 100 # ticks of the last failed check or install
 var _note := ""
 var _note_until := 0
+var _swap_failed := "" # the version the last install meant to start, when this build isn't it
 var _http: HTTPRequest
 
 
 func _ready() -> void:
 	version = str(ProjectSettings.get_setting("application/config/version", DEV_VERSION))
+	if enabled():
+		check_pending(_pending_path())
 	_http = HTTPRequest.new()
 	_http.timeout = 20.0
 	_http.request_completed.connect(_on_request_completed)
@@ -132,6 +139,25 @@ func status_text() -> String:
 		State.FAILED:
 			return "Update failed: %s" % error
 	return ""
+
+
+## After an install restarts the game, `path` names the version it installed.
+## If this build isn't that version, the new files never replaced the old ones
+## (on Windows the swap runs after the game quits, and can't tell it so), and
+## the next check shows the failure instead of offering the same update again.
+func check_pending(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var wanted := FileAccess.get_file_as_string(path).strip_edges()
+	DirAccess.remove_absolute(path)
+	if wanted == "":
+		return
+	if wanted == version:
+		_say("Updated to %s" % version)
+	else:
+		_swap_failed = wanted
+		_failed_at = Time.get_ticks_msec()
+		push_warning("Update to %s didn't replace %s." % [wanted, version])
 
 
 # ------------------------------------------------------------- pure helpers
@@ -234,6 +260,11 @@ func _on_checked(result: int, code: int, body: PackedByteArray) -> void:
 	var assets = data.get("assets", [])
 	_asset = pick_asset(assets if assets is Array else [], platform())
 	state = State.AVAILABLE
+	if _swap_failed != "" and _swap_failed == latest and not retry:
+		_swap_failed = ""
+		_fail("%s couldn't replace the old files" % latest)
+		return
+	_swap_failed = ""
 	if _auto or retry:
 		install()
 
@@ -256,6 +287,10 @@ func _on_downloaded(result: int, code: int) -> void:
 	if err != "":
 		_fail(err)
 		return
+	var f := FileAccess.open(_pending_path(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(latest)
+		f.close()
 	get_tree().quit()
 
 
@@ -287,6 +322,8 @@ func _install_in_place(exe: String) -> String:
 
 ## Windows locks a running .exe, so unpack next to the save data and leave a
 ## small script to copy it over once this process has gone, then relaunch.
+## The copy is retried while the old .exe stays locked; if it never gets
+## through, the old build starts and check_pending() reports it.
 func _install_windows(exe: String) -> String:
 	var staged := _work_dir().path_join("staged")
 	var script := _work_dir().path_join("apply.cmd")
@@ -300,7 +337,9 @@ func _install_windows(exe: String) -> String:
 		return err
 	var lines := [
 		"@echo off",
+		"chcp 65001 >nul", # read the paths below as UTF-8, not the OEM code page
 		"set \"PID=%d\"" % OS.get_process_id(),
+		"set \"TRIES=%d\"" % SWAP_TRIES,
 		"set \"SRC=%s\"" % staged.replace("/", "\\"),
 		"set \"DST=%s\"" % dst.replace("/", "\\"),
 		"set \"EXE=%s\"" % exe.get_file(),
@@ -311,7 +350,14 @@ func _install_windows(exe: String) -> String:
 		"goto wait",
 		":apply",
 		"xcopy \"%SRC%\\*\" \"%DST%\\\" /E /Y /Q >nul",
+		"if not errorlevel 1 goto done",
+		"set /a TRIES-=1",
+		"if %TRIES% leq 0 goto launch",
+		"ping -n 2 127.0.0.1 >nul",
+		"goto apply",
+		":done",
 		"rmdir /S /Q \"%SRC%\"",
+		":launch",
 		"start \"\" \"%DST%\\%EXE%\"",
 	]
 	var f := FileAccess.open(script, FileAccess.WRITE)
@@ -359,6 +405,10 @@ func _install_dir() -> String:
 
 func _work_dir() -> String:
 	return OS.get_user_data_dir().path_join("update")
+
+
+func _pending_path() -> String:
+	return _work_dir().path_join("pending")
 
 
 func _zip_path() -> String:

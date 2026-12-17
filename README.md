@@ -245,7 +245,7 @@ A released build checks the repo's latest release when it starts, and again when
 
 - The check is off in the editor, in `dev` builds (anything not built by the workflow) and in builds exported with a `steam` feature tag, since Steam updates its own installs.
 - The releases must be publicly readable. While this repo is private the check gets a 404 and stays silent.
-- On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced.
+- On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced. It retries for about 30 seconds while the old `.exe` stays locked (antivirus often holds it, especially in Downloads). If the restarted game isn't the version it installed, the HUD says the update failed instead of offering it again.
 
 To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for the button).
 

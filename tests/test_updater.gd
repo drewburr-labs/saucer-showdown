@@ -54,6 +54,7 @@ func _init() -> void:
 	_check(Updater.pick_asset([], "linux").is_empty(), "empty release")
 
 	_test_retry()
+	_test_pending()
 
 	print("ALL TESTS PASSED" if _failed == 0 else "%d FAILED" % _failed)
 	_watchdog.stop()
@@ -83,6 +84,50 @@ func _test_retry() -> void:
 	up.install()
 	_check(up._note != "", "Pressing again a moment after a failed check asks again")
 	up.free()
+
+
+## After an install restarts the game, a build that isn't the version it
+## installed reports the failure instead of offering the same update again.
+func _test_pending() -> void:
+	var path := "user://test_update_pending"
+	var feed := JSON.stringify({"tag_name": "v0.2.0", "assets": [
+		{"name": "saucer-showdown-v0.2.0-%s.zip" % Updater.platform(), "browser_download_url": "https://example.test/u.zip", "size": 10},
+	]}).to_utf8_buffer()
+
+	var up := Updater.new()
+	up.version = "v0.2.0"
+	_write(path, "v0.2.0")
+	up.check_pending(path)
+	_check(not FileAccess.file_exists(path), "the pending mark is used once")
+	_check(up.status_text() == "Updated to v0.2.0", "a finished install says so")
+	up.free()
+
+	up = Updater.new()
+	up.version = "v0.1.0"
+	_write(path, "v0.2.0")
+	up.check_pending(path)
+	up.state = Updater.State.CHECKING
+	up._on_checked(HTTPRequest.RESULT_SUCCESS, 200, feed)
+	_check(up.state == Updater.State.FAILED and up.status_text().contains("couldn't replace"),
+			"an install that didn't take is reported, not offered again")
+	up.state = Updater.State.CHECKING
+	up._on_checked(HTTPRequest.RESULT_SUCCESS, 200, feed)
+	_check(up.state == Updater.State.AVAILABLE, "the next check offers it again")
+	up.free()
+
+	up = Updater.new()
+	up.version = "v0.1.0"
+	up.check_pending(path) # no mark: an ordinary start
+	up.state = Updater.State.CHECKING
+	up._on_checked(HTTPRequest.RESULT_SUCCESS, 200, feed)
+	_check(up.state == Updater.State.AVAILABLE, "without a mark the update is just offered")
+	up.free()
+
+
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
 
 
 func _check(ok: bool, what: String) -> void:
