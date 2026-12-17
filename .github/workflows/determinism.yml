@@ -60,7 +60,8 @@ jobs:
         run: |
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_${{ matrix.zip }}"
           mkdir -p ~/godot
-          unzip -q -j godot.zip -d ~/godot
+          # Windows runners' Git Bash has no unzip, but they have 7-Zip.
+          if command -v unzip >/dev/null; then unzip -q -j godot.zip -d ~/godot; else 7z e -y -bd -o"$HOME/godot" godot.zip >/dev/null; fi
           rm godot.zip
 
       - name: Import the project
