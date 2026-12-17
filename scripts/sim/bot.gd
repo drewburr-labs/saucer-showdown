@@ -21,7 +21,8 @@ const SKILL_NAMES := ["Easy", "Normal", "Hard"]
 const AIM_SCALE := [1.8, 1.0, 0.55] # times the aim error
 const REACH := [0.7, 0.85, 0.95] # of BOLT_RANGE: how far off they open fire
 const SAUCER_SPEED := [0.75, 1.0, 1.0] # how hard bot Overlords push the stick
-const SHOT_REST := [0.55, 0.0, 0.0] # seconds, give or take half, between shots
+const SHOT_REST := [0.55, 0.0, 0.0] # seconds, give or take half, between a saucer's shots
+const WARRIOR_REST := [0.6, 0.0, 0.0] # the same for grey warriors
 const DUEL_PAUSE := [[1.4, 2.6], [0.9, 1.8], [0.5, 1.1]] # between pot-shots at the rival saucer
 const REPLAN := [[8.0, 14.0], [8.0, 14.0], [5.0, 9.0]] # seconds a Grey sticks to a plan
 
@@ -144,7 +145,7 @@ func _warrior() -> void:
 	var d: Vector2 = t.pos - u.pos
 	var dist := d.length()
 	if dist < Cfg.BOLT_RANGE * REACH[skill]:
-		_shoot(t)
+		_shoot(t, WARRIOR_REST[skill])
 	if dist > 150.0 or absf(d.y) > 60.0:
 		_goto(t.pos, 100.0)
 	# Hop and hover at things overhead.
@@ -297,7 +298,7 @@ func _overlord() -> void:
 	trigger_t -= Cfg.TICK
 	if not u.in_beam:
 		var t = _shot_target()
-		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0) and _shoot(t):
+		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0) and _shoot(t, SHOT_REST[skill]):
 			if t.kind == E.Kind.OVERLORD and u.fire_cd <= 0.0:
 				trigger_t = rng.randf_range(DUEL_PAUSE[skill][0], DUEL_PAUSE[skill][1])
 
@@ -412,15 +413,17 @@ func _shot_target():
 	return best
 
 
-## Aim at `t` and pull the trigger, unless still resting from the last shot.
+## Aim at `t` and pull the trigger, unless still resting from the last shot,
+## then rest about `rest` seconds after it goes off.
 ## Returns whether it fired (or will, once the gun cools).
-func _shoot(t: E.Unit) -> bool:
+func _shoot(t: E.Unit, rest: float) -> bool:
 	if rest_t > 0.0:
 		return false
 	u.in_aim = _aim_at(t)
 	u.in_action = true
-	var rest: float = SHOT_REST[skill]
-	if rest > 0.0 and u.fire_cd <= 0.0:
+	# The sim cools the gun by a tick before it fires, so it goes off this
+	# tick if it has a tick or less left.
+	if rest > 0.0 and u.fire_cd <= Cfg.TICK + 0.0001:
 		rest_t = rng.randf_range(rest * 0.5, rest * 1.5)
 	return true
 

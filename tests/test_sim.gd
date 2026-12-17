@@ -48,6 +48,7 @@ func _init() -> void:
 	_run("snapshot restores into a fresh sim", _test_snapshot)
 	_run("rollback with wrong guesses converges", _test_rollback)
 	_run("bot difficulty changes play and survives a snapshot", _test_bot_skill)
+	_run("easy warrior bots fire slower", _test_easy_fire_rate)
 	for s: Sim in _sims:
 		s.dispose()
 	_watchdog.stop()
@@ -610,3 +611,34 @@ func _test_bot_skill() -> void:
 			b.step_frame(f)
 		_check(a.checksum() == b.checksum(), "%s bots carry on the same after a snapshot" % Bot.SKILL_NAMES[skill])
 	_check(sums[0] != sums[1], "Easy and Hard bots play differently")
+
+
+## Shots one bot warrior fires in 20 s at a grey that never goes down.
+func _warrior_shots(skill: int) -> int:
+	var sim := Sim.new(7, 1, skill)
+	_sims.append(sim)
+	sim.cows.clear()
+	var w := sim.unit_at(0, 1)
+	w.warrior = true
+	var target := sim.unit_at(1, 1)
+	var bot: Bot = sim.bots[w.id]
+	var shots := 0
+	for i in 60 * 20:
+		target.alive = true
+		target.shield_t = 0.0
+		target.pos = Vector2(640, Cfg.GROUND_Y - Cfg.GREY_HALF.y)
+		w.pos = target.pos + Vector2(-100.0, 0.0)
+		w.vel = Vector2.ZERO
+		bot.think()
+		var cd := w.fire_cd
+		sim.step()
+		if w.fire_cd > cd:
+			shots += 1
+	return shots
+
+
+func _test_easy_fire_rate() -> void:
+	var easy := _warrior_shots(Bot.Skill.EASY)
+	var normal := _warrior_shots(Bot.Skill.NORMAL)
+	_check(normal >= 40, "a Normal warrior fires about as fast as its gun cools (%d shots)" % normal)
+	_check(easy < normal * 0.8, "an Easy warrior pauses between shots (%d vs %d)" % [easy, normal])
