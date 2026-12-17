@@ -40,6 +40,7 @@ func _init() -> void:
 	_run("cow heist out of the beam", _test_heist)
 	_run("overlord beams a teammate", _test_beam_teammate)
 	_run("worker bot banks a cow on its own", _test_bot_runs_cow)
+	_run("warrior bot doesn't camp a respawn shield", _test_bot_spares_shield)
 	_run("bot matches stay sane", _test_bot_soak)
 	_run("deterministic trig matches sin and cos", _test_fmath)
 	_run("input frames pack and unpack", _test_input_frame)
@@ -382,6 +383,24 @@ func _test_bot_runs_cow() -> void:
 		sim.step()
 		ticks += 1
 	_check(sim.silo[0] >= 1, "bot should carry a cow up to the silo within 30 s")
+
+
+func _test_bot_spares_shield() -> void:
+	var sim := _sim(1, 1)
+	var w := sim.unit_at(0, 1)
+	w.warrior = true
+	var bot: Bot = sim.bots[w.id]
+	var victim := sim.unit_at(1, 1)
+	sim.hit(victim, "warrior")
+	_steps(sim, int(Cfg.GREY_RESPAWN * 60.0) + 2)
+	_check(victim.alive and victim.shield_t > 0.0, "victim respawns shielded")
+	# Stand the warrior right beside the enemy spawn; the enemy saucer is far off.
+	w.pos = victim.pos + Vector2(-120.0, 0.0)
+	bot.think()
+	_check(not w.in_action, "a warrior bot holds fire at a shielded grey")
+	victim.shield_t = 0.0
+	bot.think()
+	_check(w.in_action, "and fires once the shield is down")
 
 
 func _test_bot_soak() -> void:

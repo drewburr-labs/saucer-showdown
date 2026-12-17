@@ -155,7 +155,9 @@ func _pick_enemy():
 	var best = null
 	var best_score := INF
 	for e: E.Unit in sim.units:
-		if e.team == u.team or not e.alive:
+		# Leave the freshly respawned alone, or warriors camp the spawn and
+		# fire at the shield until it drops.
+		if e.team == u.team or not e.alive or e.shield_t > 0.0:
 			continue
 		var score := u.pos.distance_to(e.pos)
 		if e.riding:
