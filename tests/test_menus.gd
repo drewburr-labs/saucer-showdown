@@ -85,7 +85,7 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_A)
 	_check(Settings.value("maps_to_win") == 3 and g.maps_to_win == 3 and m._length_btns[2].button_pressed
 			and not m._length_btns[1].button_pressed, "A on Best of 5 picks it, and saves it")
-	_check(m._local_blurb.text.contains("first to win 3 maps"), "the page says what best of 5 means")
+	_check(m._local_blurb.text.contains("first to win 3 rounds"), "the page says what best of 5 means")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
 

@@ -27,11 +27,11 @@ const ROLE_BLURBS := [
 ]
 ## What each bot difficulty means, by Bot.Skill.
 ## Each match length's name and what it means, by maps to win (Main.MATCH_LENGTHS).
-const LENGTH_NAMES := {1: "Single map", 2: "Best of 3", 3: "Best of 5"}
+const LENGTH_NAMES := {1: "Single round", 2: "Best of 3", 3: "Best of 5"}
 const LENGTH_BLURBS := {
-	1: "One map decides the match.",
-	2: "Best of 3: first to win 2 maps takes the match.",
-	3: "Best of 5: first to win 3 maps takes the match.",
+	1: "One round decides the match.",
+	2: "Best of 3: first to win 2 rounds takes the match.",
+	3: "Best of 5: first to win 3 rounds takes the match.",
 }
 const SKILL_BLURBS := [
 	"Easy bots aim wide, shoot less often and fly slower saucers.",

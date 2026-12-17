@@ -172,6 +172,7 @@ func _run() -> void:
 	solo.sim._win(0, Sim.Win.ECONOMIC)
 	await physics_frame
 	_check(solo.win_confirmed and solo.map_wins == [1, 0], "a win should count at once offline (%s)" % [solo.map_wins])
+	_check(solo.map_results == [[0, Sim.Win.ECONOMIC]], "and say how it was won, for the win screen (%s)" % [solo.map_results])
 	var solo_epoch: int = solo._epoch
 	_check(await _until(func() -> bool: return solo._epoch > solo_epoch, 4.0), "a press after the banner starts the next map")
 	_check(not solo.win_confirmed and solo.map_wins == [1, 0], "the next map starts clean, score kept")
@@ -211,7 +212,7 @@ func _run() -> void:
 	solo.start_local(1)
 	await _settle()
 	_check(solo.set_maps_to_win(3) != "" and solo.maps_to_win == 1, "the match length can't change mid-match")
-	_check(solo.notice.contains("Single map"), "the match says it's a single map as it starts (%s)" % solo.notice)
+	_check(solo.notice.contains("Single round"), "the match says it's a single map as it starts (%s)" % solo.notice)
 	await physics_frame
 	solo.sim._win(1, Sim.Win.ECONOMIC)
 	await physics_frame
@@ -272,10 +273,13 @@ func _run() -> void:
 	_report()
 
 	_current = "new map for everyone"
+	host.map_wins = [1, 0]
+	host.map_results = [[0, Sim.Win.TRACTOR]] # as if the host's last map had been won that way
 	host._new_map()
 	var ep: int = host._epoch
 	_check(await _until(func() -> bool: return c1._epoch == ep and c2._epoch == ep and c1.sim.tick > 120 and c2.sim.tick > 120, 5.0), "clients should follow to the new map")
 	_check(c1._seed == host._seed and c2._seed == host._seed, "same seed everywhere")
+	_check(c1.map_results == [[0, Sim.Win.TRACTOR]] and c2.map_wins == [1, 0], "and the match so far, for the win screen (%s)" % [c1.map_results])
 	_check_sync(host, c1, 100)
 	_check_sync(host, c2, 100)
 	_report()

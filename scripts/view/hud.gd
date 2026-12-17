@@ -1,10 +1,11 @@
 extends Node2D
 ## Top bar (Overlord lives and hull, silo count, tractor route, map score), plus the
-## win banner and the controls overlay.
+## win screen (see win_screen.gd) and the controls overlay.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const Sim = preload("res://scripts/sim/sim.gd")
 const Art = preload("res://scripts/view/art.gd")
+const WinScreen = preload("res://scripts/view/win_screen.gd")
 const Settings = preload("res://scripts/settings.gd")
 
 const INK := Color("140f26")
@@ -38,6 +39,7 @@ var _title: Font
 var _t := 0.0
 var _last_hp := [-1, -1]
 var _hp_flash := [0.0, 0.0] # per team, counts down after a hit
+var _win_t := 0.0 # seconds since this map's win was confirmed
 
 
 func _ready() -> void:
@@ -48,6 +50,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_win_t = _win_t + delta if game != null and game.in_match and game.win_confirmed else 0.0
 	for team in 2:
 		_hp_flash[team] = maxf(0.0, _hp_flash[team] - delta)
 	queue_redraw()
@@ -63,7 +66,7 @@ func _draw() -> void:
 	_draw_route(sim)
 
 	if game.win_confirmed:
-		_draw_banner(sim)
+		WinScreen.draw(self, game, sim, _win_t, game.BANNER_HOLD / 60.0)
 	elif game.paused and not game.menu_open():
 		_draw_paused()
 	elif game.waiting_t > game.WAIT_NOTICE:
@@ -220,7 +223,7 @@ func _draw_score(x0: float, x1: float) -> void:
 		_text(_title, Vector2(x0, 33), "FINAL", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, x1 - x0, true)
 		return
 	var played: int = game.map_wins[0] + game.map_wins[1] + (0 if game.win_confirmed else 1)
-	_text(_font, Vector2(x0 - 22.0, 35), "MAP %d" % played, 13, dim, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+	_text(_font, Vector2(x0 - 22.0, 35), "ROUND %d" % played, 13, dim, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
 	var cx := (x0 + x1) * 0.5
 	var score := "%d  –  %d" % [game.map_wins[0], game.map_wins[1]]
 	_text(_title, Vector2(x0, 31), score, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, x1 - x0, true)
@@ -235,41 +238,6 @@ func _draw_score(x0: float, x1: float) -> void:
 				draw_circle(p, 4.0, c.lightened(0.15), true, -1.0, true)
 			else:
 				draw_arc(p, 4.0, 0.0, TAU, 16, Color(c, 0.7), 1.5, true)
-
-
-func _draw_banner(sim: Sim) -> void:
-	var c: Color = Cfg.TEAM_COLORS[sim.winner]
-	var top := 236.0
-	var h := 200.0
-	draw_rect(Rect2(0, 0, Cfg.W, Cfg.H), Color(0.0, 0.0, 0.05, 0.35))
-	draw_rect(Rect2(0, top, Cfg.W, h), Color(0.03, 0.02, 0.1, 0.92))
-	for i in 3:
-		var a := 0.9 - i * 0.3
-		draw_line(Vector2(0, top - i * 3), Vector2(Cfg.W, top - i * 3), Color(c, a), 2.0)
-		draw_line(Vector2(0, top + h + i * 3), Vector2(Cfg.W, top + h + i * 3), Color(c, a), 2.0)
-	var saucer := Art.tex("saucer", sim.winner)
-	for side in [-1.0, 1.0]:
-		var p := Vector2(Cfg.W * 0.5 + side * 470.0, top + 92.0 + sin(_t * 2.5 + side) * 6.0)
-		var s := 1.4 / Art.RS
-		draw_set_transform(p, side * -0.12, Vector2(s, s))
-		draw_texture(saucer, -Vector2(44, 30) * Art.RS)
-		draw_set_transform(Vector2.ZERO)
-	var match_over: bool = game.match_winner >= 0
-	var title: String = "%s wins the %s" % [Cfg.TEAM_NAMES[sim.winner], "match!" if match_over else "map"]
-	var bump := 1.0 + 0.04 * sin(_t * 4.0)
-	_text(_title, Vector2(0, top + 78), title.to_upper(), int(50 * bump), c.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, Cfg.W, true, 10)
-	var sub := "%s victory" % Sim.WIN_NAMES[sim.win_reason]
-	var need: int = game.maps_to_win
-	if need > 1:
-		sub += "   ·   maps %d – %d   ·   %s" % [game.map_wins[0], game.map_wins[1], game.match_name(need)]
-		if not match_over:
-			sub += ", first to %d" % need
-	_text(_title, Vector2(0, top + 122), sub, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, Cfg.W, true)
-	var blink := 0.55 + 0.35 * sin(_t * 3.0)
-	var next := "Press Enter for map %d" % (game.map_wins[0] + game.map_wins[1] + 1)
-	if match_over:
-		next = _vote_line()
-	_text(_font, Vector2(0, top + 166), next, 18, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER, Cfg.W)
 
 
 ## Once the match is decided: how to vote, how the vote stands, and how long
@@ -310,8 +278,8 @@ func _draw_net() -> void:
 		line += "  ·  you: %s" % (game.you if game.you != "" else "watching")
 	if line != "":
 		_text(_font, Vector2(12, Cfg.H - 10), line, 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 560.0)
-	if game.notice_t <= 0.0 or game.notice == "":
-		return
+	if game.notice_t <= 0.0 or game.notice == "" or game.win_confirmed:
+		return # (the win screen covers the map, so what was said during it is old news)
 	var a := minf(1.0, game.notice_t)
 	var w := _font.get_string_size(game.notice, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15).x + 36.0
 	var r := Rect2((Cfg.W - w) * 0.5, BAR_H + 54, w, 30)
