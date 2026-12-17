@@ -54,7 +54,9 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}-linux-windows-x86_64
+          # actions/cache also restores any key this one is a prefix of, so no other
+          # workflow's key may start with it (updater.yml's ends in -debug).
+          key: godot-${{ env.GODOT_VERSION }}-linux-windows-x86_64-release
 
       - name: Download Godot and export templates
         if: steps.godot.outputs.cache-hit != 'true'
@@ -63,12 +65,12 @@ jobs:
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           mkdir -p ~/godot
-          unzip -q -j godot.zip -d ~/godot
-          mv ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
+          unzip -o -q -j godot.zip -d ~/godot
+          mv -f ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
           templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$templates"
           # Only the two templates this build needs, out of about 2 GB.
-          unzip -q -j templates.tpz \
+          unzip -o -q -j templates.tpz \
             templates/version.txt \
             templates/linux_release.x86_64 \
             templates/windows_release_x86_64.exe \

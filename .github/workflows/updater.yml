@@ -47,11 +47,11 @@ jobs:
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           mkdir -p ~/godot
-          unzip -q -j godot.zip -d ~/godot
-          mv ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
+          unzip -o -q -j godot.zip -d ~/godot
+          mv -f ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
           templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$templates"
-          unzip -q -j templates.tpz \
+          unzip -o -q -j templates.tpz \
             templates/version.txt \
             templates/linux_debug.x86_64 \
             templates/windows_debug_x86_64.exe \
