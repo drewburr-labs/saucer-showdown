@@ -115,7 +115,7 @@ func _run() -> void:
 	print("F1 help names the current bindings")
 	var hud := Hud.new()
 	var help := hud._help()
-	_check(help[0][1] == "WASD move  ·  Space jump  ·  J fire / use  ·  K tractor beam  ·  Q switch unit", "P1 defaults")
+	_check(help[0][1] == "WASD move  ·  Space jump  ·  F fire / use  ·  Shift tractor beam  ·  Q switch unit", "P1 defaults")
 	_check(help[1][1] == "Arrows move  ·  Up jump  ·  . fire / use  ·  / tractor beam  ·  Enter join / switch unit", "P2 defaults")
 	_check(help[2][1] == "Stick move  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Y switch unit  ·  Start menu", "Pad defaults")
 	for a: Array in [["up", KEY_I], ["left", KEY_J], ["down", KEY_K], ["right", KEY_L], ["action", KEY_U]]:

@@ -39,7 +39,7 @@ A match is best of 3 maps.
 
 | | Move | Jump | Fire / use | Tractor beam | Switch unit | Join |
 | --- | --- | --- | --- | --- | --- | --- |
-| Player 1 | WASD | Space | J | K | Q | always in |
+| Player 1 | WASD | Space | F | Shift | Q | always in |
 | Player 2 | Arrows | Up | . | / | Enter | Enter (with 2nd player on) |
 | Gamepad | Stick / D-pad | A | X | B | Y | A (with 2nd player on) |
 
