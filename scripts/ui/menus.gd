@@ -63,8 +63,7 @@ var _online_status: Label
 
 var _room_code: Label
 var _room_hint: Label
-var _copy_btn: Button
-var _copied_t := 0.0 # how long the copy button still says "Copied!"
+var _copied_t := 0.0 # how long the hint under the room code still says it was copied
 var _size_btns: Array[Button] = []
 var _team_heads: Array[Label] = []
 var _team_lists: Array[VBoxContainer] = []
@@ -223,10 +222,7 @@ static func _first_usable(n: Node) -> Control:
 # --- Following the game --------------------------------------------------
 
 func _process(delta: float) -> void:
-	if _copied_t > 0.0:
-		_copied_t -= delta
-		if _copied_t <= 0.0:
-			_copy_btn.text = "Copy"
+	_copied_t = maxf(_copied_t - delta, 0.0)
 	_fps.visible = Settings.value("show_fps")
 	if _fps.visible:
 		_fps.text = "%d fps" % Engine.get_frames_per_second()
@@ -577,21 +573,16 @@ func _build_lobby() -> void:
 	code_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(code_box)
 	code_box.add_child(UI.label("ROOM CODE", 14, UI.DIM))
-	var code_row := UI.row(16)
-	code_box.add_child(code_row)
 	_room_code = UI.title("", 52, Color.WHITE)
 	_room_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	# Clicking the code copies it too.
+	_room_code.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN # only the code itself is clickable
+	# Clicking the code copies it.
 	_room_code.mouse_filter = Control.MOUSE_FILTER_STOP
 	_room_code.gui_input.connect(func(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 			_copy_room_code())
-	code_row.add_child(_room_code)
-	_copy_btn = UI.button("Copy", _copy_room_code)
-	_copy_btn.custom_minimum_size = Vector2(110, 44)
-	_copy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	code_row.add_child(_copy_btn)
+	code_box.add_child(_room_code)
 	_room_hint = UI.label("", 15, UI.DIM)
 	code_box.add_child(_room_hint)
 	var size_box := UI.column(6)
@@ -700,7 +691,6 @@ func _copy_room_code() -> void:
 		return
 	DisplayServer.clipboard_set(game.room_code)
 	_copied_t = 1.5
-	_copy_btn.text = "Copied!"
 
 
 func _refresh_lobby() -> void:
@@ -710,12 +700,12 @@ func _refresh_lobby() -> void:
 	var full: bool = game.lobby.size() >= game.room_size()
 
 	var has_code: bool = game.room_code != ""
-	_copy_btn.visible = has_code
 	_room_code.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
 	_room_code.tooltip_text = "Click to copy" if has_code else ""
 	if has_code:
 		_room_code.text = "  ".join(game.room_code.split(""))
-		_room_hint.text = "Friends pick Play online and type this code in."
+		_room_hint.text = "Copied! Send it to your friends." if _copied_t > 0.0 \
+			else "Friends pick Play online and type this code in. Click it to copy."
 	elif game.via_relay():
 		_room_code.text = "· · · · ·"
 		_room_hint.text = "Opening a room on the relay server…"

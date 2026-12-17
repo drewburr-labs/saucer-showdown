@@ -170,14 +170,15 @@ func _run() -> void:
 	_check(m.page() == "lobby", "hosting opens the lobby")
 	_check(g.my_entry().get("role") == g.OVERLORD, "the host starts as Zeta's Overlord")
 	_reachable("lobby")
-	_check(not m._copy_btn.visible, "no copy button without a relay room code")
 	g.room_code = "KX4PZ"
 	await _frames(2)
-	_check(m._copy_btn.visible, "a relay room code gets a copy button")
-	_reachable("lobby", "with the copy button")
-	m._copy_btn.grab_focus()
-	await _pad(JOY_BUTTON_A)
-	_check(m._copy_btn.text == "Copied!", "A on Copy copies the code")
+	_reachable("lobby", "with a room code")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	m._room_code.gui_input.emit(click)
+	await _frames(2)
+	_check(m._room_hint.text.begins_with("Copied"), "clicking the room code copies it")
 	g.room_code = ""
 	await _frames(2)
 	var seat: Button = _first_seat(1)
