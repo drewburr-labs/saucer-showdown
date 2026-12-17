@@ -494,6 +494,32 @@ func _lobby_tests() -> void:
 	_check(lh.lobby.size() == 4, "the room still holds four")
 	_report()
 
+	_current = "lobby: in a full room, players swap seats"
+	var seated := _seats(lh)
+	_check(la.pick_team(0).contains("full") and lb.pick_seat(1, Main.OVERLORD).contains("taken"), "every seat is taken, so no one can just move")
+	la.ask_swap(lb.net.id())
+	_check(await _until(func() -> bool: return _wants(lb, la) == lb.net.id(), 3.0), "Bo sees that Ann asked to swap")
+	_check(_seats(lh) == seated, "and nothing moves until Bo says yes")
+	la.ask_swap(0)
+	_check(await _until(func() -> bool: return _wants(lb, la) == 0, 3.0), "Ann can take her ask back")
+	la.ask_swap(lb.net.id())
+	await _until(func() -> bool: return _wants(lh, la) == lb.net.id(), 3.0)
+	lb.ask_swap(la.net.id())
+	var swapped := [seated[0], seated[2], seated[1], seated[3]]
+	_check(await _until(func() -> bool: return _seats(lc) == swapped, 3.0), "when Bo asks for Ann's seat too, they swap (%s)" % [_seats(lc)])
+	_check(_wants(lh, la) == 0 and _wants(lh, lb) == 0, "and their asks are done with")
+	lh.ask_swap(lc.net.id())
+	lc.ask_swap(lh.net.id())
+	_check(await _until(func() -> bool: return _seats(la) == [swapped[3], swapped[1], swapped[2], swapped[0]], 3.0), "the host swaps too (%s)" % [_seats(la)])
+	lc.ask_swap(lh.net.id())
+	await _until(func() -> bool: return _wants(lh, lc) == lh.net.id(), 3.0)
+	lh.ask_swap(lc.net.id())
+	lb.ask_swap(la.net.id())
+	await _until(func() -> bool: return _wants(lh, lb) == la.net.id(), 3.0)
+	la.ask_swap(lb.net.id())
+	_check(await _until(func() -> bool: return _seats(lc) == seated and _seats(lh) == seated, 3.0), "and everyone swaps back (%s)" % [_seats(lc)])
+	_report()
+
 	_current = "lobby: the host picks the team size"
 	_check(la.set_team_size(2) == "" and la.greys_per_team == 1, "only the host can change it")
 	_check(lh.set_team_size(2) == "", "4 players fit a 3v3")
@@ -584,6 +610,14 @@ func _role_count(g: Node, team: int, r: int) -> int:
 		if e["team"] == team and e["role"] == r:
 			n += 1
 	return n
+
+
+## Who `who` has asked to swap seats with, as `g` sees it (0 for no one).
+func _wants(g: Node, who: Node) -> int:
+	for e: Dictionary in g.lobby:
+		if e["id"] == who.net.id():
+			return e["wants"]
+	return -1
 
 
 func _teams(g: Node) -> Array:

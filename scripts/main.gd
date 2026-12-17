@@ -60,7 +60,7 @@ var in_match := false
 var humans: Dictionary = {} # host: "peer:device" -> {"team": int, "idx": int}; idx 0 is the Overlord
 var greys_per_team := 1 # 1 = 2v2, 2 = 3v3, 3 = 4v4
 var bot_skill: int = Bot.Skill.NORMAL # Bot.Skill: ours offline or hosting, the host's as a client
-var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY}], in join order
+var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY, "wants": peer id asked to swap seats with, or 0}], in join order
 var in_lobby := false # online: the host has us in its room
 var player_name := "" # what this machine's player is called online
 var map_wins := [0, 0]
@@ -286,7 +286,7 @@ func _go_offline(reason: String) -> void:
 func _open_lobby() -> void:
 	_end_local_match()
 	in_lobby = true
-	lobby = [{"id": LOCAL, "name": player_name, "team": 0, "role": OVERLORD}]
+	lobby = [{"id": LOCAL, "name": player_name, "team": 0, "role": OVERLORD, "wants": 0}]
 
 
 func _end_local_match() -> void:
@@ -810,7 +810,7 @@ func _host_msg(id: int, m: Array) -> void:
 				name = "Player %d" % (lobby.size() + 1)
 			var team := 0 if _team_count(0) <= _team_count(1) else 1
 			var r := _free_role(team, OVERLORD, id)
-			lobby.append({"id": id, "name": name, "team": team, "role": r})
+			lobby.append({"id": id, "name": name, "team": team, "role": r, "wants": 0})
 			p["greeted"] = true
 			p["from"] = _confirmed
 			if in_match:
@@ -823,6 +823,9 @@ func _host_msg(id: int, m: Array) -> void:
 		Msg.TEAM:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_INT, TYPE_INT]):
 				_set_seat(id, m[1], m[2])
+		Msg.SWAP:
+			if p["greeted"] and NetPeer.valid(m, [TYPE_INT]):
+				_ask_swap(id, m[1])
 		Msg.NAME:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_STRING]):
 				_rename(id, m[1])
@@ -889,9 +892,9 @@ func _client_msg(m: Array) -> void:
 				return
 			var list := []
 			for e in m[4]:
-				if e is Array and e.size() == 4 and e[0] is int and e[1] is String and e[2] is int and e[2] in [0, 1] \
-						and e[3] is int and e[3] in [OVERLORD, GREY]:
-					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3]})
+				if e is Array and e.size() == 5 and e[0] is int and e[1] is String and e[2] is int and e[2] in [0, 1] \
+						and e[3] is int and e[3] in [OVERLORD, GREY] and e[4] is int:
+					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4]})
 			lobby = list
 			in_lobby = true
 			if not in_match:
@@ -923,6 +926,7 @@ func _drop_peer(id: int) -> void:
 	for i in range(lobby.size() - 1, -1, -1):
 		if lobby[i]["id"] == id:
 			lobby.remove_at(i)
+	_drop_swaps(id)
 	var prefix := "%d:" % id
 	for key: String in humans.keys():
 		if key.begins_with(prefix):
@@ -1022,7 +1026,64 @@ func _set_seat(id: int, team: int, r: int) -> void:
 		if e["id"] == id and (e["team"] != team or e["role"] != r):
 			e["team"] = team
 			e["role"] = r
+			_drop_swaps(id)
 			_send_lobby()
+
+
+## Ask to trade seats with player `other`, or with 0 take the ask back. When
+## every seat is taken this is the only way to move: two players who each ask
+## for the other's seat swap. Returns "" or why not.
+func ask_swap(other: int) -> String:
+	if not in_lobby or in_match:
+		return ""
+	if other != 0 and _name_of(other) == "":
+		return "They've left."
+	if role == Role.CLIENT:
+		net.send(LOCAL, [Msg.SWAP, other])
+	else:
+		_ask_swap(LOCAL, other)
+	return ""
+
+
+## Host: `id` asks to swap with `other` (0 to take it back); if `other` has
+## already asked for `id`'s seat, they swap now.
+func _ask_swap(id: int, other: int) -> void:
+	if in_match:
+		return
+	var me: Dictionary = {}
+	var them: Dictionary = {}
+	for e: Dictionary in lobby:
+		if e["id"] == id:
+			me = e
+		elif e["id"] == other:
+			them = e
+	if me.is_empty():
+		return
+	if them.is_empty():
+		if me["wants"] != 0:
+			me["wants"] = 0
+			_send_lobby()
+		return
+	if them["wants"] == id:
+		var seat: Array = [me["team"], me["role"]]
+		me["team"] = them["team"]
+		me["role"] = them["role"]
+		them["team"] = seat[0]
+		them["role"] = seat[1]
+		_drop_swaps(id)
+		_drop_swaps(other)
+	elif me["wants"] != other:
+		me["wants"] = other
+	else:
+		return
+	_send_lobby()
+
+
+## Forget the asks to swap with `id` and its own, now its seat has changed.
+func _drop_swaps(id: int) -> void:
+	for e: Dictionary in lobby:
+		if e["id"] == id or e["wants"] == id:
+			e["wants"] = 0
 
 
 ## Host: change the team size (greys per team). Returns "" or why not.
@@ -1032,6 +1093,8 @@ func set_team_size(greys: int) -> String:
 	if lobby.size() > 2 * (1 + greys):
 		return "%d players won't fit in a %s." % [lobby.size(), size_name(greys)]
 	greys_per_team = greys
+	for e: Dictionary in lobby:
+		e["wants"] = 0
 	# Greys over the new size move, newest first: to their own team's Overlord
 	# seat if it's free, else to the other team.
 	for team in 2:
@@ -1112,7 +1175,7 @@ func _send_lobby() -> void:
 		return
 	var entries := []
 	for e: Dictionary in lobby:
-		entries.append([e["id"], e["name"], e["team"], e["role"]])
+		entries.append([e["id"], e["name"], e["team"], e["role"], e["wants"]])
 	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries])
 
 

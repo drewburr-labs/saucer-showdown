@@ -9,13 +9,14 @@ extends RefCounted
 ## Protocol (first element is the Msg):
 ##   client -> host  HELLO   protocol, version, sim fingerprint, player name
 ##                   TEAM    team, role             (lobby: wants this seat; role is Main.OVERLORD or GREY)
+##                   SWAP    peer id                (lobby: wants to trade seats with them; 0 takes it back)
 ##                   NAME    player name            (lobby: renamed)
 ##                   INPUT   epoch, tick, local input packet (LocalInput.packet())
 ##                   NEXT    epoch                  (wants the next map after a win)
 ##                   SUM     epoch, tick, checksum  (every Main.SUM_EVERY ticks)
 ##                   PING    msec                   (the host answers PONG with the same msec)
 ##   host -> client  REJECT  reason
-##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role], ...]   (who's in the room)
+##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants], ...]   (who's in the room; wants: who they asked to swap with, or 0)
 ##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused
 ##                   FRAME   epoch, tick, InputFrame   (confirmed: everyone's real input)
 ##                   SEATS   [[unit id, label, peer id, device], ...]
@@ -30,11 +31,11 @@ const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 6
+const PROTOCOL := 7
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 
-enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME }
+enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, SWAP }
 
 var is_host := false
 ## Testing aid: hold every outgoing packet this long before sending it.

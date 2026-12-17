@@ -735,10 +735,10 @@ func _refresh_lobby() -> void:
 	_count.text = "%d / %d players" % [game.lobby.size(), game.room_size()]
 	_count.add_theme_color_override("font_color", UI.GOLD if full else Color.WHITE)
 	if full:
-		_room_note.text = "The room is full. Anyone else who tries to join will be told so%s." % (
+		_room_note.text = "The room is full: to move, pick a player and ask to swap seats. Anyone else who tries to join will be told so%s." % (
 				", unless you pick a bigger team size" if host and game.greys_per_team < 3 else "")
 	else:
-		_room_note.text = "Pick an open seat to play it: the Overlord flies the saucer, Greys run the ground. %s bots fill every open seat." % \
+		_room_note.text = "Pick an open seat to play it, or a player to ask to swap: the Overlord flies the saucer, Greys run the ground. %s bots fill every open seat." % \
 				Bot.SKILL_NAMES[game.bot_skill]
 	_start_btn.visible = host
 	var host_name := ""
@@ -825,22 +825,47 @@ func _pad_join() -> String:
 	return Settings.pad_button_name(Settings.keys("pad", "jump")[0])
 
 
+## A player's seat. Someone else's is a button: press it to ask them to swap
+## seats, which is how anyone moves once every seat is taken.
 func _player_row(e: Dictionary, mine: bool, is_host: bool, team: int) -> Control:
-	var r := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.28 if mine else 0.16)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
+	var r: Control
+	var wants_mine: bool = e.get("wants", 0) == game.my_id()
+	var asked: bool = not mine and game.my_entry().get("wants", 0) == e["id"]
 	if mine:
-		sb.border_color = UI.GOLD
-		sb.set_border_width_all(2)
-	r.add_theme_stylebox_override("panel", sb)
+		r = PanelContainer.new()
+	else:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_ALL
+		b.tooltip_text = "Take back your ask to swap with %s" % e["name"] if asked \
+				else "Ask %s to swap seats with you" % e["name"]
+		var id: int = e["id"]
+		b.pressed.connect(func() -> void:
+			var err: String = game.ask_swap(0 if asked else id)
+			if err != "":
+				game._say(err))
+		r = b
+	for state: String in (["panel"] if mine else ["normal", "hover", "pressed"]):
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.28 if mine else (0.24 if state != "normal" else 0.16))
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+		if mine or wants_mine or asked:
+			sb.border_color = UI.GOLD if mine else Color(UI.GOLD, 0.6)
+			sb.set_border_width_all(2)
+		r.add_theme_stylebox_override(state, sb)
 	r.custom_minimum_size = Vector2(0, SEAT_H)
 	var h := UI.row(8)
-	r.add_child(h)
+	if mine:
+		r.add_child(h)
+	else:
+		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 12
+		h.offset_right = -12
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.add_child(h)
 	h.add_child(_role_icon(e["role"], team))
 	var tag := UI.label(game.ROLE_NAMES[e["role"]].to_upper(), 13, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
 	tag.custom_minimum_size.x = 74
@@ -853,6 +878,11 @@ func _player_row(e: Dictionary, mine: bool, is_host: bool, team: int) -> Control
 		h.add_child(UI.label("you", 14, UI.DIM))
 	if is_host:
 		h.add_child(UI.label("HOST", 14, UI.GOLD))
+	if not mine:
+		var hint := "asked · Cancel ›" if asked else ("wants your seat · Swap ›" if wants_mine else "Swap ›")
+		h.add_child(UI.label(hint, 14, UI.GOLD if wants_mine or asked else Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
+	for c in h.get_children():
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
 
