@@ -48,7 +48,7 @@ const PAD_BUTTON_NAMES := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "
 const DEFAULT_KEYS := {
 	"kb1": {
 		"left": [KEY_A], "right": [KEY_D], "up": [KEY_W], "down": [KEY_S],
-		"jump": [KEY_SPACE, KEY_W], "action": [KEY_F, KEY_J], "beam": [KEY_SHIFT, KEY_K], "swap": [KEY_Q],
+		"jump": [KEY_SPACE, KEY_W], "action": [KEY_J, KEY_F], "beam": [KEY_K, KEY_G], "swap": [KEY_Q],
 	},
 	"kb2": {
 		"left": [KEY_LEFT], "right": [KEY_RIGHT], "up": [KEY_UP], "down": [KEY_DOWN],
