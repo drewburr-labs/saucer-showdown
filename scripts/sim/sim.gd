@@ -188,6 +188,8 @@ func _step_overlord(u: E.Unit, dt: float) -> void:
 
 func _step_grey(u: E.Unit, dt: float) -> void:
 	if u.held_by != null:
+		u.coyote_t = 0.0
+		u.jump_buf = 0.0
 		return # the beam moves it
 	var jump_pressed := u.in_jump and not u.prev_jump
 	var action_pressed := u.in_action and not u.prev_action
@@ -207,6 +209,8 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 			_drop_cow(u)
 			u.riding = true
 			u.grounded = false
+			u.coyote_t = 0.0
+			u.jump_buf = 0.0
 			u.on_plat = -1
 			tractor.rider = u
 			return
@@ -223,14 +227,22 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 		u.facing = signf(mx)
 
 	u.drop_t = maxf(0.0, u.drop_t - dt)
+	# A press a moment before landing, or a moment after running off an
+	# edge, still jumps.
+	u.jump_buf = Cfg.JUMP_BUFFER if jump_pressed else maxf(0.0, u.jump_buf - dt)
 	if u.grounded:
 		u.hover_fuel = Cfg.HOVER_TIME
-		if jump_pressed:
-			if u.in_move.y > 0.5 and u.on_plat > 0:
-				u.drop_t = 0.15 # fall through the one-way platform
-			else:
-				u.vel.y = -Cfg.GREY_JUMP
-	elif u.warrior and u.in_jump and u.hover_fuel > 0.0 and u.vel.y >= -Cfg.HOVER_RISE - 1.0:
+		u.coyote_t = Cfg.COYOTE_TIME
+	else:
+		u.coyote_t = maxf(0.0, u.coyote_t - dt)
+	if u.jump_buf > 0.0 and u.coyote_t > 0.0:
+		u.jump_buf = 0.0
+		u.coyote_t = 0.0
+		if u.grounded and u.in_move.y > 0.5 and u.on_plat > 0:
+			u.drop_t = 0.15 # fall through the one-way platform
+		else:
+			u.vel.y = -Cfg.GREY_JUMP
+	elif not u.grounded and u.warrior and u.in_jump and u.hover_fuel > 0.0 and u.vel.y >= -Cfg.HOVER_RISE - 1.0:
 		u.hover_fuel -= dt
 		u.vel.y = move_toward(u.vel.y, -Cfg.HOVER_RISE - Cfg.GRAVITY * dt, 6000.0 * dt)
 	_fall_and_land(u, dt, true)
@@ -315,6 +327,8 @@ func _respawn(u: E.Unit) -> void:
 	u.hp = Cfg.OV_HP
 	u.grounded = false
 	u.on_plat = -1
+	u.coyote_t = 0.0
+	u.jump_buf = 0.0
 	u.shield_t = Cfg.OV_SHIELD_TIME if u.kind == E.Kind.OVERLORD else Cfg.SHIELD_TIME
 	u.facing = tractor_dir(1 - u.team)
 
@@ -670,7 +684,7 @@ func save_state() -> PackedByteArray:
 				u.warrior, u.speedy, u.hover_fuel, _ref(live, u.carrying), u.riding,
 				_ref(live, u.held_by), u.drop_t, u.pickup_cd, u.gate_t,
 				u.in_move, u.in_aim, u.in_jump, u.in_action, u.in_beam,
-				u.prev_jump, u.prev_action])
+				u.prev_jump, u.prev_action, u.jump_buf, u.coyote_t])
 	var cs := []
 	for c: E.Cow in cows:
 		cs.append([c.id, c.pos, c.vel, c.state, _ref(live, c.holder), c.probed,
@@ -736,6 +750,7 @@ func load_state(bytes: PackedByteArray) -> void:
 		u.drop_t = a[18]; u.pickup_cd = a[19]; u.gate_t = a[20]
 		u.in_move = a[21]; u.in_aim = a[22]; u.in_jump = a[23]; u.in_action = a[24]
 		u.in_beam = a[25]; u.prev_jump = a[26]; u.prev_action = a[27]
+		u.jump_buf = a[28]; u.coyote_t = a[29]
 	for i in cows.size():
 		cows[i].holder = live.get(s[13][i][4])
 	for i in wrecks.size():

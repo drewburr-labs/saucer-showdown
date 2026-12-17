@@ -26,6 +26,7 @@ func _init() -> void:
 	var started := Time.get_ticks_msec()
 	_watchdog = Watchdog.new(TIME_LIMIT, func() -> String: return _current)
 	_run("nav graph reaches every platform", _test_nav)
+	_run("jumps forgive early and late presses", _test_jump_timing)
 	_run("tractor win", _test_tractor_win)
 	_run("tractor flattens enemy greys", _test_tractor_flattens)
 	_run("economic win", _test_economic_win)
@@ -93,6 +94,65 @@ func _test_nav() -> void:
 		for b in m.platforms.size():
 			if a != b:
 				_check(m.edge(a, b) != null, "no route from platform %d to %d" % [a, b])
+
+
+## Ticks until the first grey lands, dropped from `pos`.
+func _ticks_to_land(pos: Vector2) -> int:
+	var sim := _sim(1, 2)
+	var u: E.Unit = sim.units[1]
+	u.pos = pos
+	for t in range(1, 200):
+		sim.step()
+		if u.grounded:
+			return t
+	return -1
+
+
+## Drop a grey from `pos` and tap jump from tick `at` for a few ticks.
+## True if it took off after landing.
+func _jumped_after_landing(pos: Vector2, land: int, at: int) -> bool:
+	var sim := _sim(1, 2)
+	var u: E.Unit = sim.units[1]
+	u.pos = pos
+	for t in range(1, land + 30):
+		u.in_jump = t >= at and t < at + 4
+		sim.step()
+		if t > land and u.vel.y < -Cfg.GREY_JUMP * 0.5:
+			return true
+	return false
+
+
+## Walk a grey off the right end of the low step (x 90..250) and tap jump
+## `late` ticks after its feet leave. True if it jumped before landing below.
+func _jumped_off_edge(late: int) -> bool:
+	var sim := _sim(1, 2)
+	var u: E.Unit = sim.units[1]
+	u.pos = Vector2(240.0, MapData.T1 - u.half.y)
+	_steps(sim, 3)
+	var left := -1
+	for t in 60:
+		u.in_move = Vector2.RIGHT
+		if left < 0 and not u.grounded:
+			left = t
+		u.in_jump = left >= 0 and t >= left + late and t < left + late + 4
+		sim.step()
+		if u.vel.y < -Cfg.GREY_JUMP * 0.5:
+			return true
+		if left >= 0 and u.grounded:
+			return false # landed below; a jump from there isn't the one we mean
+	return false
+
+
+func _test_jump_timing() -> void:
+	var from := Vector2(640.0, 300.0)
+	var land := _ticks_to_land(from)
+	_check(land > 0, "the grey lands")
+	_check(_jumped_after_landing(from, land, land + 1), "a press on the ground jumps")
+	_check(_jumped_after_landing(from, land, land - 3), "a press just before landing jumps on landing")
+	_check(not _jumped_after_landing(from, land, land - 20), "a press long before landing doesn't")
+	_check(_jumped_off_edge(0), "a press as the feet leave an edge jumps")
+	_check(_jumped_off_edge(4), "so does one a few ticks later")
+	_check(not _jumped_off_edge(15), "but not once the grey is properly falling")
 
 
 func _test_tractor_win() -> void:

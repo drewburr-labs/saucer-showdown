@@ -34,6 +34,8 @@ class Unit extends RefCounted:
 	var riding := false
 	var held_by = null # Overlord beaming this grey
 	var drop_t := 0.0
+	var jump_buf := 0.0 # time left on a jump pressed in the air
+	var coyote_t := 0.0 # time left to jump after leaving the ground
 	var pickup_cd := 0.0
 	var gate_t := 0.0
 
