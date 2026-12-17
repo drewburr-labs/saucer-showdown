@@ -10,6 +10,7 @@ const Settings = preload("res://scripts/settings.gd")
 const INK := Color("140f26")
 const PANEL := Color(0.04, 0.03, 0.12, 0.82)
 const BAR_H := 62.0
+const UI_GOLD := Color("ffd84a") # the menus' gold (UiKit.GOLD)
 
 ## The controls overlay below the rows for P1, P2 and Pad, which _help()
 ## builds from the current bindings.
@@ -204,11 +205,36 @@ func _draw_route(sim: Sim) -> void:
 	draw_set_transform(tp + Vector2(0, -6), 0.0, Vector2(s * face, s))
 	draw_texture(Art.tex("tractor"), -Vector2(44, 38) * Art.RS)
 	draw_set_transform(Vector2.ZERO)
-	var score := "%d  –  %d" % [game.map_wins[0], game.map_wins[1]]
-	_text(_title, Vector2(x0, 31), score, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, x1 - x0, true)
+	_draw_score(x0, x1)
 	var clock := "%d:%02d" % [int(sim.time) / 60, int(sim.time) % 60]
 	_text(_font, Vector2(x0, 31), clock, 13, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, x1 - x0 - 4.0)
-	_text(_font, Vector2(x0 + 4.0, 31), "MAP %d" % (game.map_wins[0] + game.map_wins[1] + (0 if game.win_confirmed else 1)), 13, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 80.0)
+
+
+## The match format and map number on the left of the plate, and the map
+## score in the middle with a pip per map win needed, filled as they're won.
+func _draw_score(x0: float, x1: float) -> void:
+	var need: int = game.maps_to_win
+	var dim := Color(1, 1, 1, 0.55)
+	_text(_font, Vector2(x0 - 22.0, 19), game.match_name(need).to_upper(), 12, Color(UI_GOLD, 0.9), HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+	if need <= 1:
+		_text(_title, Vector2(x0, 33), "FINAL", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, x1 - x0, true)
+		return
+	var played: int = game.map_wins[0] + game.map_wins[1] + (0 if game.win_confirmed else 1)
+	_text(_font, Vector2(x0 - 22.0, 35), "MAP %d" % played, 13, dim, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+	var cx := (x0 + x1) * 0.5
+	var score := "%d  –  %d" % [game.map_wins[0], game.map_wins[1]]
+	_text(_title, Vector2(x0, 31), score, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, x1 - x0, true)
+	# Pips for each team, outward from the score: the map wins the match takes.
+	for team in 2:
+		var c: Color = Cfg.TEAM_COLORS[team]
+		var side := -1.0 if team == 0 else 1.0
+		for i in need:
+			var p := Vector2(cx + side * (60.0 + 13.0 * i), 22.0)
+			draw_circle(p, 5.5, INK, true, -1.0, true)
+			if i < game.map_wins[team]:
+				draw_circle(p, 4.0, c.lightened(0.15), true, -1.0, true)
+			else:
+				draw_arc(p, 4.0, 0.0, TAU, 16, Color(c, 0.7), 1.5, true)
 
 
 func _draw_banner(sim: Sim) -> void:
@@ -232,9 +258,15 @@ func _draw_banner(sim: Sim) -> void:
 	var title: String = "%s wins the %s" % [Cfg.TEAM_NAMES[sim.winner], "match!" if match_over else "map"]
 	var bump := 1.0 + 0.04 * sin(_t * 4.0)
 	_text(_title, Vector2(0, top + 78), title.to_upper(), int(50 * bump), c.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, Cfg.W, true, 10)
-	_text(_title, Vector2(0, top + 122), "%s victory   ·   maps %d – %d" % [Sim.WIN_NAMES[sim.win_reason], game.map_wins[0], game.map_wins[1]], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, Cfg.W, true)
+	var sub := "%s victory" % Sim.WIN_NAMES[sim.win_reason]
+	var need: int = game.maps_to_win
+	if need > 1:
+		sub += "   ·   maps %d – %d   ·   %s" % [game.map_wins[0], game.map_wins[1], game.match_name(need)]
+		if not match_over:
+			sub += ", first to %d" % need
+	_text(_title, Vector2(0, top + 122), sub, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, Cfg.W, true)
 	var blink := 0.55 + 0.35 * sin(_t * 3.0)
-	var next := "Press Enter for the next map"
+	var next := "Press Enter for map %d" % (game.map_wins[0] + game.map_wins[1] + 1)
 	if match_over:
 		next = _vote_line()
 	_text(_font, Vector2(0, top + 166), next, 18, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER, Cfg.W)

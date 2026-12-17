@@ -53,6 +53,7 @@ const PING_EVERY := 60 # clients time a round trip to the host this often
 const BACK_TO_LOBBY := 600 # ticks after a match is won before everyone goes back on their own, unless all voted to play again
 const BANNER_HOLD := 60 # ticks the win banner ignores presses, so a held key can't skip it or vote
 const TEAM_SIZES := [1, 2, 3] # greys per team: 2v2, 3v3, 4v4
+const MATCH_LENGTHS := [1, 2, 3] # map wins that take the match: a single map, best of 3, best of 5
 ## What a player plays: a team's one Overlord (its saucer), or one of its Greys.
 const OVERLORD := 0
 const GREY := 1
@@ -66,6 +67,7 @@ var bot_skill: int = Bot.Skill.NORMAL # Bot.Skill: ours offline or hosting, the 
 var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY, "wants": peer id asked to swap seats with, or 0, "ready": bool}], in join order
 var in_lobby := false # online: the host has us in its room
 var player_name := "" # what this machine's player is called online
+var maps_to_win := 2 # map wins that take the match: ours offline or hosting, the host's as a client
 var map_wins := [0, 0]
 var match_winner := -1
 var win_confirmed := false # sim.winner is set and every frame up to it is confirmed
@@ -132,6 +134,7 @@ var _drift := 0 # ticks to gain (+) or lose (-) to keep our inputs arriving on t
 func _ready() -> void:
 	randomize()
 	bot_skill = Settings.value("bot_skill")
+	maps_to_win = _saved_maps_to_win()
 	_view = ArenaView.new()
 	add_child(_view)
 	_sound = Sound.new()
@@ -279,6 +282,7 @@ func _go_offline(reason: String) -> void:
 	in_lobby = false
 	lobby.clear()
 	bot_skill = Settings.value("bot_skill")
+	maps_to_win = _saved_maps_to_win()
 	for id: int in _peers.keys():
 		if id != LOCAL:
 			_drop_peer(id)
@@ -408,7 +412,7 @@ func _new_match() -> void:
 ## starts over with the same seats.
 func _replay() -> void:
 	_new_match()
-	_say("Rematch!")
+	_say("Rematch! " + map_intro())
 
 
 func _new_map() -> void:
@@ -450,6 +454,7 @@ func _begin(p_seed: int, greys: int, skill: int, snapshot: PackedByteArray) -> v
 	_sound.music("battle")
 	if sim.tick < 30: # not a late join or a resync
 		_sound.go()
+		_say(map_intro())
 	if role != Role.CLIENT:
 		_sums.clear()
 		for id: int in _peers:
@@ -468,7 +473,7 @@ func _begin(p_seed: int, greys: int, skill: int, snapshot: PackedByteArray) -> v
 ## confirmed frames since, so it can join or get back in step.
 func _send_start(peer: int) -> void:
 	var state: PackedByteArray = _states[_verified] if _verified < sim.tick else sim.save_state()
-	net.send(peer, [Msg.START, _epoch, _seed, greys_per_team, bot_skill, map_wins[0], map_wins[1], match_winner, state, paused])
+	net.send(peer, [Msg.START, _epoch, _seed, greys_per_team, bot_skill, map_wins[0], map_wins[1], match_winner, state, paused, maps_to_win])
 	for t in range(_verified, _confirmed):
 		net.send(peer, [Msg.FRAME, _epoch, t, _cframes[t]])
 
@@ -721,7 +726,7 @@ func _check_win() -> void:
 	if not win_confirmed:
 		win_confirmed = true
 		map_wins[sim.winner] += 1
-		if map_wins[sim.winner] >= Cfg.MAPS_TO_WIN:
+		if map_wins[sim.winner] >= maps_to_win:
 			match_winner = sim.winner
 		_sound.win(match_winner >= 0)
 	_win_ticks += 1
@@ -968,7 +973,8 @@ func _client_msg(m: Array) -> void:
 				_go_offline(m[1])
 		Msg.START:
 			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT,
-					TYPE_PACKED_BYTE_ARRAY, TYPE_BOOL]) or not m[3] in TEAM_SIZES or not valid_skill(m[4]):
+					TYPE_PACKED_BYTE_ARRAY, TYPE_BOOL, TYPE_INT]) or not m[3] in TEAM_SIZES or not valid_skill(m[4]) \
+					or not m[10] in MATCH_LENGTHS:
 				return
 			var resync: bool = _started and m[1] == _epoch
 			if not in_match:
@@ -978,6 +984,7 @@ func _client_msg(m: Array) -> void:
 			map_wins = [m[5], m[6]]
 			match_winner = m[7]
 			paused = m[9]
+			maps_to_win = m[10]
 			_begin(m[2], m[3], m[4], m[8])
 			if resync:
 				_say("Back in step with the host.")
@@ -992,8 +999,8 @@ func _client_msg(m: Array) -> void:
 			if NetPeer.valid(m, [TYPE_ARRAY]):
 				_apply_seats(m[1])
 		Msg.LOBBY:
-			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_ARRAY]) or not m[1] in TEAM_SIZES \
-					or not valid_skill(m[2]):
+			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_ARRAY, TYPE_INT]) or not m[1] in TEAM_SIZES \
+					or not valid_skill(m[2]) or not m[5] in MATCH_LENGTHS:
 				return
 			var list := []
 			for e in m[4]:
@@ -1005,6 +1012,7 @@ func _client_msg(m: Array) -> void:
 			if not in_match:
 				greys_per_team = m[1]
 				bot_skill = m[2]
+				maps_to_win = m[5]
 			elif not m[3]:
 				# The host ended the match: back to the lobby.
 				_started = false
@@ -1279,6 +1287,45 @@ static func valid_skill(skill: int) -> bool:
 	return skill >= Bot.Skill.EASY and skill <= Bot.Skill.HARD
 
 
+## Host or offline: how many map wins take the match (1 for a single map, 2
+## for best of 3, 3 for best of 5), from the next match on. It's saved for
+## next time too. Returns "" or why not.
+func set_maps_to_win(n: int) -> String:
+	if role == Role.CLIENT:
+		return "The host picks the match length."
+	if not n in MATCH_LENGTHS:
+		return ""
+	if in_match:
+		return "The match length can't change during a match."
+	if n != maps_to_win:
+		_unready_all()
+	maps_to_win = n
+	Settings.set_value("maps_to_win", n)
+	_send_lobby()
+	return ""
+
+
+static func _saved_maps_to_win() -> int:
+	var n = Settings.value("maps_to_win")
+	return n if n is int and n in MATCH_LENGTHS else 2
+
+
+## The match length for people: "Single map", "Best of 3", "Best of 5".
+static func match_name(n: int) -> String:
+	return "Single map" if n <= 1 else "Best of %d" % (2 * n - 1)
+
+
+## What the match is, and where it stands, for the notice as a map starts.
+func map_intro() -> String:
+	if maps_to_win <= 1:
+		return "Single map: win it to take the match."
+	var played: int = map_wins[0] + map_wins[1]
+	var lead := "Map %d of a best of %d" % [played + 1, 2 * maps_to_win - 1]
+	if map_wins[0] == maps_to_win - 1 and map_wins[1] == maps_to_win - 1:
+		return "Deciding map! %s: whoever wins it takes the match." % lead
+	return "%s: first to %d map wins takes the match." % [lead, maps_to_win]
+
+
 ## Set this player's name, for now and (if `save`) next time too.
 func set_player_name(text: String, save := true) -> void:
 	var name := Settings.clean_name(text)
@@ -1325,7 +1372,7 @@ func _send_lobby() -> void:
 	var entries := []
 	for e: Dictionary in lobby:
 		entries.append([e["id"], e["name"], e["team"], e["role"], e["wants"], e.get("ready", false)])
-	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries])
+	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries, maps_to_win])
 
 
 ## Host or offline: pause or unpause the match for everyone.

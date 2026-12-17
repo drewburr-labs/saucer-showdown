@@ -26,6 +26,13 @@ const ROLE_BLURBS := [
 	"Run and jump: carry cows to your silo, become a warrior, ride the tractor.",
 ]
 ## What each bot difficulty means, by Bot.Skill.
+## Each match length's name and what it means, by maps to win (Main.MATCH_LENGTHS).
+const LENGTH_NAMES := {1: "Single map", 2: "Best of 3", 3: "Best of 5"}
+const LENGTH_BLURBS := {
+	1: "One map decides the match.",
+	2: "Best of 3: first to win 2 maps takes the match.",
+	3: "Best of 5: first to win 3 maps takes the match.",
+}
 const SKILL_BLURBS := [
 	"Easy bots aim wide, shoot less often and fly slower saucers.",
 	"Normal bots play the game as it was balanced.",
@@ -54,6 +61,7 @@ var _local_blurb: Label
 var _role_btns: Array[Button] = [] # local setup: play the Overlord or a Grey
 var _role_blurb: Label
 var _skill_btns: Array[Button] = [] # bot difficulty, on the local and lobby pages
+var _length_btns: Array[Button] = [] # match length, on the local and lobby pages
 var _p2_btns: Array[Button] = [] # the "2nd player" toggles, on the local and lobby pages
 var _online_name: LineEdit
 var _code: LineEdit
@@ -334,9 +342,9 @@ func _refresh() -> void:
 			var who := "Player 2 joins with %s and gamepads with %s, at any time." % [_p2_key(), _pad_join()] \
 					if Settings.value("extra_players") else "Any keyboard or gamepad plays as you."
 			var r: int = Settings.value("role")
-			_local_blurb.text = "You're Player 1 on %s, as %s. %s %s Best of 3 maps." % [
+			_local_blurb.text = "You're Player 1 on %s, as %s. %s %s %s" % [
 					Cfg.TEAM_NAMES[0], "the Overlord" if r == game.OVERLORD else "a Grey", who,
-					SKILL_BLURBS[game.bot_skill]]
+					SKILL_BLURBS[game.bot_skill], LENGTH_BLURBS[game.maps_to_win]]
 			for i in _local_btns.size():
 				_local_btns[i].set_pressed_no_signal(game.TEAM_SIZES[i] == _local_greys)
 			for i in _role_btns.size():
@@ -354,6 +362,11 @@ func _refresh() -> void:
 		b.set_pressed_no_signal(k == game.bot_skill)
 		b.disabled = not host
 		b.tooltip_text = SKILL_BLURBS[k] if host else "The host picks how well the bots play."
+	for b in _length_btns:
+		var n: int = b.get_meta("maps")
+		b.set_pressed_no_signal(n == game.maps_to_win)
+		b.disabled = not host
+		b.tooltip_text = LENGTH_BLURBS[n] if host else "The host picks the match length."
 	var on: bool = Settings.value("extra_players")
 	for b in _p2_btns:
 		b.set_pressed_no_signal(on)
@@ -464,6 +477,21 @@ func _skill_row() -> HBoxContainer:
 	return r
 
 
+func _length_row() -> HBoxContainer:
+	var r := UI.row(8)
+	for n: int in LENGTH_BLURBS:
+		var b := UI.button(LENGTH_NAMES[n])
+		b.toggle_mode = true
+		b.set_meta("maps", n)
+		b.pressed.connect(func() -> void:
+			var err: String = game.set_maps_to_win(n)
+			if err != "":
+				game._say(err))
+		r.add_child(b)
+		_length_btns.append(b)
+	return r
+
+
 func _build_local() -> void:
 	var box := _add_page("local", 560)
 	box.add_child(UI.title("PLAY LOCAL"))
@@ -482,6 +510,11 @@ func _build_local() -> void:
 	for b in skills.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(skills)
+	box.add_child(UI.label("Match", 15, UI.DIM))
+	var lengths := _length_row()
+	for b in lengths.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(lengths)
 	box.add_child(UI.label("You play", 15, UI.DIM))
 	var roles := UI.row()
 	box.add_child(roles)
@@ -495,19 +528,18 @@ func _build_local() -> void:
 		_role_btns.append(b)
 	_role_blurb = UI.label("", 15, UI.DIM, true)
 	box.add_child(_role_blurb)
-	box.add_child(UI.spacer(2))
 	_local_blurb = UI.label("", 16, UI.DIM, true)
 	box.add_child(_local_blurb)
 	var p2 := _p2_toggle()
 	p2.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(p2)
-	box.add_child(UI.spacer(4))
-	var start := UI.big_button("Start match", func() -> void: game.start_local(_local_greys))
-	start.size_flags_horizontal = Control.SIZE_FILL
-	box.add_child(start)
+	var bottom := UI.row()
+	box.add_child(bottom)
 	var back := UI.button("Back", _back_home)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	box.add_child(back)
+	bottom.add_child(back)
+	var start := UI.big_button("Start match", func() -> void: game.start_local(_local_greys))
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(start)
 	_first["local"] = start
 
 
@@ -657,6 +689,12 @@ func _build_lobby() -> void:
 		_lobby_name.release_focus())
 	_lobby_name.focus_exited.connect(func() -> void: game.set_player_name(_lobby_name.text))
 	name_row.add_child(_lobby_name)
+	var gap0 := Control.new()
+	gap0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(gap0)
+	var match_label := UI.label("Match", 17, UI.DIM)
+	name_row.add_child(match_label)
+	name_row.add_child(_length_row())
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(gap)

@@ -203,6 +203,35 @@ func _run() -> void:
 	_check(await _until(func() -> bool: return not solo.in_match, 1.0), "with no vote, the banner times out and ends the match")
 	await _settle()
 	_check(solo._menu.page() == "local", "and goes back to local setup (%s)" % solo._menu.page())
+	_report()
+
+	_current = "offline match length: a single map, or best of 5"
+	_check(solo.maps_to_win == 2, "matches start as best of 3")
+	_check(solo.set_maps_to_win(1) == "" and solo.maps_to_win == 1 and Settings.value("maps_to_win") == 1, "a single map can be picked, and is saved")
+	solo.start_local(1)
+	await _settle()
+	_check(solo.set_maps_to_win(3) != "" and solo.maps_to_win == 1, "the match length can't change mid-match")
+	_check(solo.notice.contains("Single map"), "the match says it's a single map as it starts (%s)" % solo.notice)
+	await physics_frame
+	solo.sim._win(1, Sim.Win.ECONOMIC)
+	await physics_frame
+	_check(solo.match_winner == 1 and solo.map_wins == [0, 1], "one map win takes a single-map match")
+	solo.end_match()
+	_check(solo.set_maps_to_win(3) == "" and solo.maps_to_win == 3, "best of 5 can be picked between matches")
+	solo.start_local(1)
+	await _settle()
+	_check(solo.notice.contains("best of 5"), "the match says it's best of 5 (%s)" % solo.notice)
+	for i in 3:
+		await physics_frame
+		solo.sim._win(0, Sim.Win.TRACTOR)
+		await physics_frame
+		if i < 2:
+			_check(solo.match_winner < 0, "%d map wins don't take a best of 5" % (i + 1))
+			solo._advance_map()
+			await physics_frame
+	_check(solo.match_winner == 0 and solo.map_wins == [3, 0], "three do (%s)" % [solo.map_wins])
+	solo.end_match()
+	solo.set_maps_to_win(2)
 	solo.queue_free()
 	_report()
 
@@ -561,6 +590,13 @@ func _lobby_tests() -> void:
 	_check(lh.set_bot_skill(Bot.Skill.HARD) == "", "the host makes them Hard")
 	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.bot_skill == Bot.Skill.HARD), 3.0),
 			"and everyone sees it")
+	_check(la.set_maps_to_win(3) != "" and la.maps_to_win == 2, "only the host picks the match length")
+	_check(lh.set_maps_to_win(3) == "", "the host makes it best of 5")
+	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.maps_to_win == 3), 3.0),
+			"and everyone sees it")
+	lh.set_maps_to_win(2)
+	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.maps_to_win == 2), 3.0),
+			"and back to best of 3")
 	_report()
 
 	_current = "lobby: the match starts when everyone is ready"
@@ -662,7 +698,7 @@ func _lobby_tests() -> void:
 ## host's inputs, which don't win), so show the client the decided match as
 ## if its own sim had got there, banner time and all.
 func _show_decided(g: Node, team: int) -> void:
-	g.map_wins[team] = Cfg.MAPS_TO_WIN
+	g.map_wins[team] = g.maps_to_win
 	g.match_winner = team
 	g.win_confirmed = true
 	g._win_ticks = Main.BANNER_HOLD + 1

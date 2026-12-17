@@ -13,7 +13,6 @@ const TEAM_COLORS := [Color("a66bff"), Color("5fd35f")]
 # Win conditions
 const OVERLORD_LIVES := 3
 const SILO_GOAL := 12
-const MAPS_TO_WIN := 2 # best of 3
 
 const GRAVITY := 1800.0
 const MAX_FALL := 900.0
