@@ -228,7 +228,14 @@ func _run() -> void:
 		await physics_frame
 		if i < 2:
 			_check(solo.match_winner < 0, "%d map wins don't take a best of 5" % (i + 1))
-			solo._advance_map()
+			if i == 0:
+				# Nobody presses anything: the next round starts on its own.
+				var ep: int = solo._epoch
+				solo._win_ticks = Main.NEXT_ROUND - 3
+				_check(await _until(func() -> bool: return solo._epoch > ep and not solo.win_confirmed, 1.0),
+						"with no press, the next round starts after NEXT_ROUND ticks")
+			else:
+				solo._advance_map()
 			await physics_frame
 	_check(solo.match_winner == 0 and solo.map_wins == [3, 0], "three do (%s)" % [solo.map_wins])
 	solo.end_match()

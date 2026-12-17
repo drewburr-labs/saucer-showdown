@@ -35,7 +35,7 @@ When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) t
 
 A match is a single round, best of 3 rounds (the default) or best of 5, picked before it starts; every round is played on the same farm. The top bar always says which, with the round number and a pip for each round win the match takes, and each round opens with a note on where the match stands ("Round 2 of a best of 3: first to 2 round wins takes the match").
 
-When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to the match board: a card for every round the match can run to, each won round showing how it was won in the winner's colours (a grey riding the tractor, an armed grey, or a glowing cow), with the score and what to press next.
+When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to the match board: a card for every round the match can run to, each won round showing how it was won in the winner's colours (a grey riding the tractor, an armed grey, or a glowing cow, all animated), with the score. The next round starts on its own 10 seconds after the win, or sooner when anyone presses jump (Space, Enter or A).
 
 ## Controls
 

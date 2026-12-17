@@ -114,7 +114,8 @@ static func _draw_board(hud, game, sim: Sim, t: float, ox: float) -> void:
 	hud._text(hud._title, Vector2(cx + mw * 0.5 + pad, sy), right, fs, Cfg.TEAM_COLORS[1].lightened(0.15), HORIZONTAL_ALIGNMENT_LEFT, -1, true)
 
 	var blink := 0.55 + 0.35 * sin(t * 3.0)
-	var next := "Press Enter for round %d" % (results.size() + 1)
+	var secs := maxi(1, ceili((game.NEXT_ROUND - game._win_ticks) / 60.0))
+	var next := "Round %d starts in %d   ·   Enter to start now" % [results.size() + 1, secs]
 	if match_over:
 		next = hud._vote_line()
 	hud._text(hud._font, Vector2(x0, sy + 64), next, 18, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER, w)
@@ -148,70 +149,99 @@ static func _draw_slot(hud, r: Rect2, i: int, result: Array, k: float, match_ove
 		return
 	var sc := (1.25 if r.size.x >= 150.0 else 1.1) * k
 	var p := r.get_center() + Vector2(0, -12)
+	var at: float = hud._t + i * 0.37 # each card's animation a little out of step with the others
 	match how:
 		Sim.Win.TRACTOR:
-			_tractor_icon(hud, p, sc, team)
+			_tractor_icon(hud, p, sc, team, at)
 		Sim.Win.MILITARY:
-			_warrior_icon(hud, p, sc * 1.15, team)
+			_warrior_icon(hud, p, sc * 1.15, team, at)
 		Sim.Win.ECONOMIC:
-			_cow_icon(hud, p, sc * 1.2, team, t)
+			_cow_icon(hud, p, sc * 1.2, team, at)
 	hud._text(hud._title, Vector2(r.position.x, r.end.y - 12), Sim.WIN_NAMES[how].to_upper(), 17, c.lightened(0.3),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, true, 5)
 
 
 # --- Icons -----------------------------------------------------------------
+# Each runs on `t`, a clock in seconds, and stays inside its card.
 
 ## Draws sprite `name` with its SVG-space `pivot` at `pos`, `scale` times its size.
-static func _tex(hud, name: String, team: int, pos: Vector2, pivot: Vector2, scale: float, flip := false) -> void:
-	var s := Vector2(scale / Art.RS, scale / Art.RS)
-	if flip:
-		s.x = -s.x
-	hud.draw_set_transform(pos, 0.0, s)
-	hud.draw_texture(Art.tex(name, team), -pivot * Art.RS)
+static func _tex(hud, name: String, team: int, pos: Vector2, pivot: Vector2, scale: float, rot := 0.0,
+		mod := Color.WHITE) -> void:
+	hud.draw_set_transform(pos, rot, Vector2(scale / Art.RS, scale / Art.RS))
+	hud.draw_texture(Art.tex(name, team), -pivot * Art.RS, mod)
 	hud.draw_set_transform(Vector2.ZERO)
 
 
-## A grey of `team` riding the tractor, centred on `p`.
-static func _tractor_icon(hud, p: Vector2, sc: float, team: int) -> void:
-	var o := p + Vector2(0, 17) * sc # the tractor's own centre
+## A grey of `team` driving the tractor on the spot: the engine shakes it, the
+## wheels turn, exhaust puffs off the back and the rider bounces along.
+static func _tractor_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
 	var c: Color = Cfg.TEAM_COLORS[team]
-	# The rider sits where the sim puts one: its centre 29 px over the tractor's.
-	var feet := o + Vector2(0, -14) * sc
+	var shake := sin(t * 40.0) * 0.6 + sin(t * 9.0) * 0.5 # engine rumble plus a bumpy field
+	var o := p + Vector2(0, 17.0 + shake) * sc # the tractor's own centre
+	# Exhaust: puffs rise and grow from the stack at the back, fading as they go.
+	for k in 3:
+		var ph := fmod(t * 1.6 + k / 3.0, 1.0)
+		var pp := o + Vector2(-26.0 - 14.0 * ph, -40.0 - 20.0 * ph) * sc
+		hud.draw_circle(pp, (2.5 + 5.0 * ph) * sc, Color(0.75, 0.75, 0.82, 0.55 * (1.0 - ph)), true, -1.0, true)
+	# The rider sits where the sim puts one (its centre 29 px over the tractor's) and
+	# bounces a beat behind the tractor.
+	var bounce := maxf(0.0, sin(t * 9.0 - 0.6)) * 1.6
+	var feet := o + Vector2(0, -14.0 - bounce) * sc
 	for side in [-1.0, 1.0]:
 		var hip := feet + Vector2(side * 3.5, -7.0) * sc * GREY_SCALE
-		var foot := feet + Vector2(side * 3.5 + 5.0, -2.0) * sc * GREY_SCALE
+		var foot := o + Vector2(side * 3.5 + 5.0, -16.0) * sc
 		hud.draw_line(hip, foot, INK, 6.0 * sc, true)
 		hud.draw_line(hip, foot, c.darkened(0.45), 3.2 * sc, true)
-	_tex(hud, "grey", team, o + Vector2(0, -29) * sc, Vector2(18, 24), sc * GREY_SCALE)
+	_tex(hud, "grey", team, o + Vector2(0, -29.0 - bounce) * sc, Vector2(18, 24), sc * GREY_SCALE, sin(t * 4.5) * 0.05)
 	_tex(hud, "tractor", -1, o, Vector2(44, 38), sc)
-	_tex(hud, "wheel", -1, o + Vector2(-17, 5) * sc, Vector2(16, 16), sc * 30.0 / 32.0)
-	_tex(hud, "wheel", -1, o + Vector2(19, 10) * sc, Vector2(16, 16), sc * 20.0 / 32.0)
+	var spin := t * 7.0
+	_tex(hud, "wheel", -1, o + Vector2(-17, 5) * sc, Vector2(16, 16), sc * 30.0 / 32.0, spin)
+	_tex(hud, "wheel", -1, o + Vector2(19, 10) * sc, Vector2(16, 16), sc * 20.0 / 32.0, spin * 1.5)
+	# Dust kicked up behind the back wheel.
+	for k in 2:
+		var ph := fmod(t * 2.4 + k * 0.5, 1.0)
+		var dp := o + Vector2(-34.0 - 12.0 * ph, 18.0 - 6.0 * ph) * sc
+		hud.draw_circle(dp, (1.5 + 3.0 * ph) * sc, Color(0.62, 0.52, 0.42, 0.5 * (1.0 - ph)), true, -1.0, true)
 
 
-## A grey of `team` armed as a warrior, ray gun out, centred on `p`.
-static func _warrior_icon(hud, p: Vector2, sc: float, team: int) -> void:
+## A grey of `team` armed as a warrior, firing its ray gun every so often: a
+## muzzle flash, a kick back, and a bolt flying off to the card's edge.
+static func _warrior_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
 	var c: Color = Cfg.TEAM_COLORS[team]
 	var g := sc * GREY_SCALE
+	var every := 0.9
+	var since := fmod(t, every) # seconds since the last shot
+	var kick := maxf(0.0, 1.0 - since / 0.12) * 2.0
+	var breathe := sin(t * 3.0) * 0.6
 	var feet := p + Vector2(-9, 22) * sc # off centre, so grey and gun together are
 	var at := func(v: Vector2) -> Vector2: return feet + v * g
+	var up := Vector2(-kick, breathe) # the upper body: kicks back on a shot, breathes between
 	for side in [-1.0, 1.0]:
-		var hip: Vector2 = at.call(Vector2(side * 3.5, -7.0))
+		var hip: Vector2 = at.call(Vector2(side * 3.5, -7.0) + up * 0.5)
 		var foot: Vector2 = at.call(Vector2(side * 5.0, 0.0))
 		hud.draw_line(hip, foot, INK, 6.0 * sc, true)
 		hud.draw_line(hip, foot, c.darkened(0.45), 3.2 * sc, true)
 		hud.draw_circle(foot + Vector2(1.0, -0.5) * sc, 2.8 * sc, INK, true, -1.0, true)
-	var shoulder := Vector2(0, -16.0)
-	_arm(hud, at.call(shoulder + Vector2(1.0, 0)), at.call(Vector2(8.0, -13.0)), c.darkened(0.35), sc)
-	var body: Vector2 = at.call(Vector2(0, -15.0))
-	_tex(hud, "grey", team, body, Vector2(18, 24), g)
-	_tex(hud, "warrior", team, body, Vector2(18, 24), g)
-	var hand: Vector2 = at.call(Vector2(11.0, -15.0))
+	var shoulder := Vector2(0, -16.0) + up
+	var hand: Vector2 = at.call(Vector2(11.0, -15.0) + up)
+	_arm(hud, at.call(shoulder + Vector2(1.0, 0)), at.call(Vector2(8.0, -13.0) + up), c.darkened(0.35), sc)
+	var body: Vector2 = at.call(Vector2(0, -15.0) + up)
+	var tilt := -kick * 0.03
+	_tex(hud, "grey", team, body, Vector2(18, 24), g, tilt)
+	_tex(hud, "warrior", team, body, Vector2(18, 24), g, tilt)
 	_arm(hud, at.call(shoulder + Vector2(-3.0, 0)), hand, c.darkened(0.15), sc)
-	_tex(hud, "raygun", team, hand, Vector2(5, 7), sc * 0.9)
-	# A bolt just leaving the muzzle.
-	var muzzle := hand + Vector2(24, -3) * sc
-	hud.draw_line(muzzle, muzzle + Vector2(16, 0) * sc, Color(c.lightened(0.5), 0.9), 4.0 * sc, true)
-	hud.draw_circle(muzzle, 3.5 * sc, Color(1, 1, 1, 0.9), true, -1.0, true)
+	_tex(hud, "raygun", team, hand, Vector2(5, 7), sc * 0.9, -kick * 0.08)
+	var muzzle := hand + Vector2(22, -3) * sc
+	if since < 0.08:
+		hud.draw_circle(muzzle, (6.0 - since * 40.0) * sc, Color(c.lightened(0.6), 0.85), true, -1.0, true)
+		hud.draw_circle(muzzle, 3.0 * sc, Color.WHITE, true, -1.0, true)
+	# The bolt, flying out until it leaves the card.
+	var fly := since / 0.3
+	if fly < 1.0:
+		var bx := muzzle + Vector2(4.0 + 30.0 * fly, 0) * sc
+		var a := 1.0 - fly * fly
+		hud.draw_line(bx - Vector2(12, 0) * sc, bx, Color(c.lightened(0.5), 0.9 * a), 4.0 * sc, true)
+		hud.draw_circle(bx, 2.6 * sc, Color(1, 1, 1, a), true, -1.0, true)
 
 
 static func _arm(hud, a: Vector2, b: Vector2, col: Color, sc: float) -> void:
@@ -221,25 +251,30 @@ static func _arm(hud, a: Vector2, b: Vector2, col: Color, sc: float) -> void:
 	hud.draw_circle(b, 1.7 * sc, SKIN, true, -1.0, true)
 
 
-## A cow glowing in `team`'s colour, like a probed one, centred on `p`.
+## A cow glowing in `team`'s colour, like a probed one, walking on the spot:
+## legs stepping, body bobbing and tail-end swaying, the antenna light pulsing.
 static func _cow_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
+	p += Vector2(0, 5) * sc # the cow reaches 22 px above its pivot but only 12 below (to its hooves)
 	var c: Color = Cfg.TEAM_COLORS[team]
 	var pulse := 0.8 + 0.2 * sin(t * 5.0)
 	for i in 6:
 		var rr := (40.0 - i * 5.0) * sc
 		hud.draw_circle(p, rr, Color(c.lightened(0.3), 0.06 * pulse), true, -1.0, true)
+	var walk := t * 7.0
+	var bob := -absf(sin(walk)) * 1.5
+	var rot := sin(walk * 0.5) * 0.04
+	var body := p + Vector2(0, bob) * sc
+	var xf := Transform2D(rot, body)
 	for kk in 4:
 		var lx: float = [-10.0, -5.0, 6.0, 11.0][kk]
-		var hip := p + Vector2(lx, 2.0) * sc
-		var hoof := p + Vector2(lx, 10.0) * sc
+		var swing := sin(walk + (PI if kk % 2 == 0 else 0.0)) * 2.5
+		var hip := xf * (Vector2(lx, 2.0) * sc)
+		var hoof := p + Vector2(lx + swing, 10.0 - maxf(0.0, -sin(walk + (PI if kk % 2 == 0 else 0.0))) * 1.5) * sc
 		hud.draw_line(hip, hoof, INK, 6.0 * sc, true)
 		hud.draw_line(hip, hoof, Color("e6e8f0"), 3.4 * sc, true)
 		hud.draw_circle(hoof, 2.6 * sc, Color("3a2f40"), true, -1.0, true)
-	var s := Vector2(sc / Art.RS, sc / Art.RS)
-	hud.draw_set_transform(p, 0.0, s)
-	hud.draw_texture(Art.tex("cow"), -Vector2(22, 22) * Art.RS, Color.WHITE.lerp(c.lightened(0.4), 0.35))
-	hud.draw_set_transform(Vector2.ZERO)
-	var ant := p + Vector2(16.0, -16.0) * sc
-	hud.draw_line(p + Vector2(14.0, -9.0) * sc, ant, INK, 2.0 * sc, true)
-	hud.draw_circle(ant, 3.4 * sc, Color(c.lightened(0.5), 0.5 * pulse), true, -1.0, true)
+	_tex(hud, "cow", -1, body, Vector2(22, 22), sc, rot, Color.WHITE.lerp(c.lightened(0.4), 0.35))
+	var ant := xf * (Vector2(16.0, -16.0 + sin(t * 6.0) * 1.0) * sc)
+	hud.draw_line(xf * (Vector2(14.0, -9.0) * sc), ant, INK, 2.0 * sc, true)
+	hud.draw_circle(ant, (3.4 + pulse) * sc, Color(c.lightened(0.5), 0.5 * pulse), true, -1.0, true)
 	hud.draw_circle(ant, 2.6 * sc, c.lightened(0.35), true, -1.0, true)

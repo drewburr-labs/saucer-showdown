@@ -50,6 +50,7 @@ const SYNC_EVERY := 30 # host tells clients how early their inputs arrive this o
 const TARGET_LEAD := 1.0 # ticks early a client's input should reach the host
 const WAIT_NOTICE := 30 # ticks stalled before the HUD says so
 const PING_EVERY := 60 # clients time a round trip to the host this often
+const NEXT_ROUND := 600 # ticks after a round is won (not the match) before the next one starts on its own
 const BACK_TO_LOBBY := 600 # ticks after a match is won before everyone goes back on their own, unless all voted to play again
 const BANNER_HOLD := 90 # ticks the win pop-up shows before the match board, ignoring presses so a held key can't skip it or vote
 const TEAM_SIZES := [1, 2, 3] # greys per team: 2v2, 3v3, 4v4
@@ -736,6 +737,9 @@ func _check_win() -> void:
 	_win_ticks += 1
 	if match_winner >= 0 and _win_ticks > BACK_TO_LOBBY and role != Role.CLIENT:
 		end_match()
+		return
+	if match_winner < 0 and _win_ticks > NEXT_ROUND and role != Role.CLIENT:
+		_advance_map()
 		return
 	# Ignore the first second so a held key can't skip the banner.
 	if _win_ticks <= BANNER_HOLD:
