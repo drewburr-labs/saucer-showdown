@@ -513,13 +513,13 @@ func _warrior_limits(w: float, h: float) -> void:
 
 
 ## A Grey in warrior armour with its ray gun, walking (`walk` is its stride).
-func _warrior_walking(feet: Vector2, sc: float, team: int, walk: float) -> void:
-	_grey(feet, sc, team, walk)
+func _warrior_walking(feet: Vector2, sc: float, team: int, walk: float, face_left := false) -> void:
+	_grey(feet, sc, team, walk, face_left)
 	var g := sc * GREY_SCALE
 	var bob := -absf(sin(walk)) * 1.5 if walk != 0.0 else 0.0
 	var body := feet + Vector2(0, -15.0 + bob) * g
-	WinScreen._tex(self, "warrior", team, body, Vector2(18, 24), g)
-	WinScreen._tex(self, "raygun", team, body + Vector2(9.0, 2.0) * g, Vector2(5, 7), sc * 0.9)
+	_texf("warrior", team, body, Vector2(18, 24), g, face_left)
+	_texf("raygun", team, body + Vector2(-9.0 if face_left else 9.0, 2.0) * g, Vector2(5, 7), sc * 0.9, face_left)
 
 
 ## A red cross: "can't".
@@ -691,6 +691,190 @@ func _tr_shot(w: float, h: float) -> void:
 		draw_line(b - dir * 14.0, b, Color(Cfg.TEAM_COLORS[THEM].lightened(0.5), 0.9), 4.0, true)
 		draw_circle(b, 3.0, Color.WHITE, true, -1.0, true)
 	_saucer(foe, 0.55, THEM)
+
+
+# --- Bull ---------------------------------------------------------------------------
+
+## A Grey walks up behind the bull, and it ambles off toward the Grey's crop circle.
+func _bull_shoo(w: float, h: float) -> void:
+	var cycle := 3.8
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var sc := 0.8
+	_crop_flag(Vector2(w - 26.0, gy), US, 0.5)
+	var arrive := 0.7
+	var go := maxf(0.0, k - arrive - 0.2)
+	var bx := w * 0.42 + go * 20.0
+	var gx := lerpf(-12.0, w * 0.42 - 50.0, minf(k / arrive, 1.0)) + go * 20.0
+	_bull(Vector2(bx, gy - Cfg.BULL_HALF.y * sc), sc, 1.0, go * 9.0)
+	_grey(Vector2(gx, gy), sc, US, _t * 11.0 if k < arrive else go * 5.0)
+	if go > 0.0:
+		_chevrons(Vector2(bx + 44.0, gy - 52.0), 1.0, 2, Cfg.TEAM_COLORS[US].lightened(0.2))
+
+
+## One Grey a side holds the bull still, warrior or no warrior; a second Grey on
+## one side gets it moving.
+func _bull_more(w: float, h: float) -> void:
+	var cycle := 4.2
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var sc := 0.75
+	var join := 1.0
+	var go := maxf(0.0, k - join - 0.3)
+	var bx := w * 0.4 + go * 14.0
+	_bull(Vector2(bx, gy - Cfg.BULL_HALF.y * sc), sc, 1.0, go * 9.0)
+	_grey(Vector2(bx - 46.0, gy), sc, US, go * 5.0)
+	var second := lerpf(-12.0, w * 0.4 - 66.0, clampf((k - join + 0.5) / 0.8, 0.0, 1.0)) + go * 14.0
+	_grey(Vector2(second, gy), sc, US, _t * 11.0 if k < join + 0.3 else go * 5.0)
+	_grey(Vector2(bx + 56.0, gy), sc, THEM, -go * 5.0, true)
+	# An enemy warrior stands by too, and counts for nothing.
+	_warrior_walking(Vector2(bx + 80.0, gy), sc, THEM, -go * 5.0, true)
+	if go > 0.0:
+		_chevrons(Vector2(bx, gy - 56.0), 1.0, 2, Cfg.TEAM_COLORS[US].lightened(0.2))
+	else:
+		_word(Vector2(bx - 6.0, gy - 46.0), "=", 20, Color(1, 1, 1, 0.8))
+
+
+## Two Greys by the bull fill its temper ring; one leaves, and it cools.
+func _bull_temper(w: float, h: float) -> void:
+	var cycle := 4.6
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var sc := 0.8
+	var leave := 2.2
+	var heat := clampf(k / leave, 0.0, 1.0) * 0.9
+	var away := 0.0
+	if k > leave:
+		away = minf((k - leave) / 0.6, 1.0)
+		heat = maxf(0.0, 0.9 - (k - leave - 0.3) / 1.6 * 0.9) if k > leave + 0.3 else 0.9
+	var o := Vector2(w * 0.5, gy - Cfg.BULL_HALF.y * sc)
+	_bull(o, sc, 1.0, 0.0, heat)
+	_temper_ring(o + Vector2(0, -40.0 * sc), heat, false)
+	_grey(Vector2(o.x - 50.0, gy), sc, US, 0.0)
+	_grey(Vector2(o.x + 52.0 + away * 70.0, gy), sc, THEM, _t * 11.0 if away > 0.0 and away < 1.0 else 0.0, away == 0.0)
+
+
+## The ring is full: the bull paws the ground, then runs down the bigger crowd.
+func _bull_charge(w: float, h: float) -> void:
+	var cycle := 3.4
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var sc := 0.75
+	var windup := 0.8
+	var run := 0.35
+	var from := w * 0.34
+	var to := w * 0.72
+	var f := clampf((k - windup) / run, 0.0, 1.0)
+	var bx := lerpf(from, to, f)
+	var o := Vector2(bx, gy - Cfg.BULL_HALF.y * sc)
+	var foes := [w * 0.6, w * 0.74]
+	for fx: float in foes:
+		var hit: float = windup + run * clampf((fx - 26.0 * sc - from) / (to - from), 0.0, 1.0)
+		if k < hit:
+			_grey(Vector2(fx, gy), sc, THEM, 0.0, true)
+		else:
+			_poof(Vector2(fx, gy - 16.0), (k - hit) / 0.6)
+	_grey(Vector2(from - 48.0, gy), sc, US, 0.0)
+	var mode := 0
+	if k < windup:
+		mode = 1
+		o.x += sin(_t * 60.0) * 1.2
+	elif f < 1.0:
+		mode = 2
+	_bull(o, sc, 1.0, f * 30.0, 1.0 if k < windup + run + 0.3 else 0.0, mode)
+	if k < windup:
+		_temper_ring(o + Vector2(0, -40.0 * sc), 1.0, true)
+		_word(Vector2(o.x + 24.0, o.y - 30.0), "!", 26, Color("ff5a4a"))
+
+
+## A Grey jumps a charging bull and lands behind it.
+func _bull_jump(w: float, h: float) -> void:
+	var cycle := 2.8
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var sc := 0.75
+	var start := 0.5
+	var run := 0.5
+	var f := clampf((k - start) / run, 0.0, 1.0)
+	var bx := lerpf(w * 0.22, w * 0.78, f)
+	var gx := w * 0.52
+	var j := clampf((k - start - 0.05) / 0.6, 0.0, 1.0)
+	var o := Vector2(bx, gy - Cfg.BULL_HALF.y * sc)
+	_bull(o, sc, 1.0, f * 30.0, 1.0 if k < start + run + 0.3 else 0.0, 2 if f > 0.0 and f < 1.0 else (1 if k < start else 0))
+	_grey(Vector2(gx, gy - sin(j * PI) * 54.0), sc, US, 0.0, true)
+	if j > 0.0 and j < 1.0:
+		_word(Vector2(gx + 14.0, 26.0), "jump", 18, GOLD)
+
+
+## A Grey shoos the bull into the crop circle by its flag.
+func _bull_flag(w: float, h: float) -> void:
+	var cycle := 3.8
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var circle := Vector2(w * 0.74, gy)
+	_crop_flag(circle, US, 0.8, true, false)
+	var sc := 0.75
+	var f := _smooth(k / 2.2)
+	var x := lerpf(w * 0.24, circle.x, f)
+	var moving := k < 2.2
+	_bull(Vector2(x, gy - Cfg.BULL_HALF.y * sc), sc, 1.0, k * 9.0 if moving else 0.0)
+	_grey(Vector2(x - 48.0, gy), sc, US, _t * 6.0 if moving else 0.0)
+	_crop_flag(circle, US, 0.8, false, true) # the flag in front, so the bull never hides it
+	if k > 2.2:
+		var p := clampf((k - 2.2) / 0.3, 0.0, 1.0)
+		_word(Vector2(w * 0.5 - 30.0, 34.0), "WIN!", int(14 + 14 * p), GOLD)
+		for i in 6:
+			var ang := TAU * i / 6.0 + k
+			var d := 20.0 + 30.0 * fmod(k - 2.2, 0.8) / 0.8
+			draw_circle(circle + Vector2(0, -30) + Vector2.from_angle(ang) * d, 2.5, Color(GOLD, 0.8), true, -1.0, true)
+
+
+## The bull as the arena draws it, centred on `o` and facing `face`: `walk` is its
+## stride, `heat` how red its temper has it (0 to 1), and `mode` 0 calm, 1 pawing
+## the ground or 2 charging.
+func _bull(o: Vector2, sc: float, face: float, walk: float, heat := 0.0, mode := 0) -> void:
+	var lean := 0.0
+	if mode == 1:
+		lean = 0.1 * face
+	elif mode == 2:
+		lean = 0.16 * face
+	var xf := Transform2D(lean, o)
+	var hide := Color("553024").lerp(Color("a8362c"), heat * 0.7)
+	var ground := o.y + (Cfg.BULL_HALF.y - 2.0) * sc
+	for i in 4:
+		var lx: float = [-17.0, -10.0, 9.0, 16.0][i] * face * sc
+		var swing := sin(walk + (PI if i % 2 == 0 else 0.0)) * (5.0 if mode == 2 else 3.0) * sc
+		if mode == 1 and i == 3:
+			swing = -absf(sin(_t * 14.0)) * 7.0 * face * sc
+		var hip := xf * Vector2(lx, 6.0 * sc)
+		var hoof := Vector2((xf * Vector2(lx + swing, 0.0)).x, ground)
+		draw_line(hip, hoof, INK, 8.0 * sc, true)
+		draw_line(hip, hoof, hide.darkened(0.25), 4.6 * sc, true)
+		draw_circle(hoof, 3.2 * sc, Color("20141a"), true, -1.0, true)
+	draw_set_transform(o, lean, Vector2(face * sc / Art.RS, sc / Art.RS))
+	draw_texture(Art.tex("bull"), -Vector2(34, 30) * Art.RS, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
+	draw_set_transform(Vector2.ZERO)
+
+
+## The bull's temper ring, `heat` full (0 to 1); it flashes when about to go.
+func _temper_ring(p: Vector2, heat: float, flash: bool) -> void:
+	if heat <= 0.02:
+		return
+	var c := Color("ffcc33").lerp(Color("ff4433"), heat)
+	if flash and fmod(_t, 0.16) < 0.08:
+		c = Color.WHITE
+	draw_arc(p, 9.0, 0.0, TAU, 28, Color(INK, 0.8), 6.0, true)
+	draw_arc(p, 9.0, -PI / 2.0, -PI / 2.0 + TAU * heat, 28, c, 3.4, true)
+
+
+## `n` chevrons pointing `side` (1 right, -1 left), pulsing along.
+func _chevrons(p: Vector2, side: float, n: int, c: Color) -> void:
+	var pulse := fmod(_t * 1.2, 1.0)
+	for i in n:
+		var x := p.x + side * (i * 12.0 + pulse * 10.0)
+		var a := (1.0 - pulse) * (1.0 - i * 0.25)
+		draw_polyline(PackedVector2Array([Vector2(x - side * 5.0, p.y - 7.0), Vector2(x, p.y), Vector2(x - side * 5.0, p.y + 7.0)]),
+				Color(c, a), 3.0, true)
 
 
 # --- More stations and wormholes ----------------------------------------------------

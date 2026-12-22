@@ -49,7 +49,7 @@ func _initialize() -> void:
 	]
 	# One shot per How to play section after the first.
 	var at := 4
-	for i in range(1, 10):
+	for i in range(1, 11):
 		_steps.insert(at, ["howto_%d" % i, func() -> void: m._menu._howto.select(i)])
 		at += 1
 
