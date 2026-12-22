@@ -2,7 +2,7 @@ extends VBoxContainer
 ## How to play: a list of sections down the left (the goal, a map of the farm,
 ## each unit and each thing on the farm, combat and the controls) and the
 ## picked one on the right. Each element's section says where it is, acts out
-## what you do with it in numbered pictures (see how_to_pic.gd), then lists its
+## what you do with it in pictures (see how_to_pic.gd), then lists its
 ## rules. Opened from the home screen and the in-game menu.
 ##
 ## Moving focus through the list picks a section, so a gamepad's d-pad reads it
@@ -20,7 +20,7 @@ const CONTENT_H := 548.0
 const KEY := "ffd84a" # gold, for the controls named in the rules
 
 ## Every element's section: its name in the list and where it is on the farm,
-## then either numbered pictures ("steps", [picture, caption]) over a few
+## then either a row of captioned pictures ("steps", [picture, caption]) over a few
 ## plain rules, for the units, or a card per rule ("cards", [picture, rule]),
 ## for everything on the farm. In the text, {move}, {jump}, {fire}, {use},
 ## {beam} and {down} are the controls, named in gold.
@@ -228,7 +228,7 @@ func _element(e: Dictionary) -> Control:
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cap.add_theme_font_size_override("normal_font_size", 16)
 		cap.add_theme_font_override("normal_font", UI.Art.body_font())
-		cap.text = "[center][color=#%s]%d[/color]  %s[/center]" % [KEY, i + 1, steps[i][1]]
+		cap.text = "[center]%s[/center]" % steps[i][1]
 		v.add_child(cap)
 		row.add_child(card)
 	box.add_child(UI.spacer(2))
