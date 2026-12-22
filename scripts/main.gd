@@ -93,7 +93,7 @@ var notice := "" # a passing message for the HUD
 var notice_t := 0.0
 var waiting_t := 0 # ticks the present has been held up by the network
 var rollbacks := 0 # times the present was rewound and replayed
-var resyncs := 0 # host: clients put back in step after a checksum mismatch
+var resyncs := 0 # host: clients put back in step after a checksum mismatch or a lossy reconnect
 var record_sums := false # tests: keep every final tick's checksum in sums_log
 var sums_log := {} # "epoch:tick" -> checksum
 
@@ -879,6 +879,12 @@ func _net_events() -> void:
 			"connected":
 				net.send(LOCAL, [Msg.HELLO, NetPeer.PROTOCOL, updater.version, fingerprint, player_name])
 				net_status = "Connected, waiting for the host…"
+			"resuming":
+				_say("Lost the relay server. Reconnecting…")
+			"resumed":
+				_say("Reconnected.")
+				if not ev[1]:
+					_catch_up()
 			"refused":
 				_go_offline(ev[1])
 			"failed":
@@ -898,6 +904,35 @@ func _net_events() -> void:
 					_client_msg(ev[2])
 		if net == null:
 			return
+
+
+## Our link to the relay broke and came back, and messages may have been lost
+## on the way. A lost FRAME or INPUT would stall lockstep for good, so start
+## over from what the host has: the host sends every player everything again,
+## and a client asks it to.
+func _catch_up() -> void:
+	if role == Role.HOST:
+		for id: int in _peers:
+			if id != LOCAL and _peers[id]["greeted"]:
+				_resync(id)
+		_refresh_labels()
+		_send_lobby()
+		_send_votes()
+	elif role == Role.CLIENT:
+		if in_lobby:
+			net.send(LOCAL, [Msg.RESYNC])
+		else: # our HELLO may be what went missing
+			net.send(LOCAL, [Msg.HELLO, NetPeer.PROTOCOL, updater.version, fingerprint, player_name])
+
+
+## Host: forget what this player sent and give it the match afresh, as if it
+## had just joined.
+func _resync(id: int) -> void:
+	var p: Dictionary = _peers[id]
+	p["inputs"].clear()
+	p["from"] = _confirmed
+	if in_match:
+		_send_start(id)
 
 
 func _host_msg(id: int, m: Array) -> void:
@@ -964,6 +999,13 @@ func _host_msg(id: int, m: Array) -> void:
 		Msg.PING:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_INT]):
 				net.send(id, [Msg.PONG, m[1]])
+		Msg.RESYNC:
+			if p["greeted"]:
+				resyncs += 1
+				_resync(id)
+				_refresh_labels()
+				_send_lobby()
+				_send_votes()
 		Msg.SUM:
 			if not in_match or not p["greeted"] or not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_INT]):
 				return

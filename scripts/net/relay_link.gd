@@ -2,6 +2,8 @@ extends "res://scripts/net/net_peer.gd"
 ## Online play through the relay server: the same interface and events as
 ## NetPeer's direct ENet link, plus ["room", code] for a host once its room
 ## is open and ["refused", reason] when the relay turns us down.
+## When the relay restarts, the link gets back into the same room by itself
+## (["resuming"], then ["resumed", intact]); messages sent meanwhile wait.
 ## The relay gives every client an id, and the host is always 1.
 ## relay/relay_client.gd does the talking; this turns its events into ours.
 
@@ -50,6 +52,10 @@ func poll() -> Array:
 				var m = bytes_to_var(ev[2])
 				if m is Array and not m.is_empty() and m[0] is int:
 					out.append(["msg", ev[1], m])
+			"resuming":
+				out.append(["resuming"])
+			"resumed":
+				out.append(["resumed", ev[1]])
 			"refused":
 				if ev[1] == RP.Refusal.OUTDATED:
 					out.append(["refused", "This version of the game can't use the relay. Update the game from the home screen."])

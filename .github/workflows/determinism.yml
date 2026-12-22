@@ -14,6 +14,7 @@ on:
       - "tools/sim_trace.gd"
       - "tests/test_sim.gd"
       - "tests/test_net.gd"
+      - "tests/test_relay_restart.gd"
       - "relay/**"
       - "tools/update_relay.sh"
       - ".github/workflows/determinism.yml"
@@ -75,7 +76,9 @@ jobs:
         run: tools/update_relay.sh --server
 
       - name: Run network tests
-        run: ~/godot/${{ matrix.bin }} --headless --path . --script tests/test_net.gd
+        run: |
+          ~/godot/${{ matrix.bin }} --headless --path . --script tests/test_net.gd
+          ~/godot/${{ matrix.bin }} --headless --path . --script tests/test_relay_restart.gd
 
       - name: Write the trace
         run: ~/godot/${{ matrix.bin }} --headless --path . --script tools/sim_trace.gd -- "$PWD/trace-${{ runner.os }}.txt"

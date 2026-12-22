@@ -17,6 +17,8 @@ extends RefCounted
 ##                   VOTE    epoch, replay          (after the match: play again, or back to the lobby)
 ##                   SUM     epoch, tick, checksum  (every Main.SUM_EVERY ticks)
 ##                   PING    msec                   (the host answers PONG with the same msec)
+##                   RESYNC                         (my link to the relay broke and came back: some
+##                                                   messages may be lost, so send me everything again)
 ##   host -> client  REJECT  reason
 ##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready], ...]   (who's in the room; wants: who they asked to swap with, or 0)
 ##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused
@@ -31,6 +33,8 @@ extends RefCounted
 ## it changes, START begins a match once everyone is ready, and LOBBY with
 ## "in match" false ends it. When a match is decided everyone votes: if they
 ## all want to play again a new START replays it, otherwise LOBBY ends it.
+## RESYNC came after PROTOCOL 8 without changing it: a host that doesn't know
+## it ignores it, and that client stalls as it would have before.
 
 const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
@@ -40,7 +44,7 @@ const PROTOCOL := 8
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 
-enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, SWAP, READY, VOTE, VOTES }
+enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, SWAP, READY, VOTE, VOTES, RESYNC }
 
 var is_host := false
 ## Testing aid: hold every outgoing packet this long before sending it.
@@ -81,6 +85,8 @@ func id() -> int:
 ## Everything that happened since the last poll, in order:
 ##   ["join", id] / ["leave", id]   host: a client connected or left
 ##   ["connected"] / ["failed"] / ["closed"]   client: link to the host
+##   ["resuming"] / ["resumed", intact]   relay only: the link broke and is
+##       being put back by itself; intact false means messages may be lost
 ##   ["msg", from, Array]
 func poll() -> Array:
 	var out: Array = []

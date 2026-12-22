@@ -72,6 +72,7 @@ In the match, each machine's first keyboard plays the seat its player picked, fo
 - Only the host can pause (opening the menu with Esc or Start pauses everyone), end the match, or change the match settings. Anyone can move the win screen on.
 - Online play uses rollback netcode: your own moves show at once (after 2 ticks, about 33 ms, of input delay) and other players' are predicted, then corrected when their real input arrives. A correction can make a remote player jump a little. The game only waits ("Waiting for players…") if a connection falls more than 200 ms behind.
 - The ping shown is the real round trip to the host, through the relay.
+- If the relay server restarts, everyone pauses ("Reconnecting…") and the game carries on in the same room within a few seconds. If it crashed instead, that takes 20 to 30 s, and the host sends everyone the match again in case something was lost on the way.
 - From the command line (after `--`): `--join=CODE` joins a room; `--relay=HOST[:PORT]` uses a different relay (say, one running locally); `--lag=MS` delays every packet this machine sends, to fake a slow connection; `--local[=GREYS]` skips the menus and starts a local match (1, 2 or 3 greys a team).
 - Direct play without the relay, for a LAN or development: `--host` (with `--port=N`) hosts on this machine, and `--join=ADDRESS[:PORT]` joins it. The host needs UDP port 24680 reachable.
 
@@ -120,6 +121,7 @@ tests/
   test_sim.gd          headless tests for every rule and win condition
   test_updater.gd      headless tests for version ordering and asset choice
   test_net.gd          host and clients over loopback (and with fake lag), checked tick by tick; the lobby
+  test_relay_restart.gd  a match carries on when the relay restarts or crashes under it
   test_input.gd        gamepad bindings, read and rebound on the settings page; F1 help naming them
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
   bot_stats.gd         balance probe: how bot-only matches end
@@ -215,6 +217,10 @@ godot --headless --path . --script tests/test_net.gd
 ```
 
 ```bash
+godot --headless --path . --script tests/test_relay_restart.gd
+```
+
+```bash
 godot --headless --path . --script tests/test_input.gd
 ```
 
@@ -236,7 +242,8 @@ Online games go through a small relay so players behind home routers can connect
 
 - **Address:** the game connects to the public relay at `relay.drewburr.com:24680`. `-- --relay=HOST[:PORT]` points a build at another.
 - **In this repo:** only the client. [`relay/`](relay/README.md) holds a copy of the relay's two client scripts, taken at the game-relay tag in `relay/VERSION`. `tools/update_relay.sh <tag>` moves it to a newer one.
-- **In the tests:** `tests/test_net.gd` plays through a real relay over loopback. `tools/update_relay.sh --server` fetches the server's scripts at the same tag into `tests/relay_server/`, which git ignores; the test runs it for you if the folder is missing or from another tag.
+- **Restarts:** the relay hands its rooms over when it restarts, and `relay_client.gd` gets back in by itself. When it says messages may have been lost (after a crash), the host sends everyone the match again (`RESYNC` in `scripts/net/net_peer.gd`).
+- **In the tests:** `tests/test_net.gd` and `tests/test_relay_restart.gd` play through a real relay over loopback. `tools/update_relay.sh --server` fetches the server's scripts at the same tag into `tests/relay_server/`, which git ignores; the test runs it for you if the folder is missing or from another tag.
 - **Run one locally:** `docker run -p 24680:24680/udp ghcr.io/drewburr-labs/game-relay`, then start the game with `-- --relay=127.0.0.1`.
 
 ## Releases and updates
