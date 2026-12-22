@@ -1,5 +1,5 @@
 extends SceneTree
-## Draws the game's icon (docs/icon.png, 512 × 512): the purple Overlord's
+## Draws the game's icon (docs/icon.png, 1024 × 1024, the size Discord asks for): the purple Overlord's
 ## saucer beaming up a cow over the night farm. It's built from the game's own
 ## sprites, and the beam and lights are drawn the way arena_view.gd draws
 ## them. The same picture is the Discord application's icon, uploaded by hand.
@@ -8,9 +8,9 @@ extends SceneTree
 const Cfg = preload("res://scripts/sim/config.gd")
 const Art = preload("res://scripts/view/art.gd")
 
-const SIZE := 512
+const SIZE := 1024
 const OUT := "res://docs/icon.png"
-const ZOOM := 4.3 # icon pixels per game pixel
+const ZOOM := 8.6 # icon pixels per game pixel
 const INK := "#140f26"
 const GOLD := "ffd84a"
 const TEAM := 0
