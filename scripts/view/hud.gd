@@ -4,6 +4,7 @@ extends Node2D
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const Sim = preload("res://scripts/sim/sim.gd")
+const E = preload("res://scripts/sim/entities.gd")
 const Art = preload("res://scripts/view/art.gd")
 const WinScreen = preload("res://scripts/view/win_screen.gd")
 const Settings = preload("res://scripts/settings.gd")
@@ -18,10 +19,10 @@ const UI_GOLD := Color("ffd84a") # the menus' gold (UiKit.GOLD)
 const HELP := [
 	["", ""],
 	["", "Overlord (saucer): flies, shoots, beams cows or teammates, claims Probe Stations by touch."],
-	["", "Grey: carries cows. Use next to the tractor to ride it. Down + jump drops through a platform."],
+	["", "Grey: carries cows. Use next to the tractor to ride it; stand beside the bull to shoo it away. Down + jump drops through a platform."],
 	["", "Stand in a Probe Station with a cow to become a warrior; in a wormhole for a speed boost."],
 	["", ""],
-	["Win", "Shoot down the rival Overlord 3 times (3 hits each), bank 12 cows, or ride the tractor home."],
+	["Win", "Shoot down the rival Overlord 3 times (3 hits each), bank 12 cows, or get the tractor or the bull home."],
 	["", ""],
 	["", "F1 help  ·  F3 spectate bots (local)  ·  Esc menu"],
 ]
@@ -186,7 +187,8 @@ func _draw_route(sim: Sim) -> void:
 	var b: float = sim.map.crop_x[1]
 	draw_line(Vector2(x0, y), Vector2(x1, y), INK, 7.0, true)
 	draw_line(Vector2(x0, y), Vector2(x1, y), Color("3b3f5c"), 3.0, true)
-	var k := clampf((sim.tractor.pos.x - a) / (b - a), 0.0, 1.0)
+	var bull: bool = sim.bull_round()
+	var k := clampf(((sim.bull.pos.x if bull else sim.tractor.pos.x) - a) / (b - a), 0.0, 1.0)
 	var tp := Vector2(lerpf(x0, x1, k), y)
 	draw_line(Vector2(x0, y), Vector2(tp.x, y), Color(Cfg.TEAM_COLORS[0], 0.6), 3.0, true)
 	draw_line(Vector2(tp.x, y), Vector2(x1, y), Color(Cfg.TEAM_COLORS[1], 0.6), 3.0, true)
@@ -198,16 +200,26 @@ func _draw_route(sim: Sim) -> void:
 		draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 24, c, 3.0, true)
 		draw_circle(Vector2.ZERO, 3.5, c, true, -1.0, true)
 		draw_set_transform(Vector2.ZERO)
-	var rider = sim.tractor.rider
-	var face := -1.0 if sim.tractor.dir < 0.0 else 1.0
-	if rider != null:
-		var rc: Color = Cfg.TEAM_COLORS[rider.team]
-		var pulse := 0.6 + 0.4 * sin(_t * 8.0)
-		draw_circle(tp + Vector2(0, -4), 15.0, Color(rc, 0.35 * pulse), true, -1.0, true)
-	var s := 0.32 / Art.RS
-	draw_set_transform(tp + Vector2(0, -6), 0.0, Vector2(s * face, s))
-	draw_texture(Art.tex("tractor"), -Vector2(44, 38) * Art.RS)
-	draw_set_transform(Vector2.ZERO)
+	var pulse := 0.6 + 0.4 * sin(_t * 8.0)
+	if bull:
+		# Glows in the colour of the team it's walking home to, and red as its temper rises.
+		var bl: E.Bull = sim.bull
+		if bl.mode == E.Bull.CALM and absf(bl.vel) > 1.0:
+			draw_circle(tp + Vector2(0, -4), 15.0, Color(Cfg.TEAM_COLORS[0 if bl.vel < 0.0 else 1], 0.35 * pulse), true, -1.0, true)
+		var heat := 1.0 if bl.mode in [E.Bull.WINDUP, E.Bull.CHARGE] else bl.temper
+		var s := 0.4 / Art.RS
+		draw_set_transform(tp + Vector2(0, -6), 0.0, Vector2(s * bl.facing, s))
+		draw_texture(Art.tex("bull"), -Vector2(34, 30) * Art.RS, Color.WHITE.lerp(Color(1.0, 0.45, 0.4), heat))
+		draw_set_transform(Vector2.ZERO)
+	else:
+		var rider = sim.tractor.rider
+		var face := -1.0 if sim.tractor.dir < 0.0 else 1.0
+		if rider != null:
+			draw_circle(tp + Vector2(0, -4), 15.0, Color(Cfg.TEAM_COLORS[rider.team], 0.35 * pulse), true, -1.0, true)
+		var s := 0.32 / Art.RS
+		draw_set_transform(tp + Vector2(0, -6), 0.0, Vector2(s * face, s))
+		draw_texture(Art.tex("tractor"), -Vector2(44, 38) * Art.RS)
+		draw_set_transform(Vector2.ZERO)
 	_draw_score(x0, x1)
 	var clock := "%d:%02d" % [int(sim.time) / 60, int(sim.time) % 60]
 	_text(_font, Vector2(x0, 31), clock, 13, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, x1 - x0 - 4.0)

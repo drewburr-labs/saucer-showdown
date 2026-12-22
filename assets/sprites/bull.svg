@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="52" viewBox="0 0 80 52">
+  <!-- Bull body and head (legs drawn in code). Faces right. Pivot (34,30) is the
+       hitbox centre; hooves land at y=47. -->
+  <defs>
+    <linearGradient id="hide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a4a36"/><stop offset="0.6" stop-color="#553024"/><stop offset="1" stop-color="#341c1a"/>
+    </linearGradient>
+    <linearGradient id="horn" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#cdb37c"/><stop offset="1" stop-color="#fff6dc"/>
+    </linearGradient>
+    <linearGradient id="nose" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9b0a4"/><stop offset="1" stop-color="#b8736c"/>
+    </linearGradient>
+  </defs>
+  <!-- tail -->
+  <path d="M11 19 Q4 20 5 31" fill="none" stroke="#140f26" stroke-width="4" stroke-linecap="round"/>
+  <path d="M11 19 Q4 20 5 31" fill="none" stroke="#553024" stroke-width="1.8" stroke-linecap="round"/>
+  <ellipse cx="5.2" cy="32.5" rx="2.4" ry="3.2" fill="#20141a" stroke="#140f26" stroke-width="1.2"/>
+  <!-- body, with the hump over the shoulders -->
+  <path d="M20 15 L33 15 Q43 6 53 14 Q58 19 57 28 Q57 40 46 40 L20 40 Q9 40 9 27.5 Q9 15 20 15 Z" fill="url(#hide)" stroke="#140f26" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M14 20 Q24 16.6 33 17.6 Q42 10.6 50 15" fill="none" stroke="#b07a58" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+  <path d="M22 40 Q33 35 46 40 Z" fill="#20141a" opacity="0.55"/>
+  <!-- horns -->
+  <path d="M58 15 Q52 12 53 3 Q58 6 61.5 12.5 Z" fill="url(#horn)" stroke="#140f26" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M69.5 13 Q73 7 78 4 Q79 12 73 16 Z" fill="url(#horn)" stroke="#140f26" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- head, held low -->
+  <ellipse cx="55.5" cy="18" rx="3.8" ry="2.2" transform="rotate(-25 55.5 18)" fill="#553024" stroke="#140f26" stroke-width="1.4"/>
+  <path d="M56.5 15 Q64 11.4 72 14.4 Q75.4 20 74.4 28 L57.4 28 Q55 21 56.5 15 Z" fill="url(#hide)" stroke="#140f26" stroke-width="2.2" stroke-linejoin="round"/>
+  <rect x="57" y="25" width="19" height="10.5" rx="5.2" fill="url(#nose)" stroke="#140f26" stroke-width="2.2"/>
+  <ellipse cx="68.4" cy="29.6" rx="1.3" ry="1.7" fill="#5b2630"/>
+  <ellipse cx="72.4" cy="29.6" rx="1.3" ry="1.7" fill="#5b2630"/>
+  <!-- nose ring -->
+  <path d="M67.6 34.6 Q70.4 40.6 73.2 34.6" fill="none" stroke="#140f26" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M67.6 34.6 Q70.4 40.6 73.2 34.6" fill="none" stroke="#ffcc33" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- eye under a scowl -->
+  <circle cx="67.6" cy="20.6" r="2" fill="#fff6dc" stroke="#140f26" stroke-width="1"/>
+  <circle cx="68.2" cy="20.8" r="1" fill="#140f26"/>
+  <path d="M63.4 16.6 L70.6 18.6" fill="none" stroke="#140f26" stroke-width="2" stroke-linecap="round"/>
+</svg>

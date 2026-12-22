@@ -85,3 +85,17 @@ class Tractor extends RefCounted:
 	var pos := Vector2.ZERO
 	var rider = null # Unit
 	var dir := 0.0
+
+
+class Bull extends RefCounted:
+	enum { CALM, WINDUP, CHARGE, REST }
+	var pos := Vector2.ZERO
+	var vel := 0.0 # along the ground
+	var facing := 1.0
+	var temper := 0.0 # 0 calm .. 1 charges
+	var mode := 0
+	var mode_t := 0.0
+	var charge_dir := 0.0
+	var charge_left := 0.0 # px of the charge still to run
+	var near := 0 # Greys spooking it this tick
+	var push := 0 # those on its left minus those on its right

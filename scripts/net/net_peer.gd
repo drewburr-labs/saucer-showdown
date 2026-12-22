@@ -20,8 +20,8 @@ extends RefCounted
 ##                   RESYNC                         (my link to the relay broke and came back: some
 ##                                                   messages may be lost, so send me everything again)
 ##   host -> client  REJECT  reason
-##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready], ...]   (who's in the room; wants: who they asked to swap with, or 0)
-##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused
+##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready], ...], maps to win, objectives   (who's in the room; wants: who they asked to swap with, or 0)
+##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused, maps to win, results so far, this map's objective
 ##                   FRAME   epoch, tick, InputFrame   (confirmed: everyone's real input)
 ##                   SEATS   [[unit id, label, peer id, device], ...]
 ##                   PAUSE   paused
@@ -33,14 +33,13 @@ extends RefCounted
 ## it changes, START begins a match once everyone is ready, and LOBBY with
 ## "in match" false ends it. When a match is decided everyone votes: if they
 ## all want to play again a new START replays it, otherwise LOBBY ends it.
-## RESYNC came after PROTOCOL 8 without changing it: a host that doesn't know
-## it ignores it, and that client stalls as it would have before.
+## PROTOCOL 9 added the objectives to LOBBY and the map's objective to START.
 
 const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 8
+const PROTOCOL := 9
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 
@@ -176,12 +175,14 @@ static func valid(m: Array, types: Array) -> bool:
 ## way give different numbers, so the host can turn away a mismatched client
 ## before it desyncs.
 static func sim_fingerprint() -> int:
-	var s := Sim.new(4242, 3)
-	var f := InputFrame.all_bots(s.units.size())
-	for i in 240:
-		s.step_frame(f)
-	var h := s.checksum()
-	s.dispose()
+	var h := 0
+	for objective in [Sim.Objective.TRACTOR, Sim.Objective.BULL]:
+		var s := Sim.new(4242, 3, 1, objective)
+		var f := InputFrame.all_bots(s.units.size())
+		for i in 240:
+			s.step_frame(f)
+		h = hash([h, s.checksum()])
+		s.dispose()
 	return h
 
 

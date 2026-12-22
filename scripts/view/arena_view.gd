@@ -88,7 +88,7 @@ func _ready() -> void:
 			"v": _rng.randf_range(4.0, 10.0),
 		})
 	# Rasterise everything up front so the first frames don't hitch.
-	for n in ["backdrop", "barn", "ground", "plank", "station", "swirl", "cow", "tractor", "wheel"]:
+	for n in ["backdrop", "barn", "ground", "plank", "station", "swirl", "cow", "tractor", "wheel", "bull"]:
 		Art.tex(n)
 	for team in 2:
 		for n in ["saucer", "grey", "warrior", "raygun", "wreck", "silo"]:
@@ -155,6 +155,12 @@ func add_events(events: Array) -> void:
 				_burst(p, 26, c.lightened(0.3), 60.0, 220.0, 0.8, true)
 			"hit":
 				_saucer_hit(sim.units[ev["id"]], p)
+			"bull_snort":
+				text = "!"
+				c = Color("ff5a4a")
+				_dust(p + Vector2(0, Cfg.BULL_HALF.y), 6)
+			"bull_charge":
+				_dust(p + Vector2(0, Cfg.BULL_HALF.y), 14)
 			"kill":
 				if ev["kind"] == E.Kind.OVERLORD:
 					_explode(p, c, true)
@@ -181,7 +187,10 @@ func _draw() -> void:
 	_draw_gates()
 	for w: E.Wreck in sim.wrecks:
 		_draw_wreck(w)
-	_draw_tractor()
+	if sim.bull_round():
+		_draw_bull()
+	else:
+		_draw_tractor()
 	for u: E.Unit in sim.units:
 		if u.alive and u.kind == E.Kind.OVERLORD and u.in_beam:
 			_draw_beam(u)
@@ -260,13 +269,20 @@ func _draw_glow() -> void:
 	for w: E.Wreck in sim.wrecks:
 		var fl := 0.6 + 0.4 * sin(_t * 17.0 + w.pos.x) * sin(_t * 7.0)
 		_light(g, w.pos + Vector2(6, -8), 30.0, Color(1.0, 0.45, 0.15, 0.35 * fl))
-	# Tractor headlamp
-	var tr: E.Tractor = sim.tractor
-	var flip := _tractor_flip()
-	var lamp := tr.pos + Vector2(36.0 * flip, -10.0)
-	_light(g, lamp, 12.0, Color(1.0, 0.95, 0.7, 0.9))
-	if tr.rider != null:
-		_light(g, lamp + Vector2(40.0 * flip, 8.0), 50.0, Color(1.0, 0.9, 0.6, 0.18), Vector2(1.6, 0.6))
+	if sim.bull_round():
+		# The bull glows hotter as its temper rises.
+		var bl: E.Bull = sim.bull
+		if bl.temper > 0.0 or bl.mode != E.Bull.CALM:
+			var heat := 1.0 if bl.mode in [E.Bull.WINDUP, E.Bull.CHARGE] else bl.temper
+			_light(g, bl.pos, 60.0, Color(1.0, 0.25, 0.15, 0.3 * heat * (0.8 + 0.2 * sin(_t * 14.0))), Vector2(1.3, 0.9))
+	else:
+		# Tractor headlamp
+		var tr: E.Tractor = sim.tractor
+		var flip := _tractor_flip()
+		var lamp := tr.pos + Vector2(36.0 * flip, -10.0)
+		_light(g, lamp, 12.0, Color(1.0, 0.95, 0.7, 0.9))
+		if tr.rider != null:
+			_light(g, lamp + Vector2(40.0 * flip, 8.0), 50.0, Color(1.0, 0.9, 0.6, 0.18), Vector2(1.6, 0.6))
 	# Units
 	for u: E.Unit in sim.units:
 		if not u.alive:
@@ -524,6 +540,50 @@ func _draw_tractor() -> void:
 			draw_polyline(PackedVector2Array([
 				Vector2(x - face * 7.0, p.y - 34), Vector2(x, p.y - 26), Vector2(x - face * 7.0, p.y - 18)]),
 				Color(c.lightened(0.3), a), 4.0, true)
+
+
+## The bull: legs drawn like a cow's, a body that reddens and shakes as its
+## temper rises, and a ring over its back that fills until it charges.
+func _draw_bull() -> void:
+	var b: E.Bull = sim.bull
+	var a: Dictionary = _anim.get_or_add(b.get_instance_id(), {"walk": 0.0})
+	var face := b.facing
+	var angry := b.mode in [E.Bull.WINDUP, E.Bull.CHARGE]
+	var heat := 1.0 if angry else b.temper
+	var speed := Cfg.BULL_CHARGE_SPEED if b.mode == E.Bull.CHARGE else absf(b.vel)
+	a["walk"] += speed * get_process_delta_time() * 0.3
+	var walk: float = a["walk"]
+	var p := b.pos
+	if b.mode == E.Bull.WINDUP:
+		p.x += sin(_t * 60.0) * 1.5
+	elif heat > 0.6:
+		p.x += sin(_t * 45.0) * (heat - 0.6) * 2.0
+	var lean := 0.0
+	if b.mode == E.Bull.WINDUP:
+		lean = 0.1 * face # head down
+	elif b.mode == E.Bull.CHARGE:
+		lean = 0.16 * face
+	var xf := Transform2D(lean, p)
+	var hide := Color("553024").lerp(Color("a8362c"), heat * 0.7)
+	for k in 4:
+		var lx: float = [-17.0, -10.0, 9.0, 16.0][k] * face
+		var swing := sin(walk + (PI if k % 2 == 0 else 0.0)) * (5.0 if b.mode == E.Bull.CHARGE else 3.0)
+		if b.mode == E.Bull.WINDUP and k == 3:
+			swing = -absf(sin(_t * 14.0)) * 7.0 * face # pawing the ground
+		var hip := xf * Vector2(lx, 6.0)
+		var hoof := Vector2((xf * Vector2(lx + swing, 0.0)).x, b.pos.y + Cfg.BULL_HALF.y - 2.0)
+		draw_line(hip, hoof, INK, 8.0, true)
+		draw_line(hip, hoof, hide.darkened(0.25), 4.6, true)
+		draw_circle(hoof, 3.2, Color("20141a"), true, -1.0, true)
+	_tex("bull", -1, p, Vector2(34, 30), face < 0.0, lean, 1.0, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
+	# Temper ring: fills as it gets angrier, and flashes when it's about to go.
+	if heat > 0.02:
+		var c := Color("ffcc33").lerp(Color("ff4433"), heat)
+		if angry and fmod(_t, 0.16) < 0.08:
+			c = Color.WHITE
+		var o := b.pos + Vector2(0, -42.0)
+		draw_arc(o, 9.0, 0.0, TAU, 28, Color(INK, 0.8), 6.0, true)
+		draw_arc(o, 9.0, -PI / 2.0, -PI / 2.0 + TAU * heat, 28, c, 3.4, true)
 
 
 func _draw_beam(u: E.Unit) -> void:
@@ -863,12 +923,24 @@ func _spawn_ambient(dt: float) -> void:
 		if _rng.randf() < 0.08 * rate:
 			_part(w.pos + Vector2(_rng.randf_range(-15.0, 15.0), -6.0), Vector2(_rng.randf_range(-60.0, 60.0), -140.0),
 				0.5, 1.5, Color(1.0, 0.7, 0.3), true, 500.0)
-	var tr: E.Tractor = sim.tractor
-	var face := _tractor_flip()
-	var stack := tr.pos + Vector2(14.0 * face, -34.0)
-	if _rng.randf() < (0.3 if tr.rider != null else 0.04) * rate:
-		_part(stack, Vector2(-face * 10.0 + _rng.randf_range(-5.0, 5.0), -40.0), 1.2, 3.0,
-			Color(0.45, 0.43, 0.52, 0.55), false, -10.0, 2.0)
+	if sim.bull_round():
+		var b: E.Bull = sim.bull
+		var hot := 1.0 if b.mode in [E.Bull.WINDUP, E.Bull.CHARGE] else b.temper
+		# Steam from its nostrils as it gets angry, and dust under a charge.
+		if _rng.randf() < (0.04 + 0.5 * hot) * rate:
+			_part(b.pos + Vector2(37.0 * b.facing, 0.0), Vector2(b.facing * _rng.randf_range(20.0, 50.0), -14.0), 0.5, 2.5,
+				Color(0.9, 0.9, 0.95, 0.5), false, -30.0, 2.5)
+		if b.mode == E.Bull.CHARGE:
+			_dust(b.pos + Vector2(-20.0 * b.facing, Cfg.BULL_HALF.y), 2)
+		elif absf(b.vel) > 4.0 and _rng.randf() < 0.1 * rate:
+			_dust(b.pos + Vector2(-16.0 * b.facing, Cfg.BULL_HALF.y), 1)
+	else:
+		var tr: E.Tractor = sim.tractor
+		var face := _tractor_flip()
+		var stack := tr.pos + Vector2(14.0 * face, -34.0)
+		if _rng.randf() < (0.3 if tr.rider != null else 0.04) * rate:
+			_part(stack, Vector2(-face * 10.0 + _rng.randf_range(-5.0, 5.0), -40.0), 1.2, 3.0,
+				Color(0.45, 0.43, 0.52, 0.55), false, -10.0, 2.0)
 	for u: E.Unit in sim.units:
 		if not u.alive:
 			continue
@@ -951,7 +1023,7 @@ func _prune_anim() -> void:
 	if sim == null:
 		_anim.clear()
 		return
-	var live := {sim.tractor.get_instance_id(): true}
+	var live := {sim.tractor.get_instance_id(): true, sim.bull.get_instance_id(): true}
 	for u: E.Unit in sim.units:
 		live[u.get_instance_id()] = true
 	for c: E.Cow in sim.cows:

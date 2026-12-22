@@ -16,7 +16,7 @@ const SLIDE := 0.45 # seconds the pop-up takes to slide off and the board to sli
 const GREY_SCALE := 1.12 # as the arena draws them
 
 ## What each kind of win is called on the pop-up, by Sim.Win.
-const POP_NAMES := ["", "MILITARY VICTORY", "ECONOMIC VICTORY", "TRACTOR VICTORY"]
+const POP_NAMES := ["", "MILITARY VICTORY", "ECONOMIC VICTORY", "TRACTOR VICTORY", "BULL VICTORY"]
 
 
 ## Draw the whole screen on `hud`, `t` seconds after the win was confirmed.
@@ -153,6 +153,8 @@ static func _draw_slot(hud, r: Rect2, i: int, result: Array, k: float, match_ove
 	match how:
 		Sim.Win.TRACTOR:
 			_tractor_icon(hud, p, sc, team, at)
+		Sim.Win.BULL:
+			_bull_icon(hud, p, sc, team, at)
 		Sim.Win.MILITARY:
 			_warrior_icon(hud, p, sc * 1.15, team, at)
 		Sim.Win.ECONOMIC:
@@ -202,6 +204,41 @@ static func _tractor_icon(hud, p: Vector2, sc: float, team: int, t: float) -> vo
 		var ph := fmod(t * 2.4 + k * 0.5, 1.0)
 		var dp := o + Vector2(-34.0 - 12.0 * ph, 18.0 - 6.0 * ph) * sc
 		hud.draw_circle(dp, (1.5 + 3.0 * ph) * sc, Color(0.62, 0.52, 0.42, 0.5 * (1.0 - ph)), true, -1.0, true)
+
+
+## A grey of `team` shooing the bull along: the bull trots on the spot, snorting,
+## with the grey waving its arms behind it.
+static func _bull_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
+	var c: Color = Cfg.TEAM_COLORS[team]
+	var g := sc * GREY_SCALE
+	var o := p + Vector2(12.0, 20.0 + absf(sin(t * 7.0)) * -1.5) * sc # the bull's centre
+	var ground := p.y + 37.0 * sc
+	# The grey, hopping behind it.
+	var hop := absf(sin(t * 6.0)) * 4.0
+	var gp := p + Vector2(-30.0, 22.0 - hop) * sc
+	for side in [-1.0, 1.0]:
+		var hip := gp + Vector2(side * 3.5, 9.0) * g
+		var foot := Vector2(gp.x + side * 4.0 * g, ground - hop * sc)
+		hud.draw_line(hip, foot, INK, 6.0 * sc, true)
+		hud.draw_line(hip, foot, c.darkened(0.45), 3.2 * sc, true)
+		var hand := gp + Vector2(side * 13.0, -14.0 + sin(t * 12.0 + side) * 5.0) * g
+		hud.draw_line(gp + Vector2(side * 7.0, 0.0) * g, hand, INK, 5.0 * sc, true)
+		hud.draw_line(gp + Vector2(side * 7.0, 0.0) * g, hand, c, 2.6 * sc, true)
+	_tex(hud, "grey", team, gp, Vector2(18, 24), g, sin(t * 6.0) * 0.06)
+	# The bull's legs, then its body.
+	for k in 4:
+		var lx: float = [-17.0, -10.0, 9.0, 16.0][k]
+		var swing := sin(t * 7.0 + (PI if k % 2 == 0 else 0.0)) * 3.0
+		var hip := o + Vector2(lx, 6.0) * sc
+		var hoof := Vector2(o.x + (lx + swing) * sc, ground)
+		hud.draw_line(hip, hoof, INK, 8.0 * sc, true)
+		hud.draw_line(hip, hoof, Color("3f241c"), 4.6 * sc, true)
+	_tex(hud, "bull", -1, o, Vector2(34, 30), sc)
+	# Snorts from its nose.
+	for k in 2:
+		var ph := fmod(t * 1.8 + k * 0.5, 1.0)
+		hud.draw_circle(o + Vector2(38.0 + 12.0 * ph, 2.0 - 5.0 * ph) * sc, (1.5 + 3.0 * ph) * sc,
+				Color(0.9, 0.9, 0.95, 0.5 * (1.0 - ph)), true, -1.0, true)
 
 
 ## A grey of `team` armed as a warrior, firing its ray gun every so often: a

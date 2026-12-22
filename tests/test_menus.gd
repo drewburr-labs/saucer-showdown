@@ -86,6 +86,11 @@ func _run() -> void:
 	_check(Settings.value("maps_to_win") == 3 and g.maps_to_win == 3 and m._length_btns[2].button_pressed
 			and not m._length_btns[1].button_pressed, "A on Best of 5 picks it, and saves it")
 	_check(m._local_blurb.text.contains("first to win 3 rounds"), "the page says what best of 5 means")
+	_check(m._objectives_btns[0].button_pressed and g.objectives == g.Objectives.TAKE_TURNS, "rounds start out taking turns between the tractor and the bull")
+	m._objectives_btns[2].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(Settings.value("objectives") == g.Objectives.BULL and g.objectives == g.Objectives.BULL and m._objectives_btns[2].button_pressed
+			and not m._objectives_btns[0].button_pressed, "A on Bull picks it, and saves it")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
 

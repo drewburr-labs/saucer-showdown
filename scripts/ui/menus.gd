@@ -24,7 +24,7 @@ const NAV_ACTIONS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept", "u
 ## What each role does, by Main.OVERLORD / GREY.
 const ROLE_BLURBS := [
 	"Fly your team's saucer: shoot, beam up cows and teammates, claim Probe Stations.",
-	"Run and jump: carry cows to your silo, become a warrior, ride the tractor.",
+	"Run and jump: carry cows to your silo, become a warrior, ride the tractor or herd the bull.",
 ]
 ## What each bot difficulty means, by Bot.Skill.
 ## Each match length's name and what it means, by maps to win (Main.MATCH_LENGTHS).
@@ -34,6 +34,12 @@ const LENGTH_BLURBS := {
 	2: "Best of 3: first to win 2 rounds takes the match.",
 	3: "Best of 5: first to win 3 rounds takes the match.",
 }
+## What each choice of tractor and bull means, by Main.Objectives.
+const OBJECTIVES_BLURBS := [
+	"Rounds take turns between the tractor and the bull. Which comes first is random.",
+	"Every round has the tractor.",
+	"Every round has the bull.",
+]
 const SKILL_BLURBS := [
 	"Easy bots aim wide, shoot less often and fly slower saucers.",
 	"Normal bots play the game as it was balanced.",
@@ -64,6 +70,7 @@ var _role_btns: Array[Button] = [] # local setup: play the Overlord or a Grey
 var _role_blurb: Label
 var _skill_btns: Array[Button] = [] # bot difficulty, on the local and lobby pages
 var _length_btns: Array[Button] = [] # match length, on the local and lobby pages
+var _objectives_btns: Array[Button] = [] # tractor, bull or both, on the local and lobby pages
 var _p2_btns: Array[Button] = [] # the "2nd player" toggles, on the local and lobby pages
 var _online_name: LineEdit
 var _code: LineEdit
@@ -79,6 +86,7 @@ var _match_summary: Label # the lobby's one line on the match: size, bots, lengt
 var _match_btn: Button # the host's way into match settings
 var _match_skill_blurb: Label
 var _match_length_blurb: Label
+var _match_objectives_blurb: Label
 var _team_heads: Array[Label] = []
 var _team_lists: Array[VBoxContainer] = []
 var _lobby_name: LineEdit
@@ -394,6 +402,11 @@ func _refresh() -> void:
 		b.set_pressed_no_signal(n == game.maps_to_win)
 		b.disabled = not host
 		b.tooltip_text = LENGTH_BLURBS[n] if host else "The host picks the match length."
+	for b in _objectives_btns:
+		var n: int = b.get_meta("objectives")
+		b.set_pressed_no_signal(n == game.objectives)
+		b.disabled = not host
+		b.tooltip_text = OBJECTIVES_BLURBS[n] if host else "The host picks between the tractor and the bull."
 	var on: bool = Settings.value("extra_players")
 	for b in _p2_btns:
 		b.set_pressed_no_signal(on)
@@ -520,6 +533,22 @@ func _length_row() -> HBoxContainer:
 	return r
 
 
+## Take turns / Tractor / Bull toggles for what the rounds are fought over.
+func _objectives_row() -> HBoxContainer:
+	var r := UI.row(8)
+	for n in game.OBJECTIVES_NAMES.size():
+		var b := UI.button(game.OBJECTIVES_NAMES[n])
+		b.toggle_mode = true
+		b.set_meta("objectives", n)
+		b.pressed.connect(func() -> void:
+			var err: String = game.set_objectives(n)
+			if err != "":
+				game._say(err))
+		r.add_child(b)
+		_objectives_btns.append(b)
+	return r
+
+
 func _build_local() -> void:
 	var box := _add_page("local", 560)
 	box.add_child(UI.title("PLAY LOCAL"))
@@ -543,6 +572,11 @@ func _build_local() -> void:
 	for b in lengths.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(lengths)
+	box.add_child(UI.label("Tractor or bull", 15, UI.DIM))
+	var objectives := _objectives_row()
+	for b in objectives.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(objectives)
 	box.add_child(UI.label("You play", 15, UI.DIM))
 	var roles := UI.row()
 	box.add_child(roles)
@@ -558,13 +592,11 @@ func _build_local() -> void:
 	box.add_child(_role_blurb)
 	_local_blurb = UI.label("", 16, UI.DIM, true)
 	box.add_child(_local_blurb)
-	var p2 := _p2_toggle()
-	p2.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	box.add_child(p2)
 	var bottom := UI.row()
 	box.add_child(bottom)
 	var back := UI.button("Back", _back_home)
 	bottom.add_child(back)
+	bottom.add_child(_p2_toggle())
 	var start := UI.big_button("Start match", func() -> void: game.start_local(_local_greys))
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(start)
@@ -779,6 +811,13 @@ func _build_match() -> void:
 	box.add_child(lengths)
 	_match_length_blurb = UI.label("", 15, UI.DIM, true)
 	box.add_child(_match_length_blurb)
+	box.add_child(UI.label("Tractor or bull", 15, UI.DIM))
+	var objectives := _objectives_row()
+	for b in objectives.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(objectives)
+	_match_objectives_blurb = UI.label("", 15, UI.DIM, true)
+	box.add_child(_match_objectives_blurb)
 	box.add_child(UI.label("A change asks everyone in the room to ready up again.", 15, UI.GOLD, true))
 	var done := UI.big_button("Done", func() -> void: show_page("lobby"))
 	done.size_flags_horizontal = Control.SIZE_FILL
@@ -795,6 +834,7 @@ func _refresh_match() -> void:
 		_size_btns[i].tooltip_text = "" if fits else "%d players won't fit in a %s." % [game.lobby.size(), game.size_name(greys)]
 	_match_skill_blurb.text = SKILL_BLURBS[game.bot_skill]
 	_match_length_blurb.text = LENGTH_BLURBS[game.maps_to_win]
+	_match_objectives_blurb.text = OBJECTIVES_BLURBS[game.objectives]
 
 
 func _refresh_lobby() -> void:
@@ -817,8 +857,9 @@ func _refresh_lobby() -> void:
 		_room_code.text = "DIRECT"
 		_room_hint.text = game.net_status
 
-	_match_summary.text = "%s  ·  %s bots  ·  %s" % [game.size_name(game.greys_per_team),
-			Bot.SKILL_NAMES[game.bot_skill], LENGTH_NAMES[game.maps_to_win]]
+	_match_summary.text = "%s  ·  %s bots  ·  %s  ·  %s" % [game.size_name(game.greys_per_team),
+			Bot.SKILL_NAMES[game.bot_skill], LENGTH_NAMES[game.maps_to_win],
+			["Tractor and bull", "Tractor only", "Bull only"][game.objectives]]
 	_match_btn.visible = host
 
 	for team in 2:

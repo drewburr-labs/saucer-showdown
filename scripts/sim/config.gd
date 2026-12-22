@@ -67,3 +67,17 @@ const PROBED_VALUE := 2
 const TRACTOR_HALF := Vector2(32, 20)
 const TRACTOR_SPEED := 13.0 # "3 mph"
 const GATE_RADIUS := 22.0
+
+# Bull: the tractor's stand-in on bull rounds. Greys on foot spook it, and it
+# walks away from whichever side has more of them.
+const BULL_HALF := Vector2(26, 17)
+const BULL_RANGE := 120.0 # how close a Grey has to be to spook it
+const BULL_REACH_Y := 80.0 # and how near the ground its feet have to be
+const BULL_SPEEDS := [0.0, 15.0, 22.0, 27.0] # by how many more Greys one side has (3 or more count as 3)
+const BULL_ACCEL := 30.0 # it's slow to start and slow to stop
+const BULL_TEMPER_UP := 0.1 # a second, for every Grey near it past the first
+const BULL_TEMPER_DOWN := 0.25 # a second, with one Grey or none near
+const BULL_WINDUP := 0.7 # it paws the ground this long before it charges
+const BULL_CHARGE_SPEED := 260.0
+const BULL_CHARGE_DIST := 70.0
+const BULL_REST := 1.0 # after a charge it stands and blows

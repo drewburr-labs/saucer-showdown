@@ -29,6 +29,7 @@ const DEFAULTS := {
 	"role": 0, # what Player 1 plays in local games: 0 the Overlord, 1 a Grey (Main.OVERLORD / GREY)
 	"bot_skill": 1, # how well bots play in games we start: Bot.Skill (0 Easy, 1 Normal, 2 Hard)
 	"maps_to_win": 2, # map wins that take a match we start: 1 a single map, 2 best of 3, 3 best of 5
+	"objectives": 0, # rounds of a match we start: 0 take turns between the tractor and the bull, 1 all tractor, 2 all bull (Main.Objectives)
 }
 
 ## Rebindable actions, in the order the controls page lists them.

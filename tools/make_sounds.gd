@@ -20,6 +20,7 @@ enum F { LP, BP, HP }
 const SOUNDS := [
 	"shot_saucer", "shot_ray", "hit", "boom_big", "boom_small", "jump", "land",
 	"moo1", "moo2", "pickup", "beam_loop", "tractor_loop", "tractor_start", "deposit",
+	"bull_snort", "bull_charge",
 	"heist", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
 	"ui_move", "ui_click", "go", "win_map", "win_match", "music_menu", "music_battle",
 ]
@@ -137,6 +138,26 @@ func _moo(dur: float, k: float, open := 1.0) -> PackedFloat32Array:
 	b = _filt(_filt(b, F.LP, 2200.0), F.LP, 2200.0)
 	var br := _tone(_buf(dur + 0.1), 0.0, dur, 1.0, 1.0, W.NOISE, 0.02, 0.2, 0.0, {"rel": 0.3})
 	return _mix(b, _filt(br, F.BP, 900.0, -1.0, 1.0))
+
+
+## The bull has had enough: a short, low bellow with a snort of breath over it.
+func _bull_snort() -> void:
+	var b := _moo(0.65, 0.55, 0.6)
+	var n := _tone(_buf(0.75), 0.05, 0.4, 1.0, 1.0, W.NOISE, 0.5, 0.02, 0.12)
+	b = _mix(b, _filt(n, F.BP, 520.0, -1.0, 1.2), 0.8)
+	_wav("bull_snort", _clip(b, 1.5))
+
+
+## The charge: hooves drumming faster and faster over a rush of dirt.
+func _bull_charge() -> void:
+	var b := _buf(0.6)
+	var t := 0.0
+	for i in 8:
+		b = _tone(b, t, 0.09, 100.0, 42.0, W.SINE, 0.9, 0.001, 0.03, {"curve": 0.5})
+		t += 0.075 - 0.004 * i
+	var n := _tone(_buf(0.6), 0.0, 0.5, 1.0, 1.0, W.NOISE, 0.5, 0.02, 0.16)
+	b = _mix(b, _filt(n, F.LP, 900.0, 300.0, 0.8, 0.4), 0.7)
+	_wav("bull_charge", _clip(b, 1.4))
 
 
 func _pickup() -> void:

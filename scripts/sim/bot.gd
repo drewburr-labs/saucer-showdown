@@ -32,7 +32,7 @@ var rng := RandomNumberGenerator.new()
 var skill: int # Skill; the sim's
 
 # Grey workers
-var plan := "" # econ | tractor | warrior | speed
+var plan := "" # econ | tractor (or the bull, on its rounds) | warrior | speed
 var plan_t := 0.0
 var air_x := 0.0
 
@@ -80,12 +80,17 @@ func think() -> void:
 
 func _worker() -> void:
 	plan_t -= Cfg.TICK
+	if plan == "tractor" and plan_t <= 0.0 and sim.herding(u):
+		plan_t = 3.0 # the bull is moving for us: stay with it, as a rider stays on
 	if plan == "" or plan_t <= 0.0:
 		_choose_plan()
 	if u.riding:
 		return
 	var tr: E.Tractor = sim.tractor
 	if plan == "tractor":
+		if sim.bull_round():
+			_herd()
+			return
 		if tr.rider != null:
 			plan = "econ" if tr.rider.team == u.team else "warrior"
 		else:
@@ -109,15 +114,52 @@ func _worker() -> void:
 		_goto(Vector2(Cfg.W / 2.0 - 90.0 * sim.tractor_dir(1 - u.team), Cfg.GROUND_Y - u.half.y), 20.0)
 
 
+## Stand on the far side of the bull, so it walks to our pen. Step back when
+## it's about to charge our side, and get out of the way when it does.
+func _herd() -> void:
+	var b: E.Bull = sim.bull
+	var side: float = -sim.tractor_dir(u.team)
+	var dx := u.pos.x - b.pos.x
+	var ground_y := Cfg.GROUND_Y - u.half.y
+	if skill > Skill.EASY:
+		if b.mode in [E.Bull.WINDUP, E.Bull.CHARGE] and signf(dx) == b.charge_dir \
+				and absf(dx) < Cfg.BULL_CHARGE_DIST + 90.0:
+			_goto(Vector2(b.pos.x + b.charge_dir * 260.0, ground_y), 10.0)
+			if b.mode == E.Bull.CHARGE and absf(dx) < 60.0 and u.grounded:
+				u.in_jump = not u.prev_jump
+			return
+		# Our side is the bigger crowd, so it would come for us: give it room to cool.
+		if b.temper > 0.8 and b.near >= 2 and -b.push * side >= 0.0:
+			_goto(Vector2(b.pos.x + side * (Cfg.BULL_RANGE + 40.0), ground_y), 10.0)
+			return
+	_goto(Vector2(b.pos.x + side * 55.0, ground_y), 25.0)
+
+
 func _choose_plan() -> void:
 	var tr: E.Tractor = sim.tractor
 	var w := {"econ": 5.0, "tractor": 3.0, "warrior": 2.0, "speed": 0.0 if u.speedy else 0.7}
-	if tr.rider != null:
+	var at_x: float = tr.pos.x
+	if sim.bull_round():
+		at_x = sim.bull.pos.x
+		var mates := 0
+		var foes := 0
+		for e: E.Unit in sim.units:
+			if e != u and sim.herding(e):
+				if e.team == u.team:
+					mates += 1
+				else:
+					foes += 1
+		if mates > 0:
+			w["tractor"] *= 0.3 # a crowd only makes it angry
+		if foes > 0:
+			w["tractor"] *= 1.5
+			w["warrior"] += 4.0
+	elif tr.rider != null:
 		w["tractor"] = 0.0
 		if tr.rider.team != u.team:
 			w["warrior"] += 6.0
-	# Pull the tractor back if the other side has made ground with it.
-	var enemy_gain: float = (tr.pos.x - sim.map.tractor_start.x) * sim.tractor_dir(1 - u.team)
+	# Pull the tractor (or the bull) back if the other side has made ground with it.
+	var enemy_gain: float = (at_x - sim.map.tractor_start.x) * sim.tractor_dir(1 - u.team)
 	if enemy_gain > 60.0:
 		w["tractor"] *= 2.5
 	for mate: E.Unit in sim.units:
@@ -161,14 +203,15 @@ func _pick_enemy():
 	for e: E.Unit in sim.units:
 		# Leave the freshly respawned alone, or warriors camp the spawn and
 		# pick greys off the moment their shield drops. Bringing a cow home
-		# or riding the tractor still makes one fair game.
+		# riding the tractor or herding the bull still makes one fair game.
 		if e.team == u.team or not e.alive or e.shield_t > 0.0:
 			continue
-		if e.kind == E.Kind.GREY and e.carrying == null and not e.riding \
+		var on_objective: bool = e.riding or sim.herding(e)
+		if e.kind == E.Kind.GREY and e.carrying == null and not on_objective \
 				and e.pos.distance_to(sim.spawn_point(e)) < SPAWN_GRACE:
 			continue
 		var score := u.pos.distance_to(e.pos)
-		if e.riding:
+		if on_objective:
 			score -= 500.0
 		if e.carrying != null:
 			score -= 150.0
@@ -262,11 +305,11 @@ func _goto(target: Vector2, tol: float) -> bool:
 
 func _overlord() -> void:
 	task_t -= Cfg.TICK
-	var rider = sim.tractor.rider
-	if rider != null and rider.team != u.team:
-		# Nothing matters more than knocking the enemy off the tractor.
+	var threat = _objective_threat()
+	if threat != null:
+		# Nothing matters more than knocking the enemy off the tractor, or away from the bull.
 		task = "hunt"
-		task_unit = rider
+		task_unit = threat
 		task_t = 2.0
 	elif task == "" or task_t <= 0.0 or not _task_ok():
 		_pick_task()
@@ -310,6 +353,20 @@ func _overlord() -> void:
 		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0) and _shoot(t, SHOT_REST[skill]):
 			if t.kind == E.Kind.OVERLORD and u.fire_cd <= 0.0:
 				trigger_t = rng.randf_range(DUEL_PAUSE[skill][0], DUEL_PAUSE[skill][1])
+
+
+## The enemy Grey riding the tractor, or the one herding the bull from closest.
+func _objective_threat():
+	if not sim.bull_round():
+		var rider = sim.tractor.rider
+		return rider if rider != null and rider.team != u.team else null
+	var best = null
+	var best_d := INF
+	for e: E.Unit in sim.units:
+		if e.team != u.team and sim.herding(e) and absf(e.pos.x - sim.bull.pos.x) < best_d:
+			best_d = absf(e.pos.x - sim.bull.pos.x)
+			best = e
+	return best
 
 
 func _haul() -> Vector2:

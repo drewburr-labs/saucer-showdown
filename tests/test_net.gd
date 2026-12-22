@@ -240,6 +240,37 @@ func _run() -> void:
 	_check(solo.match_winner == 0 and solo.map_wins == [3, 0], "three do (%s)" % [solo.map_wins])
 	solo.end_match()
 	solo.set_maps_to_win(2)
+
+	_current = "offline: rounds take turns between the tractor and the bull, or stick to one"
+	_check(solo.objectives == Main.Objectives.TAKE_TURNS, "rounds start out taking turns")
+	solo.start_local(1)
+	await _settle()
+	var first: int = solo.sim.objective
+	_check(solo.notice.begins_with(Sim.OBJECTIVE_NAMES[first] + " round."), "the round says which it is as it starts (%s)" % solo.notice)
+	var seen := [first]
+	for i in 3:
+		solo._advance_map()
+		await physics_frame
+		seen.append(solo.sim.objective)
+	_check(seen == [first, 1 - first, first, 1 - first], "each round swaps (%s)" % [seen])
+	solo.end_match()
+	solo.start_local(1)
+	await _settle()
+	_check(solo.sim.objective == first, "and the next match carries on the turns (%d after %s)" % [solo.sim.objective, seen])
+	_check(solo.set_objectives(Main.Objectives.BULL) == "" and Settings.value("objectives") == Main.Objectives.BULL, "the bull can be picked for every round, and is saved")
+	seen = []
+	for i in 3:
+		solo._advance_map()
+		await physics_frame
+		seen.append(solo.sim.objective)
+	_check(seen == [Sim.Objective.BULL, Sim.Objective.BULL, Sim.Objective.BULL], "then every round is a bull round (%s)" % [seen])
+	solo.set_objectives(Main.Objectives.TRACTOR)
+	solo._advance_map()
+	await physics_frame
+	_check(solo.sim.objective == Sim.Objective.TRACTOR and solo.sim.bull.pos == solo.sim.map.bull_start, "or a tractor round")
+	solo.sim._win(0, Sim.Win.BULL)
+	solo.end_match()
+	solo.set_objectives(Main.Objectives.TAKE_TURNS)
 	solo.queue_free()
 	_report()
 
@@ -608,6 +639,10 @@ func _lobby_tests() -> void:
 	lh.set_maps_to_win(2)
 	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.maps_to_win == 2), 3.0),
 			"and back to best of 3")
+	_check(la.set_objectives(Main.Objectives.BULL) != "" and la.objectives == Main.Objectives.TAKE_TURNS, "only the host picks between the tractor and the bull")
+	_check(lh.set_objectives(Main.Objectives.BULL) == "", "the host makes every round a bull round")
+	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.objectives == Main.Objectives.BULL), 3.0),
+			"and everyone sees it")
 	_report()
 
 	_current = "lobby: the match starts when everyone is ready"

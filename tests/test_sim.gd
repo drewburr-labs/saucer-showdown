@@ -29,6 +29,10 @@ func _init() -> void:
 	_run("jumps forgive early and late presses", _test_jump_timing)
 	_run("tractor win", _test_tractor_win)
 	_run("tractor flattens enemy greys", _test_tractor_flattens)
+	_run("bull is herded into a pen by one grey", _test_bull_herd)
+	_run("bull stands still between even sides", _test_bull_standoff)
+	_run("bull charges the bigger crowd", _test_bull_charge)
+	_run("bull round survives a snapshot", _test_bull_snapshot)
 	_run("economic win", _test_economic_win)
 	_run("saucer takes three hits", _test_saucer_hp)
 	_run("military win and saucer wrecks", _test_military_win)
@@ -186,6 +190,129 @@ func _test_tractor_flattens() -> void:
 	_steps(sim, 240)
 	_check(not victim.alive or victim.pos.x > Cfg.W / 2.0, "grey in the tractor's path should be flattened")
 	_check(rider.riding, "rider stays on")
+
+
+func _bull_sim(greys: int) -> Sim:
+	var s := Sim.new(1, greys, Bot.Skill.NORMAL, Sim.Objective.BULL)
+	_sims.append(s)
+	s.cows.clear()
+	return s
+
+
+## Stand `u` on the ground `dx` px from the bull, as if it kept pace with it.
+func _beside_bull(sim: Sim, u: E.Unit, dx: float) -> void:
+	u.pos = Vector2(sim.bull.pos.x + dx, Cfg.GROUND_Y - u.half.y)
+	u.vel = Vector2.ZERO
+
+
+func _test_bull_herd() -> void:
+	var sim := _bull_sim(1)
+	var g := sim.unit_at(1, 1)
+	g.pos = sim.tractor.pos
+	g.in_action = true
+	sim.step()
+	_check(not g.riding, "nobody rides the tractor on a bull round")
+	g.in_action = false
+	_check(not sim.herding(sim.unit_at(0, 1)), "a grey far from the bull isn't herding it")
+	var ticks := 0
+	while sim.winner < 0 and ticks < 60 * 90:
+		_beside_bull(sim, g, -60.0) # team 1's pen is on the right, so it shoos from the left
+		if ticks == 30:
+			_check(sim.herding(g) and sim.bull.near == 1 and sim.bull.push == 1, "one grey on its left pushes it right")
+		sim.step()
+		ticks += 1
+	_check(sim.winner == 1 and sim.win_reason == Sim.Win.BULL, "team 1 should win by bull, got %d/%d" % [sim.winner, sim.win_reason])
+	_check(sim.time > 20.0, "and it's a slow walk (%.0f s)" % sim.time)
+	_check(sim.bull.temper == 0.0, "one grey alone never angers it")
+	var back := _bull_sim(1)
+	var h := back.unit_at(1, 1)
+	for i in 600:
+		_beside_bull(back, h, 60.0)
+		back.step()
+	_check(back.bull.pos.x < back.map.bull_start.x - 50.0, "from the wrong side it walks to the other team's pen (x %d)" % back.bull.pos.x)
+
+
+func _test_bull_standoff() -> void:
+	var sim := _bull_sim(3)
+	var a := sim.unit_at(0, 1)
+	var b := sim.unit_at(1, 1)
+	var w := sim.unit_at(1, 2)
+	var fresh := sim.unit_at(1, 3)
+	w.warrior = true
+	for i in 180:
+		_beside_bull(sim, a, 60.0)
+		_beside_bull(sim, b, -60.0)
+		_beside_bull(sim, w, -40.0)
+		_beside_bull(sim, fresh, -30.0)
+		fresh.shield_t = 1.0
+		sim.step()
+	_check(sim.bull.near == 2 and sim.bull.push == 0, "a warrior and a shielded grey don't count (near %d, push %d)" % [sim.bull.near, sim.bull.push])
+	_check(absf(sim.bull.pos.x - sim.map.bull_start.x) < 0.5, "one grey a side holds it still")
+	_check(sim.bull.temper > 0.0, "but its temper rises")
+	var up := sim.unit_at(0, 2)
+	fresh.pos.x = Cfg.W - 40.0
+	for i in 60:
+		_beside_bull(sim, a, 60.0)
+		_beside_bull(sim, b, -60.0)
+		up.pos = Vector2(sim.bull.pos.x + 30.0, MapData.T1 - up.half.y)
+		up.vel = Vector2.ZERO
+		sim.step()
+	_check(sim.bull.near == 2, "a grey on the deck above doesn't count either (near %d, a %s, b %s, mode %d)" % [sim.bull.near, a.alive, b.alive, sim.bull.mode])
+
+
+func _test_bull_charge() -> void:
+	var sim := _bull_sim(3)
+	var l1 := sim.unit_at(1, 1)
+	var l2 := sim.unit_at(1, 2)
+	var r := sim.unit_at(0, 1)
+	var peak: float = sim.bull.pos.x
+	var snorted := false
+	var charged := false
+	var ticks := 0
+	while sim.bull.mode != E.Bull.REST and ticks < 60 * 20:
+		if sim.bull.mode == E.Bull.CALM:
+			_beside_bull(sim, l1, -50.0)
+			_beside_bull(sim, l2, -70.0)
+			_beside_bull(sim, r, 60.0)
+		sim.step()
+		peak = maxf(peak, sim.bull.pos.x)
+		for ev: Dictionary in sim.events:
+			snorted = snorted or ev["type"] == "bull_snort"
+			charged = charged or ev["type"] == "bull_charge"
+		ticks += 1
+	_check(peak > sim.map.bull_start.x + 20.0, "two against one move it their way first (to x %d)" % peak)
+	_check(snorted and charged, "then it snorts and charges")
+	_check(sim.bull.charge_dir < 0.0, "at the bigger crowd")
+	_check(not l1.alive and not l2.alive and r.alive, "and flattens them, not the grey behind it")
+	_check(absf(peak - Cfg.BULL_CHARGE_DIST - sim.bull.pos.x) < 1.0, "keeping the ground it ran (x %d from %d)" % [sim.bull.pos.x, peak])
+	_check(sim.bull.temper == 0.0, "and it's calm again afterwards")
+	# A jump clears a charge.
+	var hop := _bull_sim(1)
+	var j := hop.unit_at(0, 1)
+	hop.bull.mode = E.Bull.CHARGE
+	hop.bull.charge_dir = 1.0
+	hop.bull.charge_left = Cfg.BULL_CHARGE_DIST
+	j.pos = Vector2(hop.bull.pos.x + 50.0, Cfg.GROUND_Y - j.half.y - 70.0)
+	j.vel.y = -200.0
+	_steps(hop, 20)
+	_check(j.alive, "a grey in the air over a charge is safe")
+
+
+func _test_bull_snapshot() -> void:
+	var a := Sim.new(33, 3, Bot.Skill.NORMAL, Sim.Objective.BULL)
+	_sims.append(a)
+	var frame := InputFrame.all_bots(a.units.size())
+	for i in 900:
+		a.step_frame(frame)
+	var b := Sim.new(33, 3, Bot.Skill.NORMAL, Sim.Objective.TRACTOR)
+	_sims.append(b)
+	b.load_state(a.save_state())
+	_check(b.bull_round() and b.checksum() == a.checksum(), "a snapshot brings the bull round with it")
+	for i in 600:
+		a.step_frame(frame)
+		b.step_frame(frame)
+	_check(a.checksum() == b.checksum(), "and both carry on the same")
+	_check(a.bull.pos.x != a.map.bull_start.x, "with bots having moved the bull (x %d)" % a.bull.pos.x)
 
 
 func _test_economic_win() -> void:
@@ -419,7 +546,8 @@ func _test_bot_soak() -> void:
 	for greys in [1, 3]:
 		for s in 6:
 			total += 1
-			var sim := Sim.new(100 + s, greys)
+			# The last two of each size are bull rounds.
+			var sim := Sim.new(100 + s, greys, Bot.Skill.NORMAL, Sim.Objective.BULL if s >= 4 else Sim.Objective.TRACTOR)
 			var frame := InputFrame.all_bots(sim.units.size())
 			var ticks := 0
 			while sim.winner < 0 and ticks < 60 * 60 * 8:
@@ -431,10 +559,11 @@ func _test_bot_soak() -> void:
 				finished += 1
 				var r: String = Sim.WIN_NAMES[sim.win_reason]
 				reasons[r] = reasons.get(r, 0) + 1
-			print("      %dv%d seed %d: %s after %d s  (silo %s, lives %d/%d, tractor x %d)" % [
+			print("      %dv%d seed %d: %s after %d s  (silo %s, lives %d/%d, %s x %d)" % [
 				greys + 1, greys + 1, 100 + s,
 				("%s win for team %d" % [Sim.WIN_NAMES[sim.win_reason], sim.winner]) if sim.winner >= 0 else "no result",
-				int(sim.time), sim.silo, sim.overlord(0).lives, sim.overlord(1).lives, int(sim.tractor.pos.x)])
+				int(sim.time), sim.silo, sim.overlord(0).lives, sim.overlord(1).lives,
+				"bull" if sim.bull_round() else "tractor", int(sim.bull.pos.x if sim.bull_round() else sim.tractor.pos.x)])
 			sim.dispose()
 	print("      %d/%d finished inside 8 minutes; wins by type: %s" % [finished, total, reasons])
 	_check(finished >= total / 2, "at least half of bot matches should finish inside 8 minutes")

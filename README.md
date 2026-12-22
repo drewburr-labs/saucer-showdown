@@ -1,6 +1,6 @@
 # Saucer Showdown
 
-A team arcade brawler: two alien fleets fight over one farm, and there are three ways to win a round.
+A team arcade brawler: two alien fleets fight over one farm, and there are three ways to win a round: by force, by cows, or by getting the tractor or the bull home.
 
 This is the **prototype** (step 1 of the concept doc): one map, bots in every seat a human doesn't take, and all three win conditions working. The art is a first pass of hand-written SVG sprites, and the sound is synthesised by a script.
 
@@ -19,7 +19,7 @@ Or open the folder in the Godot editor and press F5.
 The game opens on the home screen, with bots playing behind it:
 
 - **Play online** hosts a room or joins one by its code (see [Play online](#play-online)).
-- **Play local** picks a team size (2v2, 3v3 or 4v4), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5) and whether you play the Overlord or a Grey (all but the team size are saved), and starts a match on this machine.
+- **Play local** picks a team size (2v2, 3v3 or 4v4), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5), tractor or bull rounds (see [How to win a round](#how-to-win-a-round)) and whether you play the Overlord or a Grey (all but the team size are saved), and starts a match on this machine.
 - **2nd player** (on the local setup screen and in the online lobby) lets more players at this machine join. It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
 - **How to play** explains the game one section at a time, down the left: the goal, the controls (read from the current bindings), a labelled map of the farm, the Overlord and Greys, then cows, the tractor, Probe Stations, wormholes and combat, where every rule has its own animated picture. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
 - **Settings** has sound (master, music and effects volume, mute), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
@@ -33,6 +33,11 @@ When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) t
 | Military | Shoot down the rival Overlord 3 times (each saucer takes 3 hits) |
 | Economic | Bank 12 cows in your silo |
 | Tractor | Ride the farmer's tractor into your crop circle |
+| Bull | Herd the bull into your crop circle |
+
+A round has the tractor or the bull, never both. By default rounds take turns between them, starting with either at random, and the turns carry on from one match to the next. **Tractor or bull** in the local setup and the lobby's match settings can make every round a tractor round or every round a bull round instead. Each round's opening note says which it is.
+
+**The bull** stands in the middle of the farm and walks away from Greys on the ground near it: stand on the far side of it and it heads for your crop circle. One Grey is enough. More on the same side move it faster, and Greys on the other side cancel yours one for one. Warriors and Greys still shielded from a respawn don't count. Every Grey near it past the first raises its temper (the ring over its back); a lone Grey lets it cool. When the ring fills, the bull snorts, paws the ground, then charges the side with more Greys (the nearest Grey if they're even), flattening any Grey it hits and keeping the ground it covered. Jump to clear a charge. Whichever crop circle the bull ends up in, that team wins the round.
 
 A match is a single round, best of 3 rounds (the default) or best of 5, picked before it starts; every round is played on the same farm. The top bar always says which, with the round number and a pip for each round win the match takes, and each round opens with a note on where the match stands ("Round 2 of a best of 3: first to 2 round wins takes the match").
 
@@ -49,7 +54,7 @@ When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to
 Everyone keeps the unit they start the match with.
 
 - **Overlord (saucer):** flies freely. Fire shoots where you're moving. Hold the beam over a cow or a teammate to lift it, and fly it wherever you like; you're slow while beaming. Touch a Probe Station to claim it.
-- **Grey:** runs and jumps; down + jump drops through a platform. Touching a cow picks it up. Carry it to your silo ledge to bank it. Press use next to the tractor to ride it (use or jump to hop off).
+- **Grey:** runs and jumps; down + jump drops through a platform. Touching a cow picks it up. Carry it to your silo ledge to bank it. Press use next to the tractor to ride it (use or jump to hop off). On a bull round, stand beside the bull to shoo it away from you.
 - **Probe Station** (upper decks): stand in it with a cow to become a warrior with a ray gun and a short hover. Warriors can't carry cows or ride the tractor. Enemy-claimed stations are locked.
 - **Wormhole** (lower decks): stand in it with a cow for a speed boost that lasts until you go down.
 - **Probed cows:** a cow the Overlord beams through a Probe Station glows, is slower to carry, and banks for 2.
@@ -65,7 +70,7 @@ Every menu works with a gamepad alone: the d-pad or left stick moves between con
 
 Pick **Play online** and type your name. One player picks **Host a game** and gets a five-letter room code; friends type it in and press **Join**. Games go through the Saucer Showdown relay server (`relay.drewburr.com`), so nobody has to forward ports.
 
-Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Newcomers go on the smaller team, flying its saucer if nobody is; anyone can take any open seat (on either team), and rename themselves. To trade places with someone, pick their seat to ask; when they pick yours too, you swap. That is how anyone moves once every seat is taken. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, open fire from further off and rethink their plans sooner) and the match length (a single round, best of 3 or best of 5). Everyone, host included, presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size moves the newest extra Greys to a free seat. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
+Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Newcomers go on the smaller team, flying its saucer if nobody is; anyone can take any open seat (on either team), and rename themselves. To trade places with someone, pick their seat to ask; when they pick yours too, you swap. That is how anyone moves once every seat is taken. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, open fire from further off and rethink their plans sooner), the match length (a single round, best of 3 or best of 5) and whether rounds take turns between the tractor and the bull or all have the same one. Everyone, host included, presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size moves the newest extra Greys to a free seat. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
 
 In the match, each machine's first keyboard plays the seat its player picked, for the whole match; with **2nd player** turned on in the lobby, anyone else at that machine joins with Enter or A, just like couch play. Bots fill every empty seat, and take over when someone leaves. Someone who joins while a match is on goes straight into a free seat. When the match is decided, each machine votes: if all of them want a rematch it starts over with the same seats, otherwise everyone goes back to the lobby.
 
@@ -86,7 +91,7 @@ scripts/
   sim/                 the whole game, with no nodes or rendering
     config.gd          every tuning number
     map_data.gd        the night-farm map and the bots' platform graph
-    entities.gd        unit, cow, bolt, wreck, tractor data
+    entities.gd        unit, cow, bolt, wreck, tractor, bull data
     sim.gd             rules and physics; step_frame() advances one tick; snapshots
     bot.gd             bot brains (write the same inputs a human does)
     input_frame.gd     one tick of every unit's input, packed into bytes

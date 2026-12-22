@@ -56,6 +56,11 @@ const BACK_TO_LOBBY := 600 # ticks after a match is won before everyone goes bac
 const BANNER_HOLD := 90 # ticks the win pop-up shows before the match board, ignoring presses so a held key can't skip it or vote
 const TEAM_SIZES := [1, 2, 3] # greys per team: 2v2, 3v3, 4v4
 const MATCH_LENGTHS := [1, 2, 3] # map wins that take the match: a single map, best of 3, best of 5
+## Which of the two the rounds are fought over, besides cows and saucers: they
+## take turns round by round (the first is picked at random), or every round
+## has the same one.
+enum Objectives { TAKE_TURNS, TRACTOR, BULL }
+const OBJECTIVES_NAMES := ["Take turns", "Tractor", "Bull"]
 ## What a player plays: a team's one Overlord (its saucer), or one of its Greys.
 const OVERLORD := 0
 const GREY := 1
@@ -69,6 +74,7 @@ var bot_skill: int = Bot.Skill.NORMAL # Bot.Skill: ours offline or hosting, the 
 var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY, "wants": peer id asked to swap seats with, or 0, "ready": bool}], in join order
 var in_lobby := false # online: the host has us in its room
 var player_name := "" # what this machine's player is called online
+var objectives: int = Objectives.TAKE_TURNS # Objectives: ours offline or hosting, the host's as a client
 var maps_to_win := 2 # map wins that take the match: ours offline or hosting, the host's as a client
 var map_wins := [0, 0]
 var map_results: Array = [] # each decided map of this match, in order: [winning team, Sim.Win]
@@ -101,6 +107,8 @@ var sums_log := {} # "epoch:tick" -> checksum
 
 var _epoch := 0
 var _seed := 0
+var _objective: int = Sim.Objective.TRACTOR # this map's
+var _next_objective: int = Sim.Objective.TRACTOR # the one whose turn is next, when they take turns
 var _win_ticks := 0
 var _next_sent := false
 var _input = LocalInput.new() # untyped so tests can script it
@@ -139,6 +147,8 @@ func _ready() -> void:
 	randomize()
 	bot_skill = Settings.value("bot_skill")
 	maps_to_win = _saved_maps_to_win()
+	objectives = _saved_objectives()
+	_next_objective = randi() % 2
 	_view = ArenaView.new()
 	add_child(_view)
 	_sound = Sound.new()
@@ -290,6 +300,7 @@ func _go_offline(reason: String) -> void:
 	lobby.clear()
 	bot_skill = Settings.value("bot_skill")
 	maps_to_win = _saved_maps_to_win()
+	objectives = _saved_objectives()
 	for id: int in _peers.keys():
 		if id != LOCAL:
 			_drop_peer(id)
@@ -389,7 +400,7 @@ func _stop_match() -> void:
 func _start_attract() -> void:
 	if sim != null:
 		sim.dispose()
-	sim = Sim.new(randi(), 3)
+	sim = Sim.new(randi(), 3, Bot.Skill.NORMAL, randi() % 2)
 	_view.sim = sim
 	_view.labels = {}
 	_sound.sim = sim
@@ -427,19 +438,32 @@ func _replay() -> void:
 func _new_map() -> void:
 	_epoch += 1
 	_seed = randi()
-	_begin(_seed, greys_per_team, bot_skill, PackedByteArray())
+	_objective = _take_objective()
+	_begin(_seed, greys_per_team, bot_skill, _objective, PackedByteArray())
 	for id: int in _peers:
 		if id != LOCAL and _peers[id]["greeted"]:
 			_send_start(id)
 
 
+## The next map's objective: the pinned one, or the one whose turn it is.
+func _take_objective() -> int:
+	if objectives == Objectives.TRACTOR:
+		return Sim.Objective.TRACTOR
+	if objectives == Objectives.BULL:
+		return Sim.Objective.BULL
+	var o := _next_objective
+	_next_objective = 1 - o
+	return o
+
+
 ## Set up a map from its seed, or from the host's snapshot when joining late.
-func _begin(p_seed: int, greys: int, skill: int, snapshot: PackedByteArray) -> void:
+func _begin(p_seed: int, greys: int, skill: int, objective: int, snapshot: PackedByteArray) -> void:
 	if sim != null:
 		sim.dispose()
 	greys_per_team = greys
 	bot_skill = skill
-	sim = Sim.new(p_seed, greys, skill)
+	_objective = objective
+	sim = Sim.new(p_seed, greys, skill, objective)
 	if not snapshot.is_empty():
 		sim.load_state(snapshot)
 	_cframes.clear()
@@ -482,7 +506,7 @@ func _begin(p_seed: int, greys: int, skill: int, snapshot: PackedByteArray) -> v
 ## confirmed frames since, so it can join or get back in step.
 func _send_start(peer: int) -> void:
 	var state: PackedByteArray = _states[_verified] if _verified < sim.tick else sim.save_state()
-	net.send(peer, [Msg.START, _epoch, _seed, greys_per_team, bot_skill, map_wins[0], map_wins[1], match_winner, state, paused, maps_to_win, map_results])
+	net.send(peer, [Msg.START, _epoch, _seed, greys_per_team, bot_skill, map_wins[0], map_wins[1], match_winner, state, paused, maps_to_win, map_results, _objective])
 	for t in range(_verified, _confirmed):
 		net.send(peer, [Msg.FRAME, _epoch, t, _cframes[t]])
 
@@ -1028,8 +1052,9 @@ func _client_msg(m: Array) -> void:
 				_go_offline(m[1])
 		Msg.START:
 			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT,
-					TYPE_PACKED_BYTE_ARRAY, TYPE_BOOL, TYPE_INT, TYPE_ARRAY]) or not m[3] in TEAM_SIZES or not valid_skill(m[4]) \
-					or not m[10] in MATCH_LENGTHS or not _valid_results(m[11]):
+					TYPE_PACKED_BYTE_ARRAY, TYPE_BOOL, TYPE_INT, TYPE_ARRAY, TYPE_INT]) or not m[3] in TEAM_SIZES or not valid_skill(m[4]) \
+					or not m[10] in MATCH_LENGTHS or not _valid_results(m[11]) \
+					or not m[12] in [Sim.Objective.TRACTOR, Sim.Objective.BULL]:
 				return
 			var resync: bool = _started and m[1] == _epoch
 			if not in_match:
@@ -1041,7 +1066,7 @@ func _client_msg(m: Array) -> void:
 			match_winner = m[7]
 			paused = m[9]
 			maps_to_win = m[10]
-			_begin(m[2], m[3], m[4], m[8])
+			_begin(m[2], m[3], m[4], m[12], m[8])
 			if resync:
 				_say("Back in step with the host.")
 			_started = true
@@ -1055,8 +1080,8 @@ func _client_msg(m: Array) -> void:
 			if NetPeer.valid(m, [TYPE_ARRAY]):
 				_apply_seats(m[1])
 		Msg.LOBBY:
-			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_ARRAY, TYPE_INT]) or not m[1] in TEAM_SIZES \
-					or not valid_skill(m[2]) or not m[5] in MATCH_LENGTHS:
+			if not NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_BOOL, TYPE_ARRAY, TYPE_INT, TYPE_INT]) or not m[1] in TEAM_SIZES \
+					or not valid_skill(m[2]) or not m[5] in MATCH_LENGTHS or not valid_objectives(m[6]):
 				return
 			var list := []
 			for e in m[4]:
@@ -1065,6 +1090,7 @@ func _client_msg(m: Array) -> void:
 					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5]})
 			lobby = list
 			in_lobby = true
+			objectives = m[6]
 			if not in_match:
 				greys_per_team = m[1]
 				bot_skill = m[2]
@@ -1345,9 +1371,34 @@ static func _valid_results(a: Array) -> bool:
 		return false
 	for r in a:
 		if not (r is Array and r.size() == 2 and r[0] is int and r[0] in [0, 1] \
-				and r[1] is int and r[1] in [Sim.Win.MILITARY, Sim.Win.ECONOMIC, Sim.Win.TRACTOR]):
+				and r[1] is int and r[1] in [Sim.Win.MILITARY, Sim.Win.ECONOMIC, Sim.Win.TRACTOR, Sim.Win.BULL]):
 			return false
 	return true
+
+
+## Host or offline: whether rounds take turns between the tractor and the
+## bull or all have the same one (Objectives), from the next round on. It's
+## saved for next time too. Returns "" or why not.
+func set_objectives(n: int) -> String:
+	if role == Role.CLIENT:
+		return "The host picks between the tractor and the bull."
+	if not valid_objectives(n):
+		return ""
+	if n != objectives and not in_match:
+		_unready_all()
+	objectives = n
+	Settings.set_value("objectives", n)
+	_send_lobby()
+	return ""
+
+
+static func valid_objectives(n: int) -> bool:
+	return n >= Objectives.TAKE_TURNS and n <= Objectives.BULL
+
+
+static func _saved_objectives() -> int:
+	var n = Settings.value("objectives")
+	return n if n is int and valid_objectives(n) else Objectives.TAKE_TURNS
 
 
 static func valid_skill(skill: int) -> bool:
@@ -1384,6 +1435,10 @@ static func match_name(n: int) -> String:
 
 ## What the match is, and where it stands, for the notice as a map starts.
 func map_intro() -> String:
+	return "%s round. %s" % [Sim.OBJECTIVE_NAMES[_objective], _match_intro()]
+
+
+func _match_intro() -> String:
 	if maps_to_win <= 1:
 		return "Single round: win it to take the match."
 	var played: int = map_wins[0] + map_wins[1]
@@ -1439,7 +1494,7 @@ func _send_lobby() -> void:
 	var entries := []
 	for e: Dictionary in lobby:
 		entries.append([e["id"], e["name"], e["team"], e["role"], e["wants"], e.get("ready", false)])
-	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries, maps_to_win])
+	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries, maps_to_win, objectives])
 
 
 ## Host or offline: pause or unpause the match for everyone.
