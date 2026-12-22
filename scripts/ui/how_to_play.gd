@@ -28,10 +28,11 @@ const ELEMENTS := [
 	{
 		"name": "Overlord",
 		"where": "The saucer. Each team has one, and it starts high on its own side.",
-		"steps": [["ov_fly", "Fly and shoot"], ["ov_carry", "Carry teammates and cows"], ["ov_claim", "Claim a station"]],
+		"steps": [["ov_fly", "Fly and shoot"], ["ov_carry", "Carry teammates and cows"], ["ov_bank", "Bank a cow"], ["ov_claim", "Claim a station"]],
 		"rules": [
 			"Fly anywhere, and press {fire} to shoot the way you're moving.",
 			"Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot.",
+			"Beam a cow into your silo to bank it.",
 			"Touch a Probe Station to claim it for your team.",
 			"Your saucer takes 3 hits. Lose 3 saucers and you lose the round.",
 		],
@@ -39,11 +40,13 @@ const ELEMENTS := [
 	{
 		"name": "Grey",
 		"where": "Everyone on the team who isn't the Overlord. Greys start on the ground by their silo.",
-		"steps": [["grey_jump", "Run, jump, drop"], ["grey_bank", "Bank a cow"], ["warrior", "Fight as a warrior"]],
+		"steps": [["grey_jump", "Run, jump, drop"], ["grey_bank", "Bank a cow"], ["warrior", "Fight as a warrior"],
+				["warrior_limits", "Warriors can't carry cows or drive"]],
 		"rules": [
 			"Run and jump. Hold {down} and press {jump} to drop through a plank.",
 			"Greys do the farm work: carry cows to your silo, drive the tractor, and use Probe Stations and wormholes.",
 			"Greys have no gun until they become warriors. One shot takes a Grey down, and it respawns after a short wait.",
+			"Warriors can't pick up cows or drive the tractor.",
 		],
 	},
 	{
@@ -211,9 +214,13 @@ func _element(e: Dictionary) -> Control:
 		_rule_cards(box, e["cards"])
 		return box
 	var steps: Array = e["steps"]
-	var row := UI.row(12)
+	# Three to a row; four go two by two, so none get cramped.
+	var row := GridContainer.new()
+	row.columns = 2 if steps.size() == 4 else steps.size()
+	row.add_theme_constant_override("h_separation", 12)
+	row.add_theme_constant_override("v_separation", 12)
 	box.add_child(row)
-	var w := (CONTENT_W - 12.0 * (steps.size() - 1)) / steps.size()
+	var w := (CONTENT_W - 12.0 * (row.columns - 1)) / row.columns
 	for i in steps.size():
 		var card := _panel(Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.1), 8)
 		card.custom_minimum_size = Vector2(w, 0)

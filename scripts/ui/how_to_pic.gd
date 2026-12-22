@@ -485,6 +485,51 @@ func _wreck(w: float, h: float) -> void:
 				Color(0.5, 0.5, 0.55, 0.45 * (1.0 - s)), true, -1.0, true)
 
 
+## The saucer banks a cow by beaming it into the silo.
+func _ov_bank(w: float, h: float) -> void:
+	_bank_by_beam(w, h, fmod(_t, 3.4))
+
+
+## A warrior walks over a cow and up to the tractor: it can't pick up the one
+## or climb onto the other.
+func _warrior_limits(w: float, h: float) -> void:
+	var cycle := 4.0
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var cow_x := w * 0.36
+	var tr := Vector2(w * 0.8, gy - Cfg.TRACTOR_HALF.y * 0.8)
+	_tractor_parked(tr, 0.8)
+	_cow_walking(Vector2(cow_x + sin(_t * 0.7) * 4.0, gy - 12.0), 0.85, _t * 2.0)
+	var stop := tr.x - 44.0
+	var x := minf(lerpf(-12.0, stop, k / 2.6), stop)
+	var feet := Vector2(x, gy)
+	_warrior_walking(feet, 0.9, US, _t * 11.0 if x < stop else 0.0)
+	# A cross over each as the warrior gets to it.
+	var at_cow := clampf(1.0 - absf(x - cow_x) / 30.0, 0.0, 1.0)
+	if at_cow > 0.0:
+		_no(Vector2(cow_x, gy - 42.0), at_cow)
+	if x >= stop - 1.0 and k < cycle - 0.2:
+		_no(tr + Vector2(0, -46.0), clampf((k - 2.6) / 0.2, 0.0, 1.0))
+
+
+## A Grey in warrior armour with its ray gun, walking (`walk` is its stride).
+func _warrior_walking(feet: Vector2, sc: float, team: int, walk: float) -> void:
+	_grey(feet, sc, team, walk)
+	var g := sc * GREY_SCALE
+	var bob := -absf(sin(walk)) * 1.5 if walk != 0.0 else 0.0
+	var body := feet + Vector2(0, -15.0 + bob) * g
+	WinScreen._tex(self, "warrior", team, body, Vector2(18, 24), g)
+	WinScreen._tex(self, "raygun", team, body + Vector2(9.0, 2.0) * g, Vector2(5, 7), sc * 0.9)
+
+
+## A red cross: "can't".
+func _no(p: Vector2, a: float) -> void:
+	var red := Color(1.0, 0.35, 0.35, a)
+	for d: Vector2 in [Vector2(8, 8), Vector2(8, -8)]:
+		draw_line(p - d, p + d, Color(INK, a), 7.0, true)
+		draw_line(p - d, p + d, red, 4.0, true)
+
+
 # --- More cows ---------------------------------------------------------------------
 
 ## The saucer beams a cow over to the silo and drops it in (`k` runs 0 to 3.4).
