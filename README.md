@@ -120,6 +120,7 @@ tools/
   sim_trace.gd         plays fixed matches and writes the sim's checksums
   update_relay.sh      refreshes relay/ from a tag of drewburr-labs/game-relay, and fetches its server for test_net
   rehearse_update.sh   exports an old and a new debug build and updates one to the other through a local feed
+  run_tests.sh         runs test scripts all at once, as CI does, and fails if any failed
 tests/
   test_sim.gd          headless tests for every rule and win condition
   test_updater.gd      headless tests for version ordering and asset choice

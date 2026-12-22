@@ -85,14 +85,9 @@ jobs:
       - name: Fetch the relay server
         run: tools/update_relay.sh --server
 
+      # All at once: they share no state, and it halves the wait.
       - name: Run tests
-        run: |
-          ~/godot/godot --headless --path . --script tests/test_sim.gd
-          ~/godot/godot --headless --path . --script tests/test_updater.gd
-          ~/godot/godot --headless --path . --script tests/test_net.gd
-          ~/godot/godot --headless --path . --script tests/test_relay_restart.gd
-          ~/godot/godot --headless --path . --script tests/test_input.gd
-          ~/godot/godot --headless --path . --script tests/test_menus.gd
+        run: tools/run_tests.sh ~/godot/godot sim updater net relay_restart input menus
 
       - name: Export Linux
         run: |

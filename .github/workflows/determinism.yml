@@ -17,6 +17,7 @@ on:
       - "tests/test_relay_restart.gd"
       - "relay/**"
       - "tools/update_relay.sh"
+      - "tools/run_tests.sh"
       - ".github/workflows/determinism.yml"
   pull_request:
     paths:
@@ -68,17 +69,13 @@ jobs:
       - name: Import the project
         run: ~/godot/${{ matrix.bin }} --headless --path . --import
 
-      - name: Run sim tests
-        run: ~/godot/${{ matrix.bin }} --headless --path . --script tests/test_sim.gd
-
       # The relay server isn't in this repo; test_net plays through the real one.
       - name: Fetch the relay server
         run: tools/update_relay.sh --server
 
-      - name: Run network tests
-        run: |
-          ~/godot/${{ matrix.bin }} --headless --path . --script tests/test_net.gd
-          ~/godot/${{ matrix.bin }} --headless --path . --script tests/test_relay_restart.gd
+      # All at once: they share no state, and it halves the wait.
+      - name: Run tests
+        run: tools/run_tests.sh ~/godot/${{ matrix.bin }} sim net relay_restart
 
       - name: Write the trace
         run: ~/godot/${{ matrix.bin }} --headless --path . --script tools/sim_trace.gd -- "$PWD/trace-${{ runner.os }}.txt"
