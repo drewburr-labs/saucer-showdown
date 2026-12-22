@@ -193,20 +193,32 @@ func _grey_bank(w: float, h: float) -> void:
 		_word(Vector2(silo_x - 70.0, ledge - 6.0 - 22.0 * up), "+1", 24, Color(GOLD, 1.0 - up * up))
 
 
-## A warrior hovers on its jets, firing.
+## A warrior jumps, hovers on its jets while jump is held (only then does
+## "hold jump" show), lets go and drops, firing all the while.
 func _warrior(w: float, h: float) -> void:
-	var cycle := 2.4
+	var cycle := 2.8
 	var k := fmod(_t, cycle)
-	var lift := sin(clampf(k / 2.0, 0.0, 1.0) * PI) * 34.0
+	var top := 34.0
+	var lift := 0.0
+	var hovering := false
+	if k < 0.4: # the jump
+		lift = top * sin(k / 0.4 * PI * 0.5)
+	elif k < 1.5: # holding jump: the jets keep it up
+		lift = top + sin((k - 0.4) * 6.0) * 1.5
+		hovering = true
+	elif k < 1.85: # let go: it falls
+		var f := (k - 1.5) / 0.35
+		lift = top * (1.0 - f * f)
 	var p := Vector2(w * 0.34, h - 14.0 - 34.0 - lift)
-	if lift > 2.0:
+	if hovering:
 		for i in 3:
 			var ph := fmod(_t * 4.0 + i / 3.0, 1.0)
 			var jet := p + Vector2(-9.0, 34.0) + Vector2(0, 14.0 * ph)
 			draw_circle(jet, 4.0 * (1.0 - ph) + 1.0, Color(CYAN, 0.7 * (1.0 - ph)), true, -1.0, true)
 	WinScreen._warrior_icon(self, p, 0.95, US, _t)
-	if lift > 8.0:
-		_word(Vector2(w * 0.6, 30.0), "hold jump", 16, Color(GOLD, 0.9))
+	if hovering:
+		var a := minf(1.0, minf((k - 0.4) / 0.12, (1.5 - k) / 0.12))
+		_word(Vector2(w * 0.6, 30.0), "hold jump", 16, Color(GOLD, 0.9 * a))
 
 
 # --- Cows --------------------------------------------------------------------------

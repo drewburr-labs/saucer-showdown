@@ -28,12 +28,12 @@ const ELEMENTS := [
 		"where": "The saucer. Each team has one, and it starts high on its own side.",
 		"steps": [["ov_fly", "Fly and shoot"], ["ov_carry", "Carry a teammate"], ["ov_claim", "Claim a station"]],
 		"rules": [
-			"Fly anywhere with {move}. Press {fire} to shoot the way you're moving, once every 0.7 s.",
+			"Fly anywhere with {move}, and press {fire} to shoot the way you're moving.",
 			"Hold {beam} over a loose cow, or one of your own Greys, below you to lift it, then fly it wherever you like. Let go to drop it: it keeps some of your speed, so you can throw it.",
-			"While beaming you fly at under half speed and can't shoot.",
+			"Beaming slows you down, and you can't shoot while you do it.",
 			"Beam a cow into your silo to bank it, or through a neutral or friendly Probe Station to probe it (worth 2).",
 			"Touch a Probe Station to claim it for your team, even one the enemy holds.",
-			"Your saucer takes 3 hits. Lose 3 saucers and the enemy wins the round. Each comes back 5 s later, shielded for 2.5 s.",
+			"Your saucer takes 3 hits to bring down. Lose 3 saucers and the enemy wins the round. A downed saucer comes back after a short wait.",
 		],
 	},
 	{
@@ -45,13 +45,13 @@ const ELEMENTS := [
 			"Touch a cow to pick it up, then carry it onto your silo's ledge to bank it. Press {use} to put it down.",
 			"Stand by the tractor and press {use} to drive it.",
 			"Stand in a Probe Station holding a cow to become a warrior, or in a wormhole for a speed boost.",
-			"A Grey has no gun: one shot and you're down, dropping whatever you carry. You're back 3 s later, shielded for 1.5 s.",
+			"A Grey has no gun and goes down in one shot, dropping whatever it carries. It's back after a short wait.",
 			"A warrior shoots a ray gun with {fire} and hovers for a moment by holding {jump} in the air, but can't carry cows or drive the tractor. Go down and the armour is gone.",
 		],
 	},
 	{
 		"name": "Cows",
-		"where": "They graze in the pasture under the barn. Three to start, then a new one every 8 s while fewer than 5 are grazing.",
+		"where": "They graze in the pasture under the barn, and new ones keep wandering in.",
 		"steps": [["cow_pick", "Pick up a cow"], ["grey_bank", "Bank a cow"], ["cow_probe", "Probe a cow for ×2"]],
 		"rules": [
 			"A Grey picks a cow up by touching it, one at a time. Press {use} to put it down. Carrying a cow slows you.",
@@ -68,7 +68,7 @@ const ELEMENTS := [
 		"steps": [["tr_board", "Climb aboard"], ["tr_squash", "Drive it home"], ["tr_flag", "Reach your flag"]],
 		"rules": [
 			"Any Grey can drive it: press {use} next to it. A warrior can't, and climbing on drops any cow you're holding.",
-			"It drives itself toward the driver's crop circle: left for Zeta, right for Kepler. It's slow, about 40 seconds from the middle.",
+			"It drives itself toward the driver's crop circle: left for Zeta, right for Kepler. It's slow, so the trip home takes a while.",
 			"It runs over enemy Greys standing on the ground in front of it.",
 			"Press {jump} or {use} to hop off. It stops where it is, and an enemy can climb on and drive it back the other way.",
 			"The driver is out in the open: one shot knocks them off, and their Overlord can't beam them away.",
@@ -81,7 +81,7 @@ const ELEMENTS := [
 		"steps": [["ov_claim", "Claim a station"], ["station", "Become a warrior"], ["cow_probe", "Probe a cow for ×2"]],
 		"rules": [
 			"An Overlord claims a station by touching it, and its ring turns that team's colour. Touching an enemy station takes it over.",
-			"A Grey holding a cow who stands in a neutral or friendly station for half a second spends the cow and becomes a warrior.",
+			"A Grey holding a cow who stands in a neutral or friendly station for a moment spends the cow and becomes a warrior.",
 			"An Overlord who beams a cow through a neutral or friendly station probes it: it glows, banks for 2, and is slower to carry.",
 			"An enemy station does nothing for you until your Overlord takes it back.",
 			"Greys reach the top decks by climbing the planks, or faster in their Overlord's beam.",
@@ -90,9 +90,9 @@ const ELEMENTS := [
 	{
 		"name": "Wormholes",
 		"where": "Two, on the low decks either side of the barn. Either team can use either one.",
-		"steps": [["wh_enter", "Spend a cow"], ["wh_fast", "Run 35% faster"]],
+		"steps": [["wh_enter", "Spend a cow"], ["wh_fast", "Run faster"]],
 		"rules": [
-			"A Grey holding a cow who stands in a wormhole for half a second spends the cow and runs 35% faster.",
+			"A Grey holding a cow who stands in a wormhole for a moment spends the cow and runs faster.",
 			"The boost lasts for the rest of the round, even after you go down.",
 			"It only works once: a boosted Grey can't stack another.",
 			"Carrying a cow still slows you down, boost or not.",
@@ -103,10 +103,10 @@ const ELEMENTS := [
 		"where": "Overlords can always shoot. Greys can only once they've become warriors.",
 		"steps": [["grey_shot", "Greys go down in one"], ["damage", "Saucers take 3 hits"], ["wreck", "Wrecks are platforms"]],
 		"rules": [
-			"Shots fly in a straight line for a short way, about a fifth of the farm's width.",
-			"A Grey goes down in one hit. A saucer takes 3: it smokes after one and sparks after two, and the bar by its lives in the top bar shows what's left.",
-			"A downed saucer leaves a wreck where it falls. Anyone can stand on it until its Overlord comes back, 5 s later.",
-			"Anyone coming back is shielded for a moment (1.5 s for a Grey, 2.5 s for a saucer): shots pass through them and the tractor can't run them over.",
+			"Shots fly in a straight line, and only so far.",
+			"A Grey goes down in one hit. A saucer takes 3: it smokes after one and sparks after two, and the top bar shows how much it has left.",
+			"A downed saucer leaves a wreck where it falls. Anyone can stand on it until its Overlord comes back.",
+			"Anyone coming back is shielded for a moment: shots pass through them and the tractor can't run them over.",
 			"The tractor takes out enemy Greys standing on the ground in front of it.",
 			"Bring down the enemy Overlord 3 times for a Military win.",
 		],
