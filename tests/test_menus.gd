@@ -148,7 +148,7 @@ func _run() -> void:
 	_check(h.current == 0, "RB wraps round to the first section")
 	await _pad(JOY_BUTTON_LEFT_SHOULDER)
 	_check(h.current == h.section_count() - 1, "LB goes back")
-	_check(not h._rules[0][0].text.contains("{"), "the rules name the bound keys")
+	_check(not h._rules[0][0].text.contains("{"), "the rules name their controls")
 	_check(m._howto._keys.get_child_count() == 24, "the controls tab lists every binding")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")

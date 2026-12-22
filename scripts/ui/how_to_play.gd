@@ -19,20 +19,20 @@ const CONTENT_W := 760.0
 const CONTENT_H := 548.0
 const KEY := "ffd84a" # gold, for the controls named in the rules
 
-## Every element's section: its name in the list, where it is on the farm,
-## its numbered pictures ([picture, caption]) and its rules. In the rules,
-## {move}, {jump}, {fire}, {use}, {beam} and {down} become the bound controls.
+## Every element's section: its name in the list and where it is on the farm,
+## then either numbered pictures ("steps", [picture, caption]) over a few
+## plain rules, for the units, or a card per rule ("cards", [picture, rule]),
+## for everything on the farm. In the text, {move}, {jump}, {fire}, {use},
+## {beam} and {down} are the controls, named in gold.
 const ELEMENTS := [
 	{
 		"name": "Overlord",
 		"where": "The saucer. Each team has one, and it starts high on its own side.",
 		"steps": [["ov_fly", "Fly and shoot"], ["ov_carry", "Carry teammates and cows"], ["ov_claim", "Claim a station"]],
 		"rules": [
-			"Fly anywhere with {move}. Press {fire} to shoot the way you're moving.",
-			"Hold {beam} above a cow or one of your Greys to lift it and carry it anywhere. Let go to drop it, or to throw it while moving.",
-			"You're slower while beaming, and can't shoot.",
-			"Beam a cow into your silo to bank it, or through a neutral or friendly Probe Station to double its value.",
-			"Touch a Probe Station to claim it for your team, even an enemy one.",
+			"Fly anywhere, and press {fire} to shoot the way you're moving.",
+			"Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot.",
+			"Touch a Probe Station to claim it for your team.",
 			"Your saucer takes 3 hits. Lose 3 saucers and you lose the round.",
 		],
 	},
@@ -41,72 +41,65 @@ const ELEMENTS := [
 		"where": "Everyone on the team who isn't the Overlord. Greys start on the ground by their silo.",
 		"steps": [["grey_jump", "Run, jump, drop"], ["grey_bank", "Bank a cow"], ["warrior", "Fight as a warrior"]],
 		"rules": [
-			"Run with {move} and jump with {jump}. Hold {down} and press {jump} to drop through a plank.",
-			"Touch a cow to pick it up, and carry it onto your silo's ledge to bank it. Press {use} to put it down.",
-			"Press {use} next to the tractor to drive it.",
-			"Bring a cow to a Probe Station to become a warrior, or to a wormhole to run faster.",
-			"One shot takes you down, and you drop what you're carrying. You're back after a short wait.",
-			"Warriors shoot with {fire} and hover by holding {jump} in the air, but can't carry cows or drive. Go down and the armour is gone.",
+			"Run and jump. Hold {down} and press {jump} to drop through a plank.",
+			"Greys do the farm work: carry cows to your silo, drive the tractor, and use Probe Stations and wormholes.",
+			"Greys have no gun until they become warriors, and one shot takes them down.",
 		],
 	},
 	{
 		"name": "Cows",
-		"where": "They graze in the pasture under the barn, and more keep wandering in.",
-		"steps": [["cow_pick", "Pick up a cow"], ["grey_bank", "Bank a cow"], ["cow_probe", "Probe a cow for ×2"]],
-		"rules": [
-			"Touch a cow to pick it up, one at a time. Press {use} to put it down. Carrying one slows you.",
-			"Carry it onto your silo's ledge to bank it, or have your Overlord beam it in. Bank 12 to win the round.",
-			"A cow that lands in a silo counts for that silo's team, even the enemy's.",
-			"Your Overlord can beam a cow through a neutral or friendly Probe Station to double its value. Probed cows glow and are slower to carry.",
-			"Bring a cow to a Probe Station to become a warrior, or to a wormhole to run faster. The cow is used up.",
-			"Get shot and you drop your cow. An enemy Grey who touches a cow in your Overlord's beam steals it.",
+		"where": "Cows graze in the pasture under the barn, and more keep wandering in.",
+		"cards": [
+			["cow_pick", "Touch a cow to pick it up, one at a time. Press {use} to put it down. Carrying one slows you."],
+			["grey_bank", "Carry a cow onto your silo's ledge to bank it, or have your Overlord beam it in. Bank 12 to win the round."],
+			["cow_wrong_silo", "A cow that lands in a silo counts for that silo's team, even the enemy's."],
+			["cow_probe", "Your Overlord can beam a cow through a neutral or friendly Probe Station to double its value. Probed cows glow and are slower to carry."],
+			["heist", "An enemy Grey who touches a cow in your Overlord's beam steals it."],
 		],
 	},
 	{
 		"name": "Tractor",
 		"where": "Parked in the middle of the ground at the start of every round.",
-		"steps": [["tr_board", "Climb aboard"], ["tr_squash", "Drive it home"], ["tr_flag", "Reach your flag"]],
-		"rules": [
-			"Press {use} next to it to drive it. Warriors can't, and climbing on drops your cow.",
-			"It drives slowly toward the driver's crop circle: left for Zeta, right for Kepler.",
-			"It runs over enemy Greys in its way.",
-			"Press {jump} or {use} to hop off. It stops, and an enemy can drive it back.",
-			"The driver is exposed: one shot knocks them off.",
-			"Reach your crop circle, the one with your flag, to win the round.",
+		"cards": [
+			["tr_board", "Press {use} next to the tractor to drive it. Warriors can't, and climbing on drops your cow."],
+			["tr_sides", "The tractor drives slowly toward the driver's crop circle: left for Zeta, right for Kepler."],
+			["tr_squash", "The tractor runs over enemy Greys in its way."],
+			["tr_steal", "Press {jump} or {use} to hop off the tractor. It stops, and an enemy can drive it back."],
+			["tr_shot", "The tractor's driver is exposed: one shot knocks them off."],
+			["tr_flag", "Drive the tractor into your crop circle, the one with your flag, to win the round."],
 		],
 	},
 	{
 		"name": "Probe Stations",
-		"where": "Three, on the top decks. Each starts neutral, with a white ring.",
-		"steps": [["ov_claim", "Claim a station"], ["station", "Become a warrior"], ["cow_probe", "Probe a cow for ×2"]],
-		"rules": [
-			"An Overlord claims a station by touching it, and its ring turns their colour. Enemy stations can be taken the same way.",
-			"Bring a cow to a neutral or friendly station to become a warrior. The cow is used up.",
-			"Your Overlord can beam a cow through one to double its value. Probed cows glow and are slower to carry.",
-			"Enemy stations don't work for you until your Overlord takes them back.",
-			"Climb the planks to reach them, or get beamed up by your Overlord.",
+		"where": "Three Probe Stations sit on the highest planks. Each starts neutral, with a white ring.",
+		"cards": [
+			["ov_claim", "An Overlord claims a station by touching it, and its ring turns their colour. Enemy stations can be taken the same way."],
+			["station", "Bring a cow to a neutral or friendly station to become a warrior. The cow is used up."],
+			["warrior", "Warriors shoot with {fire} and hover by holding {jump} in the air, but can't carry cows or drive. Go down and the armour is gone."],
+			["cow_probe", "Your Overlord can beam a cow through a station to double its value."],
+			["st_locked", "Enemy stations don't work for you until your Overlord takes them back."],
+			["ov_carry", "Climb the planks to reach the stations, or get beamed up by your Overlord."],
 		],
 	},
 	{
 		"name": "Wormholes",
-		"where": "Two, on the low decks either side of the barn. Either team can use them.",
-		"steps": [["wh_enter", "Spend a cow"], ["wh_fast", "Run faster"]],
-		"rules": [
-			"Bring a cow to a wormhole to run faster for the rest of the round. The cow is used up.",
-			"The boost stays even if you go down, but you only get it once.",
-			"Carrying a cow still slows you down.",
+		"where": "Two wormholes sit on low planks either side of the barn. Either team can use them.",
+		"cards": [
+			["wh_enter", "Bring a cow to a wormhole to run faster for the rest of the round. The cow is used up."],
+			["wh_keep", "The boost stays even if you go down, but you only get it once."],
+			["wh_fast", "Boosted Greys outrun everyone, though carrying a cow still slows them down."],
 		],
 	},
 	{
 		"name": "Combat",
 		"where": "Overlords can always shoot. Greys can once they're warriors.",
-		"steps": [["grey_shot", "Greys go down in one"], ["damage", "Saucers take 3 hits"], ["wreck", "Wrecks are platforms"]],
-		"rules": [
-			"Shots fly straight, and only so far.",
-			"Greys go down in one hit. Saucers take 3: they smoke after one and spark after two.",
-			"A downed saucer leaves a wreck you can stand on until its Overlord comes back.",
-			"Anyone coming back is shielded for a moment: shots pass through them and the tractor can't run them over.",
-			"Down the enemy Overlord 3 times to win the round.",
+		"cards": [
+			["shot_range", "Shots fly straight, and only so far."],
+			["grey_shot", "Greys go down in one hit, and drop what they carry."],
+			["damage", "Saucers take 3 hits: they smoke after one and spark after two."],
+			["wreck", "A downed saucer leaves a wreck you can stand on until its Overlord comes back."],
+			["shield", "Anyone coming back is shielded for a moment: shots pass through them and the tractor can't run them over."],
+			["ov_down", "Down the enemy Overlord 3 times to win the round."],
 		],
 	},
 ]
@@ -131,10 +124,10 @@ func _ready() -> void:
 	body.add_child(content)
 
 	_add(list, content, "Goal", _goal())
+	_add(list, content, "Controls", _controls())
 	_add(list, content, "Farm map", _map())
 	for e: Dictionary in ELEMENTS:
 		_add(list, content, e["name"], _element(e))
-	_add(list, content, "Controls", _controls())
 	list.add_child(UI.spacer(10))
 	var back := UI.button("Back", func() -> void: closed.emit())
 	list.add_child(back)
@@ -201,7 +194,6 @@ func _goal() -> Control:
 	for line: String in [
 		"A match is a single round, best of 3 or best of 5, picked before it starts. Every round is on the same farm and starts afresh: cows, stations, the tractor and speed boosts all reset.",
 		"The top bar shows the round, each team's round wins, both Overlords' lives and hull, the silo counts and where the tractor is.",
-		"The sections on the left go through everything on the farm, one at a time.",
 	]:
 		box.add_child(UI.label(line, 16, UI.DIM, true))
 	return box
@@ -215,6 +207,9 @@ func _map() -> Control:
 
 func _element(e: Dictionary) -> Control:
 	var box := _section(e["name"], e["where"])
+	if e.has("cards"):
+		_rule_cards(box, e["cards"])
+		return box
 	var steps: Array = e["steps"]
 	var row := UI.row(12)
 	box.add_child(row)
@@ -238,20 +233,43 @@ func _element(e: Dictionary) -> Control:
 		row.add_child(card)
 	box.add_child(UI.spacer(2))
 	for rule: String in e["rules"]:
-		var r := RichTextLabel.new()
-		r.bbcode_enabled = true
-		r.fit_content = true
-		r.scroll_active = false
-		r.focus_mode = Control.FOCUS_NONE
-		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		r.add_theme_font_size_override("normal_font_size", 15)
-		r.add_theme_font_override("normal_font", UI.Art.body_font())
-		r.add_theme_color_override("default_color", Color(1, 1, 1, 0.9))
-		r.add_theme_constant_override("line_separation", 1)
-		r.text = _fill(rule)
-		box.add_child(r)
-		_rules.append([r, rule])
+		box.add_child(_rule_text(rule, 15))
 	return box
+
+
+## A card for each rule, three to a row: its picture over its words.
+func _rule_cards(box: VBoxContainer, cards: Array) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(grid)
+	var w := (CONTENT_W - 24.0) / 3.0
+	for c: Array in cards:
+		var card := _panel(Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.1), 8)
+		card.custom_minimum_size = Vector2(w, 0)
+		var v := UI.column(6)
+		card.add_child(v)
+		v.add_child(Pic.make(c[0], Vector2(w - 16.0, 104)))
+		v.add_child(_rule_text(c[1], 14))
+		grid.add_child(card)
+
+
+## A rule's words, with its controls named in gold (refilled on open()).
+func _rule_text(rule: String, size: int) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.focus_mode = Control.FOCUS_NONE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_override("normal_font", UI.Art.body_font())
+	r.add_theme_color_override("default_color", Color(1, 1, 1, 0.9))
+	r.add_theme_constant_override("line_separation", 1)
+	r.text = _fill(rule)
+	_rules.append([r, rule])
+	return r
 
 
 func _controls() -> Control:
@@ -263,9 +281,9 @@ func _controls() -> Control:
 	box.add_child(_keys)
 	box.add_child(UI.spacer(4))
 	for line: String in [
-		"Fire and use are one button: a Grey uses it to drop a cow or board the tractor, a warrior and an Overlord to shoot.",
+		"Fire and use are the same button. Overlords and warriors shoot with it, and Greys use it to put down a cow or climb onto the tractor.",
 		"Esc or Start opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
-		"Player 2 and extra gamepads can join a local match once 2nd player is on, on the setup screen or in the lobby.",
+		"To play with friends at the same machine, turn on 2nd player on the setup screen or in the lobby. Player 2 and extra gamepads can then join at any time.",
 		"In the menus: the d-pad or stick moves, A presses, B goes back, and LB / RB switch tabs and sections.",
 	]:
 		box.add_child(UI.label(line, 16, UI.DIM, true))
@@ -276,7 +294,7 @@ func _fill_keys() -> void:
 	for c in _keys.get_children():
 		c.free()
 	var rows := [
-		["", "Move", "Jump", "Fire / use", "Tractor beam", "Join"],
+		["", "Move", "Jump", "Fire / use", "Beam", "Join"],
 		["Player 1", Hud._moves("kb1"), Hud._bound("kb1", "jump"), Hud._bound("kb1", "action"), Hud._bound("kb1", "beam"), "always in"],
 		["Player 2", Hud._moves("kb2"), Hud._bound("kb2", "jump"), Hud._bound("kb2", "action"), Hud._bound("kb2", "beam"), Hud._bound("kb2", "join")],
 		["Gamepad", "Stick / D-pad", Hud._bound("pad", "jump"), Hud._bound("pad", "action"), Hud._bound("pad", "beam"), Hud._bound("pad", "jump")],
@@ -290,18 +308,13 @@ func _fill_keys() -> void:
 			_keys.add_child(l)
 
 
-## A rule with its {action}s turned into Player 1's key and the gamepad's button.
+## A rule with each {control} named in gold: just its word, as the Controls
+## section's table heads it (the keys themselves are there).
 static func _fill(rule: String) -> String:
-	var both := func(name: String, action: String) -> String:
-		return "[color=#%s]%s (%s / %s)[/color]" % [KEY, name, Hud._bound("kb1", action), Hud._bound("pad", action)]
-	return rule.format({
-		"move": "[color=#%s]%s or the stick[/color]" % [KEY, Hud._moves("kb1")],
-		"jump": both.call("jump", "jump"),
-		"fire": both.call("fire", "action"),
-		"use": both.call("use", "action"),
-		"beam": both.call("beam", "beam"),
-		"down": "[color=#%s]down[/color]" % KEY,
-	})
+	var words := {}
+	for k: String in ["move", "jump", "fire", "use", "beam", "down"]:
+		words[k] = "[color=#%s]%s[/color]" % [KEY, k]
+	return rule.format(words)
 
 
 # --- Builders --------------------------------------------------------------------
