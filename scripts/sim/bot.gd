@@ -236,6 +236,15 @@ func _goto(target: Vector2, tol: float) -> bool:
 	if absf(tx - u.pos.x) > 6.0:
 		u.in_move.x = signf(tx - u.pos.x)
 		return false
+	# Hops up or down go straight, so first turn to face where we'll walk after
+	# landing, rather than keep looking the way we came to the take-off spot.
+	# A light touch turns without really moving.
+	var hop := m.next_hop(u.on_plat, tp)
+	var then_x := target.x if hop == tp else m.edge(hop, tp).nearest(u.pos.x)
+	var want := signf(then_x - u.pos.x)
+	if e.kind != MapData.GAP and absf(then_x - u.pos.x) > 6.0 and want != u.facing:
+		u.in_move.x = want * 0.3
+		return false
 	match e.kind:
 		MapData.UP:
 			u.in_jump = not u.prev_jump

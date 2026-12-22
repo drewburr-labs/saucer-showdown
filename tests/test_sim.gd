@@ -547,6 +547,8 @@ func _test_snapshot() -> void:
 	var snap2 := a.save_state()
 	for t in 120:
 		a.step_frame(InputFrame.all_bots(a.units.size()))
+	# A cow banked in those ticks is gone, so the rewind has to make it anew.
+	keep = keep.filter(func(c) -> bool: return a.cows.has(c))
 	a.load_state(snap2)
 	var same := 0
 	for c in a.cows:

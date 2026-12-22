@@ -116,6 +116,11 @@ func edge(from: int, to: int) -> Edge:
 	return _edges[from * 64 + hop]
 
 
+## The platform the first hop of the route from `from` to `to` lands on, or -1.
+func next_hop(from: int, to: int) -> int:
+	return _next[from][to]
+
+
 func _first_below(a: int, x: float) -> int:
 	var best := -1
 	var best_y := INF
