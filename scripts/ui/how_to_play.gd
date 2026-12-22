@@ -19,34 +19,30 @@ const CONTENT_W := 760.0
 const CONTENT_H := 548.0
 const KEY := "ffd84a" # gold, for the controls named in the rules
 
-## Every element's section: its name in the list and where it is on the farm,
-## then either a row of captioned pictures ("steps", [picture, caption]) over a few
-## plain rules, for the units, or a card per rule ("cards", [picture, rule]),
-## for everything on the farm. In the text, {move}, {jump}, {fire}, {use},
+## Every element's section: its name in the list, where it is on the farm,
+## and a card per rule ("cards", [picture, rule]). In the text, {move}, {jump}, {fire}, {use},
 ## {beam} and {down} are the controls, named in gold.
 const ELEMENTS := [
 	{
 		"name": "Overlord",
 		"where": "The saucer. Each team has one, and it starts high on its own side.",
-		"steps": [["ov_fly", "Fly and shoot"], ["ov_carry", "Carry teammates and cows"], ["ov_bank", "Bank a cow"], ["ov_claim", "Claim a station"]],
-		"rules": [
-			"Fly anywhere, and press {fire} to shoot the way you're moving.",
-			"Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot.",
-			"Beam a cow into your silo to bank it.",
-			"Touch a Probe Station to claim it for your team.",
-			"Your saucer takes 3 hits. Lose 3 saucers and you lose the round.",
+		"cards": [
+			["ov_fly", "Fly anywhere, and press {fire} to shoot the way you're moving."],
+			["ov_carry", "Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot."],
+			["ov_bank", "Beam a cow into your silo to bank it."],
+			["ov_claim", "Touch a Probe Station to claim it for your team."],
+			["damage", "Your saucer takes 3 hits. Lose 3 saucers and you lose the round."],
 		],
 	},
 	{
 		"name": "Grey",
 		"where": "Everyone on the team who isn't the Overlord. Greys start on the ground by their silo.",
-		"steps": [["grey_jump", "Run, jump, drop"], ["grey_bank", "Bank a cow"], ["warrior", "Fight as a warrior"],
-				["warrior_limits", "Warriors can't carry cows or drive"]],
-		"rules": [
-			"Run and jump. Hold {down} and press {jump} to drop through a plank.",
-			"Greys do the farm work: carry cows to your silo, drive the tractor, and use Probe Stations and wormholes.",
-			"Greys have no gun until they become warriors. One shot takes a Grey down, and it respawns after a short wait.",
-			"Warriors can't pick up cows or drive the tractor.",
+		"cards": [
+			["grey_jump", "Run and jump. Hold {down} and press {jump} to drop through a plank."],
+			["grey_bank", "Carry cows to your silo to bank them. Greys also drive the tractor and use Probe Stations and wormholes."],
+			["grey_shot", "Greys have no gun, and one shot takes a Grey down. It respawns after a short wait."],
+			["warrior", "Bring a cow to a Probe Station to become a warrior: use {fire} to shoot and hold {jump} to hover."],
+			["warrior_limits", "Warriors can't pick up cows or drive the tractor."],
 		],
 	},
 	{
@@ -210,37 +206,7 @@ func _map() -> Control:
 
 func _element(e: Dictionary) -> Control:
 	var box := _section(e["name"], e["where"])
-	if e.has("cards"):
-		_rule_cards(box, e["cards"])
-		return box
-	var steps: Array = e["steps"]
-	# Three to a row; four go two by two, so none get cramped.
-	var row := GridContainer.new()
-	row.columns = 2 if steps.size() == 4 else steps.size()
-	row.add_theme_constant_override("h_separation", 12)
-	row.add_theme_constant_override("v_separation", 12)
-	box.add_child(row)
-	var w := (CONTENT_W - 12.0 * (row.columns - 1)) / row.columns
-	for i in steps.size():
-		var card := _panel(Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.1), 8)
-		card.custom_minimum_size = Vector2(w, 0)
-		var v := UI.column(4)
-		card.add_child(v)
-		v.add_child(Pic.make(steps[i][0], Vector2(w - 16.0, 112)))
-		var cap := RichTextLabel.new()
-		cap.bbcode_enabled = true
-		cap.fit_content = true
-		cap.scroll_active = false
-		cap.focus_mode = Control.FOCUS_NONE
-		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cap.add_theme_font_size_override("normal_font_size", 16)
-		cap.add_theme_font_override("normal_font", UI.Art.body_font())
-		cap.text = "[center]%s[/center]" % steps[i][1]
-		v.add_child(cap)
-		row.add_child(card)
-	box.add_child(UI.spacer(2))
-	for rule: String in e["rules"]:
-		box.add_child(_rule_text(rule, 15))
+	_rule_cards(box, e["cards"])
 	return box
 
 
