@@ -18,6 +18,11 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
+; X11 (XWayland on a Wayland desktop) so the desktop always draws the title bar.
+; On native Wayland the window only gets one through libdecor, which GNOME
+; systems often lack. Godot falls back to Wayland if X11 isn't there.
+display_server/driver.linuxbsd="x11"
+
 [physics]
 
 ; The simulation steps once per physics tick, so this is the game's tick rate.
