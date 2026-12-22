@@ -21,10 +21,7 @@ func _initialize() -> void:
 		["home", func() -> void: pass],
 		["local", func() -> void: m._menu.show_page("local")],
 		["online", func() -> void: m._menu.show_page("online")],
-		["howto_goal", func() -> void: m._menu._open_howto("home")],
-		["howto_units", func() -> void: m._menu._howto._tabs.current_tab = 1],
-		["howto_farm", func() -> void: m._menu._howto._tabs.current_tab = 2],
-		["howto_controls", func() -> void: m._menu._howto._tabs.current_tab = 3],
+		["howto_0", func() -> void: m._menu._open_howto("home")],
 		["settings_sound", func() -> void:
 			m._menu._close_howto()
 			m._menu._open_settings("home")],
@@ -50,6 +47,11 @@ func _initialize() -> void:
 			m.show_help = false],
 		["pause", func() -> void: m._menu._open_pause()],
 	]
+	# One shot per How to play section after the first.
+	var at := 4
+	for i in range(1, 10):
+		_steps.insert(at, ["howto_%d" % i, func() -> void: m._menu._howto.select(i)])
+		at += 1
 
 
 func _process(_delta: float) -> bool:

@@ -21,7 +21,7 @@ The game opens on the home screen, with bots playing behind it:
 - **Play online** hosts a room or joins one by its code (see [Play online](#play-online)).
 - **Play local** picks a team size (2v2, 3v3 or 4v4), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5) and whether you play the Overlord or a Grey (all but the team size are saved), and starts a match on this machine.
 - **2nd player** (on the local setup screen and in the online lobby) lets more players at this machine join. It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
-- **How to play** explains the game in four tabs, each point with a small animated picture: the three ways to win, the two units, the farm's gadgets (Probe Stations, wormholes, probed cows, heists, saucer damage, wrecks) and the controls, read from the current bindings. LB / RB switch tabs. It's in the in-game menu too.
+- **How to play** explains the whole game, one section at a time down the left: the goal, a labelled map of the farm, then the Overlord, Greys, cows, the tractor, Probe Stations, wormholes and combat (each with where it is, numbered animated pictures of what you do with it, and its full rules), and the controls, read from the current bindings. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
 - **Settings** has sound (master, music and effects volume, mute), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
 
 When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) to play again, fire (J or X) to go back to the lobby (online) or the local setup screen. If everyone votes to play again, the match starts over with the same seats; one vote to go back, or 10 seconds without everyone's vote, takes everyone back.
@@ -59,7 +59,7 @@ Everyone keeps the unit they start the match with.
 
 Other keys: Esc (or Start on a gamepad) opens the in-game menu (resume, restart, show controls, how to play, settings, back to the lobby or home), F1 controls, F3 hand Player 1's seat to a bot and watch (local games). Keyboard keys and gamepad buttons can be changed in Settings (every gamepad shares one set; the left stick always moves, and Start always opens the menu).
 
-Every menu works with a gamepad alone: the d-pad or left stick moves between controls, A presses, B goes back, and LB / RB switch tabs in Settings and How to play. A on a text field (your name, a room code) opens an on-screen keyboard: X deletes, Y switches case, Start finishes and B cancels.
+Every menu works with a gamepad alone: the d-pad or left stick moves between controls, A presses, B goes back, and LB / RB switch tabs in Settings and sections in How to play. A on a text field (your name, a room code) opens an on-screen keyboard: X deletes, Y switches case, Start finishes and B cancels.
 
 ## Play online
 
@@ -104,7 +104,7 @@ scripts/
   ui/
     menus.gd           home, local setup, play online, the lobby, the in-game menu, how to play
     settings_page.gd   the sound / display / controls tabs
-    how_to_play.gd     the how to play page: goal, units, farm and controls tabs
+    how_to_play.gd     the how to play page: a section per element, with its rules
     how_to_pic.gd      its looping pictures, acted out with the game's sprites
     ui_kit.gd          the menus' theme and widget builders
 assets/

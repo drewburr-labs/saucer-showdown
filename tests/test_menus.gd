@@ -135,15 +135,20 @@ func _run() -> void:
 	_check(_focus_text() == "How to play", "How to play is after Play local")
 	await _pad(JOY_BUTTON_A)
 	_check(m.page() == "howto", "A on How to play opens it")
-	var howto: TabContainer = m._howto._tabs
-	_check(howto.current_tab == 0 and m.get_viewport().gui_get_focus_owner() == howto.get_tab_bar(), "it opens on the first tab, focused")
-	for i in howto.get_tab_count():
-		_check(howto.current_tab == i, "on tab %d" % i)
-		_reachable("howto", howto.get_tab_title(i))
+	var h = m._howto
+	_check(h.current == 0 and m.get_viewport().gui_get_focus_owner() == h._buttons[0], "it opens on the first section, focused")
+	_reachable("howto", h.section_name(0))
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(h.current == 1, "down on the list shows the next section")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	for i in h.section_count():
+		_check(h.current == i and h._sections[i].visible, "on section %d (%s), and only it shows" % [i, h.section_name(i)])
+		_reachable("howto", h.section_name(i))
 		await _pad(JOY_BUTTON_RIGHT_SHOULDER)
-	_check(howto.current_tab == 0, "RB wraps round to the first tab")
+	_check(h.current == 0, "RB wraps round to the first section")
 	await _pad(JOY_BUTTON_LEFT_SHOULDER)
-	_check(howto.current_tab == howto.get_tab_count() - 1, "LB goes back")
+	_check(h.current == h.section_count() - 1, "LB goes back")
+	_check(not h._rules[0][0].text.contains("{"), "the rules name the bound keys")
 	_check(m._howto._keys.get_child_count() == 24, "the controls tab lists every binding")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
