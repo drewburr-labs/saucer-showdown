@@ -292,7 +292,7 @@ func _test_wormhole() -> void:
 	_check(g.speedy and g.carrying == null, "grey should get the speed boost and spend the cow")
 	sim.kill(g)
 	_steps(sim, 240)
-	_check(g.alive and g.speedy, "speed boost is permanent")
+	_check(g.alive and not g.speedy, "a grey that goes down loses its speed boost")
 
 
 func _fly_to(sim: Sim, o: E.Unit, dest: Vector2, max_ticks: int) -> void:

@@ -301,6 +301,7 @@ func kill(u: E.Unit, by: String = "") -> void:
 			u.held_by.beam_target = null
 			u.held_by = null
 		u.warrior = false
+		u.speedy = false
 		u.gate_t = 0.0
 		u.respawn_t = Cfg.GREY_RESPAWN
 	else:

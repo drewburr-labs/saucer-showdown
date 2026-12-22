@@ -84,8 +84,8 @@ const ELEMENTS := [
 		"name": "Wormholes",
 		"where": "Two wormholes sit on low planks either side of the barn. Either team can use them.",
 		"cards": [
-			["wh_enter", "Bring a cow to a wormhole to run faster for the rest of the round. The cow is used up."],
-			["wh_keep", "The boost stays even if you go down, but you only get it once."],
+			["wh_enter", "Bring a cow to a wormhole to run faster until you go down. The cow is used up."],
+			["wh_lose", "Go down and the boost is gone. Bring another cow to get it back."],
 			["wh_fast", "Boosted Greys outrun everyone, though carrying a cow still slows them down."],
 		],
 	},

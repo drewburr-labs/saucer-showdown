@@ -716,8 +716,8 @@ func _st_locked(w: float, h: float) -> void:
 		draw_line(cx + Vector2(8, -8), cx + Vector2(-8, 8), red, 4.0, true)
 
 
-## A boosted Grey goes down, comes back, and still has its speed.
-func _wh_keep(w: float, h: float) -> void:
+## A boosted Grey goes down and comes back at normal speed.
+func _wh_lose(w: float, h: float) -> void:
 	var cycle := 3.6
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
@@ -730,13 +730,12 @@ func _wh_keep(w: float, h: float) -> void:
 	elif k < back:
 		_poof(Vector2(20.0 + hit * 150.0, gy - 16.0), (k - hit) / 0.5)
 	else:
-		var x := 20.0 + (k - back) * 150.0
+		var x := 20.0 + (k - back) * 150.0 / Cfg.SPEED_BOOST
 		var a := clampf((k - back) / 0.25, 0.0, 1.0)
-		_speed_lines(Vector2(x, gy))
-		_grey(Vector2(x, gy), 0.9, US, _t * 16.0, false, a)
+		_grey(Vector2(x, gy), 0.9, US, _t * 16.0 / Cfg.SPEED_BOOST, false, a)
 		if k - back < 1.0:
 			_bubble(Vector2(x, gy - 16.0), 20.0)
-		_word(Vector2(w - 86.0, 30.0), "still fast", 15, Color(CYAN, 0.9 * a))
+		_word(Vector2(w - 86.0, 30.0), "boost gone", 15, Color(1, 1, 1, 0.8 * a))
 
 
 # --- More combat --------------------------------------------------------------------
