@@ -21,7 +21,13 @@ func _initialize() -> void:
 		["home", func() -> void: pass],
 		["local", func() -> void: m._menu.show_page("local")],
 		["online", func() -> void: m._menu.show_page("online")],
-		["settings_sound", func() -> void: m._menu._open_settings("home")],
+		["howto_goal", func() -> void: m._menu._open_howto("home")],
+		["howto_units", func() -> void: m._menu._howto._tabs.current_tab = 1],
+		["howto_farm", func() -> void: m._menu._howto._tabs.current_tab = 2],
+		["howto_controls", func() -> void: m._menu._howto._tabs.current_tab = 3],
+		["settings_sound", func() -> void:
+			m._menu._close_howto()
+			m._menu._open_settings("home")],
 		["settings_display", func() -> void: m._menu._settings._tabs.current_tab = 1],
 		["settings_controls", func() -> void: m._menu._settings._tabs.current_tab = 2],
 		["lobby", func() -> void:

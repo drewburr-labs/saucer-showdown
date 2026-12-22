@@ -129,9 +129,28 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home", "a second B goes home")
 
+	print("how to play")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(_focus_text() == "How to play", "How to play is after Play local")
+	await _pad(JOY_BUTTON_A)
+	_check(m.page() == "howto", "A on How to play opens it")
+	var howto: TabContainer = m._howto._tabs
+	_check(howto.current_tab == 0 and m.get_viewport().gui_get_focus_owner() == howto.get_tab_bar(), "it opens on the first tab, focused")
+	for i in howto.get_tab_count():
+		_check(howto.current_tab == i, "on tab %d" % i)
+		_reachable("howto", howto.get_tab_title(i))
+		await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(howto.current_tab == 0, "RB wraps round to the first tab")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_check(howto.current_tab == howto.get_tab_count() - 1, "LB goes back")
+	_check(m._howto._keys.get_child_count() == 24, "the controls tab lists every binding")
+	await _pad(JOY_BUTTON_B)
+	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
+
 	print("settings")
-	await _pad(JOY_BUTTON_DPAD_DOWN)
-	await _pad(JOY_BUTTON_DPAD_DOWN)
+	for i in 3:
+		await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_A)
 	_check(m.page() == "settings", "A on Settings opens it")
 	var tabs: TabContainer = m._settings._tabs
@@ -165,6 +184,11 @@ func _run() -> void:
 	_check(m.page() == "" and g.show_help, "it shows the controls and resumes")
 	await _pad(JOY_BUTTON_START)
 	_check(m._pause_btns["help"].text == "Hide controls", "then offers to hide them")
+	m._pause_btns["howto"].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(m.page() == "howto" and g.paused, "How to play opens from the menu, still paused")
+	await _pad(JOY_BUTTON_B)
+	_check(m.page() == "pause", "and B goes back to the menu")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "", "B resumes")
 	g.end_match()

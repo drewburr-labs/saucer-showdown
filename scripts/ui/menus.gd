@@ -1,18 +1,19 @@
 extends CanvasLayer
 ## Every screen outside the arena: home, local setup, play online, the online
-## lobby, the in-game menu and settings. Main decides what the game is
+## lobby, the in-game menu, settings and how to play. Main decides what the game is
 ## doing and this follows along: during a match the menus stay hidden until
 ## Esc or Start, while in a room they show the lobby, and otherwise the home screen.
 ## Bots play a match behind them.
 ##
 ## Everything works from a gamepad too: the d-pad or stick moves between
-## controls, A presses, B goes back, LB / RB switch settings tabs, and A on a
+## controls, A presses, B goes back, LB / RB switch tabs, and A on a
 ## text field opens an on-screen keyboard.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const Settings = preload("res://scripts/settings.gd")
 const UI = preload("res://scripts/ui/ui_kit.gd")
 const SettingsPage = preload("res://scripts/ui/settings_page.gd")
+const HowToPlay = preload("res://scripts/ui/how_to_play.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const PadKeyboard = preload("res://scripts/ui/pad_keyboard.gd")
 
@@ -48,6 +49,7 @@ var _pages := {} # name -> Control
 var _first := {} # name -> the Control to focus when it opens
 var _page := "none"
 var _settings_from := "home" # the page settings goes back to
+var _howto_from := "home" # the page how to play goes back to
 var _after_room := "home" # where to land once a match or room is over
 var _toast: PanelContainer
 var _toast_text: Label
@@ -93,6 +95,7 @@ const READY_GREEN := Color("7dff9a")
 var _pause_note: Label
 var _pause_btns := {} # name -> Button
 var _settings: SettingsPage
+var _howto: HowToPlay
 var _keyboard: PadKeyboard
 
 
@@ -120,6 +123,11 @@ func _ready() -> void:
 	_settings.closed.connect(_close_settings)
 	box.add_child(_settings)
 	_first["settings"] = _settings.first_focus()
+	box = _add_page("howto", 960)
+	_howto = HowToPlay.new()
+	_howto.closed.connect(_close_howto)
+	box.add_child(_howto)
+	_first["howto"] = _howto.first_focus()
 
 	_toast = PanelContainer.new()
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -194,6 +202,8 @@ func show_page(name: String) -> void:
 			_lobby_sig = ""
 		"settings":
 			_settings.open()
+		"howto":
+			_howto.open()
 	_refresh()
 	if is_inside_tree():
 		_focus_page.call_deferred()
@@ -249,7 +259,8 @@ func _process(delta: float) -> void:
 
 ## Pick the page that fits what the game is doing now.
 func _follow() -> void:
-	var from_settings := _settings_from if _page == "settings" else ""
+	# Settings and how to play go back where they came from, so they count as that page.
+	var from_settings := _settings_from if _page == "settings" else (_howto_from if _page == "howto" else "")
 	if game.in_match:
 		if _page not in ["", "pause"] and from_settings != "pause":
 			show_page("")
@@ -277,8 +288,12 @@ func _input(event: InputEvent) -> void:
 			_keyboard.open(field, "ROOM CODE" if field == _code else "YOUR NAME")
 			get_viewport().set_input_as_handled()
 			return
-	elif _page == "settings" and (_pad_pressed(event, JOY_BUTTON_LEFT_SHOULDER) or _pad_pressed(event, JOY_BUTTON_RIGHT_SHOULDER)):
-		_settings.cycle_tab(1 if _pad_pressed(event, JOY_BUTTON_RIGHT_SHOULDER) else -1)
+	elif _page in ["settings", "howto"] and (_pad_pressed(event, JOY_BUTTON_LEFT_SHOULDER) or _pad_pressed(event, JOY_BUTTON_RIGHT_SHOULDER)):
+		var dir := 1 if _pad_pressed(event, JOY_BUTTON_RIGHT_SHOULDER) else -1
+		if _page == "settings":
+			_settings.cycle_tab(dir)
+		else:
+			_howto.cycle_tab(dir)
 		get_viewport().set_input_as_handled()
 		return
 	# Focus went missing (the focused button was hidden, or a click on empty
@@ -326,6 +341,8 @@ func _escape() -> void:
 			_resume()
 		"settings":
 			_close_settings()
+		"howto":
+			_close_howto()
 		"local", "online":
 			_back_home()
 		"match":
@@ -425,6 +442,7 @@ func _build_home() -> void:
 	var online := UI.big_button("Play online", func() -> void: show_page("online"))
 	buttons.add_child(online)
 	buttons.add_child(UI.big_button("Play local", func() -> void: show_page("local")))
+	buttons.add_child(UI.big_button("How to play", func() -> void: _open_howto("home")))
 	buttons.add_child(UI.big_button("Settings", func() -> void: _open_settings("home")))
 	buttons.add_child(UI.big_button("Quit", func() -> void: get_tree().quit()))
 	# Checks for, installs, or retries a failed update: press it again to go on.
@@ -1041,6 +1059,7 @@ func _build_pause() -> void:
 	add.call("help", "", func() -> void:
 		game.show_help = not game.show_help
 		_resume())
+	add.call("howto", "How to play", func() -> void: _open_howto("pause"))
 	add.call("settings", "Settings", func() -> void: _open_settings("pause"))
 	add.call("lobby", "End match · back to lobby", func() -> void: game.end_match())
 	add.call("setup", "Back to setup", func() -> void: game.end_match())
@@ -1094,3 +1113,15 @@ func _close_settings() -> void:
 		_follow()
 		return
 	show_page(_settings_from)
+
+
+func _open_howto(from: String) -> void:
+	_howto_from = from
+	show_page("howto")
+
+
+func _close_howto() -> void:
+	if _howto_from == "pause" and not game.in_match:
+		_follow()
+		return
+	show_page(_howto_from)
