@@ -875,10 +875,16 @@ func _map(w: float, h: float) -> void:
 	for p: Vector2 in m.wormholes:
 		_wormhole(at.call(p), s * 1.2)
 	_tractor_parked(at.call(m.tractor_start), s * 1.1)
-	for i in 3:
-		_cow(at.call(Vector2(m.pasture.x + 50.0 + i * 85.0, Cfg.GROUND_Y - 12.0)), s * 1.1)
+	# Cows amble back and forth in the pasture, either side of the tractor.
+	var homes := [m.pasture.x + 30.0, m.pasture.x + 70.0, m.pasture.y - 45.0]
+	for i in homes.size():
+		var x: float = homes[i] + sin(_t * 0.5 + i * 2.1) * 16.0
+		_cow_walking(at.call(Vector2(x, Cfg.GROUND_Y - 12.0)), s * 1.1, _t * 4.0 + i)
+	# The Overlords hover by their spawns, bobbing and swaying, tilting into the sway.
 	for team in 2:
-		_saucer(at.call(m.overlord_spawn[team]), s * 1.1, team)
+		var ph := _t * 0.7 + team * 1.7
+		var hover := Vector2(sin(ph) * 22.0, sin(_t * 2.2 + team) * 4.0)
+		_saucer(at.call(m.overlord_spawn[team] + hover), s * 1.1, team, cos(ph) * 0.08)
 	# Labels, each by what it names.
 	var lbl := func(p: Vector2, text: String, centre := true) -> void:
 		var q: Vector2 = at.call(p)
