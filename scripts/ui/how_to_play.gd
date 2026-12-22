@@ -52,7 +52,7 @@ const ELEMENTS := [
 	{
 		"name": "Cows",
 		"where": "They graze in the pasture under the barn. Three to start, then a new one every 8 s while fewer than 5 are grazing.",
-		"steps": [["cow_pick", "Pick one up"], ["grey_bank", "Bank it"], ["cow_probe", "Probe it for ×2"]],
+		"steps": [["cow_pick", "Pick up a cow"], ["grey_bank", "Bank a cow"], ["cow_probe", "Probe a cow for ×2"]],
 		"rules": [
 			"A Grey picks a cow up by touching it, one at a time. Press {use} to put it down. Carrying a cow slows you.",
 			"Bank it by carrying it onto your silo's ledge, or by beaming it into your silo. 12 banked wins the round.",
@@ -78,7 +78,7 @@ const ELEMENTS := [
 	{
 		"name": "Probe Stations",
 		"where": "Three, on the top decks: left, middle and right. Each starts neutral, with a white ring.",
-		"steps": [["ov_claim", "An Overlord claims it"], ["station", "Spend a cow: warrior"], ["cow_probe", "Beam a cow through: probed"]],
+		"steps": [["ov_claim", "Claim a station"], ["station", "Become a warrior"], ["cow_probe", "Probe a cow for ×2"]],
 		"rules": [
 			"An Overlord claims a station by touching it, and its ring turns that team's colour. Touching an enemy station takes it over.",
 			"A Grey holding a cow who stands in a neutral or friendly station for half a second spends the cow and becomes a warrior.",
@@ -90,7 +90,7 @@ const ELEMENTS := [
 	{
 		"name": "Wormholes",
 		"where": "Two, on the low decks either side of the barn. Either team can use either one.",
-		"steps": [["wh_enter", "Bring a cow"], ["wh_fast", "Run 35% faster"]],
+		"steps": [["wh_enter", "Spend a cow"], ["wh_fast", "Run 35% faster"]],
 		"rules": [
 			"A Grey holding a cow who stands in a wormhole for half a second spends the cow and runs 35% faster.",
 			"The boost lasts for the rest of the round, even after you go down.",

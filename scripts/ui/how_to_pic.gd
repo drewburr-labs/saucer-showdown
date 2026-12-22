@@ -11,11 +11,15 @@ const Cfg = preload("res://scripts/sim/config.gd")
 const Art = preload("res://scripts/view/art.gd")
 const WinScreen = preload("res://scripts/view/win_screen.gd")
 const MapData = preload("res://scripts/sim/map_data.gd")
+const ArenaView = preload("res://scripts/view/arena_view.gd")
+## Where a damaged saucer shows its hits: the arena's own spots.
+const SCORCHES := ArenaView.SCORCHES
 
 const INK := Color("140f26")
 const GOLD := Color("ffd84a")
 const CYAN := Color("59d7ff")
 const NEUTRAL := Color("c9d6ff") # an unclaimed station's ring
+const PROBE_GREEN := Color("b8ff4a") # a probed cow's antenna, as the arena draws it
 const GREY_SCALE := WinScreen.GREY_SCALE
 const US := 1
 const THEM := 0
@@ -61,7 +65,8 @@ func _military(w: float, h: float) -> void:
 
 
 func _economic(w: float, h: float) -> void:
-	WinScreen._cow_icon(self, Vector2(w * 0.5, h * 0.5 - 6.0), 1.4, US, _t)
+	# A plain cow: any cow banks. (The probed kind gets its own picture under Cows.)
+	_cow_walking(Vector2(w * 0.5, h * 0.5 - 4.0), 1.4, _t * 5.0)
 	_word(Vector2(w - 62.0, 32.0), "×12", 24, GOLD)
 
 
@@ -140,7 +145,7 @@ func _grey_jump(w: float, h: float) -> void:
 	var cycle := 3.6
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
-	var py := gy - 46.0
+	var py := gy - 40.0
 	_plank(w * 0.42, w * 0.86, py)
 	var feet: Vector2
 	var walk := 0.0
@@ -149,7 +154,7 @@ func _grey_jump(w: float, h: float) -> void:
 		walk = _t * 11.0
 	elif k < 1.3:
 		var j := (k - 0.8) / 0.5
-		feet = Vector2(lerpf(w * 0.34, w * 0.54, j), lerpf(gy, py, j) - sin(j * PI) * 26.0)
+		feet = Vector2(lerpf(w * 0.34, w * 0.54, j), lerpf(gy, py, j) - sin(j * PI) * 10.0)
 	elif k < 2.4:
 		feet = Vector2(lerpf(w * 0.54, w * 0.68, clampf((k - 1.3) / 0.5, 0.0, 1.0)), py)
 		walk = _t * 11.0 if k < 1.8 else 0.0
@@ -159,7 +164,10 @@ func _grey_jump(w: float, h: float) -> void:
 	else:
 		feet = Vector2(w * 0.68, gy)
 	if k > 1.9 and k < 2.9:
-		_word(Vector2(w * 0.68 - 52.0, py - 46.0), "down + jump", 16, Color(GOLD, 1.0 - clampf((k - 2.6) / 0.3, 0.0, 1.0)))
+		# Beside the Grey, not over it, so it stays inside the picture.
+		var label := "down + jump"
+		var tw := Art.title_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		_word(Vector2(w * 0.68 - 22.0 - tw, py - 14.0), label, 16, Color(GOLD, 1.0 - clampf((k - 2.6) / 0.3, 0.0, 1.0)))
 	_grey(feet, 0.95, US, walk)
 
 
@@ -169,19 +177,20 @@ func _grey_bank(w: float, h: float) -> void:
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
 	var silo_x := w - 34.0
-	var ledge := gy - 38.0
+	var ledge := gy - 30.0
 	_silo(Vector2(silo_x, gy), US)
 	var run := clampf(k / 1.8, 0.0, 1.0)
 	var x := lerpf(22.0, silo_x - 20.0, run)
-	var hop := sin(clampf((run - 0.6) / 0.4, 0.0, 1.0) * PI * 0.5) * 38.0
+	var hop := sin(clampf((run - 0.6) / 0.4, 0.0, 1.0) * PI * 0.5) * 30.0
 	var feet := Vector2(x, gy - hop if run < 1.0 else ledge)
 	var a := 1.0 - clampf((k - 2.7) / 0.3, 0.0, 1.0)
-	_grey(feet, 1.1, US, _t * 11.0 if run < 1.0 else 0.0, false, a)
+	_grey(feet, 0.95, US, _t * 11.0 if run < 1.0 else 0.0, false, a)
 	if k < 2.0:
-		_carried(feet, 1.1)
+		_carried(feet, 0.95)
 	else:
 		var up := clampf((k - 2.0) / 0.8, 0.0, 1.0)
-		_word(Vector2(silo_x - 10.0, ledge - 50.0 - 24.0 * up), "+1", 24, Color(GOLD, 1.0 - up * up))
+		# Beside the Grey on the ledge, rising a little, so it stays inside the picture.
+		_word(Vector2(silo_x - 70.0, ledge - 6.0 - 22.0 * up), "+1", 24, Color(GOLD, 1.0 - up * up))
 
 
 ## A warrior hovers on its jets, firing.
@@ -278,20 +287,20 @@ func _tr_board(w: float, h: float) -> void:
 
 ## The tractor rolls along and flattens an enemy Grey in front of it.
 func _tr_squash(w: float, h: float) -> void:
-	var cycle := 3.6
+	var cycle := 3.0
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
 	var sc := 0.85
-	var x := lerpf(w * 0.18, w * 0.62, k / 3.6)
-	var o := Vector2(x, gy - Cfg.TRACTOR_HALF.y * sc)
 	var foe := w * 0.72
 	var hit_x := foe - (Cfg.TRACTOR_HALF.x + 4.0) * sc
-	var hit := x >= hit_x
-	if not hit:
+	var impact := 0.9 # seconds into the loop: soon, so there's little waiting for it
+	var speed := w * 0.1
+	var x := hit_x + (k - impact) * speed
+	var o := Vector2(x, gy - Cfg.TRACTOR_HALF.y * sc)
+	if k < impact:
 		_grey(Vector2(foe, gy), 0.85, THEM, 0.0, true)
 	else:
-		var since := (x - hit_x) / (w * 0.44 / 3.6)
-		_poof(Vector2(foe, gy - 16.0), since)
+		_poof(Vector2(foe, gy - 16.0), (k - impact) / 0.6)
 	WinScreen._tractor_icon(self, o - Vector2(0, 17.0) * sc, sc, US, _t)
 
 
@@ -416,23 +425,12 @@ func _grey_shot(w: float, h: float) -> void:
 		_cow(Vector2(foe_x + 12.0 * fall, lerpf(top, gy - 10.0, fall * fall)), lerpf(0.56, 0.75, fall), fall * 0.2)
 
 
-## Three saucers: whole, smoking after one hit, sparking after two.
+## Three saucers: whole, then holed once and smoking, then holed twice,
+## sparking and wobbling, as the arena draws a damaged one.
 func _damage(w: float, h: float) -> void:
 	for i in 3:
-		var p := Vector2(w * (0.18 + 0.32 * i), h * 0.42 + sin(_t * 2.0 + i) * 2.0)
-		_saucer(p, 0.62, US)
-		if i >= 1:
-			for s in 3:
-				var ph := fmod(_t * 0.9 + s / 3.0, 1.0)
-				draw_circle(p + Vector2(8.0 - 8.0 * ph, -10.0 - 24.0 * ph), 3.0 + 5.0 * ph,
-						Color(0.55, 0.55, 0.6, 0.6 * (1.0 - ph)), true, -1.0, true)
-		if i >= 2:
-			for s in 4:
-				var ph := fmod(_t * 3.1 + s * 0.27, 1.0)
-				var ang := s * 1.7 + floorf(_t * 3.1 + s * 0.27) * 2.3
-				var dir := Vector2(cos(ang), sin(ang) * 0.6 - 0.4)
-				var a := p + Vector2(-6, 2) + dir * 16.0 * ph
-				draw_line(a, a + dir * 5.0, Color(1.0, 0.85, 0.3, 1.0 - ph), 2.0, true)
+		var p := Vector2(w * (0.18 + 0.32 * i), h * 0.44 + sin(_t * 2.0 + i) * 2.0)
+		_saucer_damaged(p, 0.62, US, i, i * 1.3)
 		for pip in Cfg.OV_HP:
 			var on := pip < Cfg.OV_HP - i
 			draw_rect(Rect2(p.x - 18.0 + pip * 13.0, h - 26.0, 10.0, 8.0), Cfg.TEAM_COLORS[US] if on else Color(1, 1, 1, 0.15))
@@ -533,8 +531,59 @@ func _word(pos: Vector2, s: String, sz: int, c: Color) -> void:
 	draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 
 
-func _saucer(p: Vector2, sc: float, team: int) -> void:
-	WinScreen._tex(self, "saucer", team, p, Vector2(44, 30), sc)
+func _saucer(p: Vector2, sc: float, team: int, rot := 0.0) -> void:
+	WinScreen._tex(self, "saucer", team, p, Vector2(44, 30), sc, rot)
+
+
+## A saucer that has taken `dmg` hits: a scorched hole and crack for each (at
+## the arena's spots), smoke from each hole, and at two hits sparks, flickering
+## lights and a nervous wobble. `seed` keeps saucers side by side out of step.
+func _saucer_damaged(p: Vector2, sc: float, team: int, dmg: int, seed := 0.0) -> void:
+	var t := _t + seed
+	var rot := sin(t * 9.0) * 0.06 if dmg >= 2 else 0.0
+	if dmg >= 2:
+		p.y += sin(t * 23.0) * 1.2 * sc
+	var xf := Transform2D(rot, Vector2(sc, sc), 0.0, p)
+	# Smoke rises from each hole, darker and thicker once it's badly hurt.
+	for k in mini(dmg, SCORCHES.size()):
+		var q: Vector2 = xf * (SCORCHES[k][0] as Vector2)
+		for n in 3:
+			var ph := fmod(t * 0.9 + n / 3.0 + k * 0.5, 1.0)
+			var shade := 0.25 if dmg >= 2 else 0.5
+			draw_circle(q + Vector2((4.0 - 8.0 * ph) * sc, -30.0 * ph * sc), (3.0 + 5.0 * ph) * sc + 1.0,
+					Color(shade, shade * 0.95, shade * 1.15, 0.6 * (1.0 - ph)), true, -1.0, true)
+	_saucer(p, sc, team, rot)
+	# Its lights, with the ones by each hole shorting out.
+	var c: Color = Cfg.TEAM_COLORS[team]
+	var sockets := [Vector2(-28, 5.5), Vector2(-14, 8), Vector2(0, 8.8), Vector2(14, 8), Vector2(28, 5.5)]
+	for k in sockets.size():
+		var on := int(t * 8.0) % sockets.size() == k
+		var la := 0.95 if on else 0.6
+		if (dmg >= 1 and k == 1) or (dmg >= 2 and k == 3):
+			la *= 0.15 if fmod(t * 13.0 + k * 1.7, 3.0) > 0.4 else 1.0
+		draw_circle(xf * (sockets[k] as Vector2), 2.4 * sc + 0.6, Color(GOLD if on else c.lightened(0.6), la), true, -1.0, true)
+	# The holes themselves: soot, a crack and a glowing ember.
+	var soot := Color(0.08, 0.06, 0.12)
+	for k in mini(dmg, SCORCHES.size()):
+		var sc_k: Array = SCORCHES[k]
+		var hc: Vector2 = sc_k[0]
+		draw_set_transform_matrix(xf)
+		draw_circle(hc, 8.0, Color(soot, 0.4), true, -1.0, true)
+		draw_circle(hc + Vector2(-3.0, 1.0), 4.5, Color(soot, 0.75), true, -1.0, true)
+		draw_circle(hc + Vector2(2.5, 0.0), 5.0, Color(soot, 0.85), true, -1.0, true)
+		draw_polyline(PackedVector2Array(sc_k[1]), INK, 2.0, true)
+		var fl := 0.55 + 0.45 * sin(t * 19.0 + k * 3.0) * sin(t * 7.0 + k)
+		draw_circle(hc + Vector2(1.0, 0.0), 1.6 + fl, Color(1.0, 0.55, 0.2, 0.9), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
+	# Badly hurt, the holes spit sparks.
+	if dmg >= 2:
+		for k in SCORCHES.size():
+			var q: Vector2 = xf * (SCORCHES[k][0] as Vector2)
+			for n in 3:
+				var ph := fmod(t * 2.6 + n * 0.33 + k * 0.5, 1.0)
+				var ang := -PI * (0.15 + 0.7 * fmod(n * 0.37 + floorf(t * 2.6 + n * 0.33 + k * 0.5) * 0.61, 1.0))
+				var v := Vector2.from_angle(ang) * 26.0 * ph + Vector2(0, 30.0 * ph * ph)
+				draw_line(q + v, q + v * 1.25, Color(1.0, 0.85, 0.4, 1.0 - ph), 1.6, true)
 
 
 func _beam(p: Vector2, bottom: float, team: int) -> void:
@@ -566,11 +615,17 @@ func _poof(p: Vector2, k: float) -> void:
 		draw_circle(p + d, 6.0 * (1.0 - k) + 1.0, Color(0.85, 0.85, 0.95, 0.8 * (1.0 - k)), true, -1.0, true)
 
 
-## A cow sprite; `probed` tints it the way a probed cow glows.
+## A cow sprite; a `probed` one is tinted and wears the probe antenna, as the
+## arena draws it.
 func _cow(p: Vector2, sc: float, rot := 0.0, a := 1.0, probed := false) -> void:
-	var mod := Color.WHITE.lerp(Cfg.TEAM_COLORS[US].lightened(0.4), 0.35) if probed else Color.WHITE
+	var mod := Color(0.85, 1.0, 0.7) if probed else Color.WHITE
 	mod.a = a
 	WinScreen._tex(self, "cow", -1, p, Vector2(22, 22), sc, rot, mod)
+	if probed:
+		var xf := Transform2D(rot, Vector2(sc, sc), 0.0, p)
+		var ant := xf * Vector2(16.0, -16.0)
+		draw_line(xf * Vector2(14.0, -9.0), ant, Color(INK, a), 2.0 * sc, true)
+		draw_circle(ant, 2.6 * sc, Color(PROBE_GREEN, a), true, -1.0, true)
 
 
 ## A cow on its legs, walking in place (`walk` is its stride's phase).
@@ -625,7 +680,7 @@ func _silo(base: Vector2, team: int) -> void:
 	var r := Rect2(base.x - 6.0, 12.0, 46.0, base.y - 12.0)
 	draw_rect(r, c.darkened(0.45))
 	draw_rect(Rect2(r.position.x, r.position.y, 8.0, r.size.y), c.darkened(0.2))
-	draw_rect(Rect2(base.x - 26.0, base.y - 38.0, 26.0, 6.0), Color("8a6440"))
+	draw_rect(Rect2(base.x - 26.0, base.y - 30.0, 26.0, 6.0), Color("8a6440"))
 	draw_arc(Vector2(base.x + 17.0, 12.0), 23.0, PI, TAU, 20, c, 4.0, true)
 
 
