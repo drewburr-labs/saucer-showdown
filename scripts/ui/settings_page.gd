@@ -17,6 +17,7 @@ var _res_list: Array = []
 var _vsync: CheckBox
 var _fps: OptionButton
 var _show_fps: CheckBox
+var _discord: CheckBox
 const DEVICES := ["kb1", "kb2", "pad"]
 const NO_INPUT := -1 # what _captured() returns for an event that binds nothing
 const CANCEL := -2
@@ -59,6 +60,7 @@ func open() -> void:
 	_vsync.set_pressed_no_signal(Settings.value("vsync"))
 	_fps.select(maxi(0, Settings.FPS_CAPS.find(Settings.value("max_fps"))))
 	_show_fps.set_pressed_no_signal(Settings.value("show_fps"))
+	_discord.set_pressed_no_signal(Settings.value("discord"))
 	_refresh_keys()
 
 
@@ -149,6 +151,10 @@ func _display_tab() -> Control:
 	_show_fps.text = "Show frame rate"
 	_show_fps.toggled.connect(func(on: bool) -> void: Settings.set_value("show_fps", on))
 	box.add_child(_show_fps)
+	_discord = CheckBox.new()
+	_discord.text = "Show what I'm playing on Discord"
+	_discord.toggled.connect(func(on: bool) -> void: Settings.set_value("discord", on))
+	box.add_child(_discord)
 	box.add_child(UI.label("Resolution sets the window size; fullscreen always fills the screen. The game itself runs at 60 ticks a second whatever the frame rate.", 15, Color(1, 1, 1, 0.45), true))
 	return box
 

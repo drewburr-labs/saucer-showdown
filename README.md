@@ -95,6 +95,7 @@ scripts/
   net/net_peer.gd      game message protocol, and the direct ENet transport
   net/relay_link.gd    the same, through the relay server
   update/updater.gd    update check and self-install from GitHub Releases
+  discord/presence.gd  Discord status (what you're playing), over Discord's local socket or pipe
   audio/sound.gd       effects, loops, menu clicks and music, from the sim's events and state
   view/
     arena_view.gd      draws the arena from sim state: sprites, animation, particles, glow
@@ -116,6 +117,7 @@ tools/
   screenshot.gd        runs the game and saves screenshots
   menu_shots.gd        saves a screenshot of every menu page
   sprite_sheet.gd      saves every sprite, in both team colours, on one sheet
+  discord_icon.gd      draws docs/discord-icon.png, the picture on the Discord status
   make_sounds.gd       synthesises every sound in assets/sounds
   sim_trace.gd         plays fixed matches and writes the sim's checksums
   update_relay.sh      refreshes relay/ from a tag of drewburr-labs/game-relay, and fetches its server for test_net
@@ -128,6 +130,7 @@ tests/
   test_relay_restart.gd  a match carries on when the relay restarts or crashes under it
   test_input.gd        gamepad bindings, read and rebound on the settings page; F1 help naming them
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
+  test_discord.gd      the Discord status for each state, and its IPC against a fake Discord
   bot_stats.gd         balance probe: how bot-only matches end
 relay/                 a copy of the relay's client scripts from drewburr-labs/game-relay (see relay/README.md)
   relay_protocol.gd    the wire format and the relay's address
@@ -230,6 +233,10 @@ godot --headless --path . --script tests/test_input.gd
 
 ```bash
 godot --headless --path . --script tests/test_menus.gd
+```
+
+```bash
+godot --headless --path . --script tests/test_discord.gd
 ```
 
 ```bash

@@ -87,7 +87,7 @@ jobs:
 
       # All at once: they share no state, and it halves the wait.
       - name: Run tests
-        run: tools/run_tests.sh ~/godot/godot sim updater net relay_restart input menus
+        run: tools/run_tests.sh ~/godot/godot sim updater net relay_restart input menus discord
 
       - name: Export Linux
         run: |

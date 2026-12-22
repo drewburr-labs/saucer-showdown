@@ -38,6 +38,7 @@ const Hud = preload("res://scripts/view/hud.gd")
 const Menus = preload("res://scripts/ui/menus.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Updater = preload("res://scripts/update/updater.gd")
+const Presence = preload("res://scripts/discord/presence.gd")
 
 enum Role { OFFLINE, HOST, CLIENT }
 const Msg = NetPeer.Msg
@@ -78,6 +79,7 @@ var my_vote := 0 # this machine's vote on the decided match: 1 play again, -1 ba
 var paused := false
 var show_help := false # the controls overlay, toggled with F1
 var updater: Updater
+var presence: Presence
 
 var role := Role.OFFLINE
 var net: NetPeer # a RelayLink when going through the relay
@@ -147,6 +149,9 @@ func _ready() -> void:
 	updater = Updater.new()
 	add_child(updater)
 	updater.check()
+	presence = Presence.new()
+	presence.game = self
+	add_child(presence)
 	_menu = Menus.new()
 	_menu.game = self
 	add_child(_menu)
