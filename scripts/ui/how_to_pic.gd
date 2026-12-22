@@ -96,29 +96,43 @@ func _ov_fly(w: float, h: float) -> void:
 func _ov_carry(w: float, h: float) -> void:
 	var cycle := 4.2
 	var k := fmod(_t, cycle)
+	var cow := int(floorf(_t / cycle)) % 2 == 1 # every other loop it carries a cow instead
 	var gy := h - 14.0
-	var deck := Vector2(w * 0.62, w * 0.97)
-	var deck_y := 52.0
-	_plank(deck.x, deck.y, deck_y)
+	var deck_y := gy - 14.0
+	_plank(w * 0.62, w * 0.97, deck_y)
 	var x0 := w * 0.24
 	var x1 := w * 0.8
+	var release := 2.7
 	var sx := lerpf(x0, x1, _smooth((k - 1.4) / 1.2))
-	var sp := Vector2(sx, 18.0 + sin(_t * 2.2) * 2.0)
-	var beaming := k < 2.7
-	var hang := sp.y + 66.0 # where a lifted Grey's feet hang, below the saucer
-	var feet: Vector2
+	var sy := 21.0 + sin(_t * 2.2) * 2.0
+	if k > release: # let go, and fly off up and away
+		var off := (k - release)
+		sx = x1 + off * off * 120.0
+		sy -= off * 18.0
+	var sp := Vector2(sx, sy)
+	var beaming := k < release
+	# Where its cargo hangs under the beam, and where it lands: a Grey by its
+	# feet, a cow by its middle.
+	var hang := sp.y + (52.0 if not cow else 40.0)
+	var ground := gy if not cow else gy - 10.0
+	var land := deck_y if not cow else deck_y - 10.0
+	var at: Vector2
 	if k < 0.4:
-		feet = Vector2(x0, gy)
+		at = Vector2(x0, ground)
 	elif k < 1.4:
-		feet = Vector2(x0, lerpf(gy, hang, _smooth((k - 0.4) / 1.0)))
+		at = Vector2(x0, lerpf(ground, hang, _smooth((k - 0.4) / 1.0)))
 	elif beaming:
-		feet = Vector2(sx, hang)
+		at = Vector2(sx, hang)
 	else:
-		feet = Vector2(x1, lerpf(hang, deck_y, clampf((k - 2.7) / 0.15, 0.0, 1.0)))
+		var f := clampf((k - release) / 0.25, 0.0, 1.0)
+		at = Vector2(x1, lerpf(hang, land, f * f))
 	if beaming:
 		_beam(sp, gy, US)
 	var a := 1.0 - clampf((k - 3.9) / 0.3, 0.0, 1.0)
-	_grey(feet, 0.85, US, 0.0, false, a)
+	if cow:
+		_cow(at, 0.75, sin(_t * 3.0) * 0.08 if beaming and k > 0.4 else 0.0, a)
+	else:
+		_grey(at, 0.85, US, 0.0, false, a)
 	_saucer(sp, 0.6, US)
 
 
