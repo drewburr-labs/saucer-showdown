@@ -43,7 +43,7 @@ const ELEMENTS := [
 		"rules": [
 			"Run and jump. Hold {down} and press {jump} to drop through a plank.",
 			"Greys do the farm work: carry cows to your silo, drive the tractor, and use Probe Stations and wormholes.",
-			"Greys have no gun until they become warriors, and one shot takes them down.",
+			"Greys have no gun until they become warriors. One shot takes a Grey down, and it respawns after a short wait.",
 		],
 	},
 	{
@@ -97,8 +97,8 @@ const ELEMENTS := [
 			["shot_range", "Shots fly straight, and only so far."],
 			["grey_shot", "Greys go down in one hit, and drop what they carry."],
 			["damage", "Saucers take 3 hits: they smoke after one and spark after two."],
-			["wreck", "A downed saucer leaves a wreck you can stand on until its Overlord comes back."],
-			["shield", "Anyone coming back is shielded for a moment: shots pass through them and the tractor can't run them over."],
+			["wreck", "A downed saucer leaves a wreck you can stand on until its Overlord respawns."],
+			["shield", "Anyone who respawns is shielded for a moment: shots pass through them and the tractor can't run them over."],
 			["ov_down", "Down the enemy Overlord 3 times to win the round."],
 		],
 	},
