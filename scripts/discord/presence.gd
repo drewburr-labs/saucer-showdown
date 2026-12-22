@@ -11,9 +11,8 @@ extends Node
 ##
 ## It reads the game's state and nothing reads it back; the sim never sees it.
 
-## The Discord application whose name and art the status shows.
+## The Discord application whose name and icon the status shows.
 const APP_ID := ""
-const ICON_URL := "https://raw.githubusercontent.com/drewburr-labs/saucer-showdown/main/docs/discord-icon.png"
 const GAME_URL := "https://github.com/drewburr-labs/saucer-showdown/releases/latest"
 
 const CHECK_EVERY := 1.0 # seconds between looks at the game's state
@@ -145,8 +144,8 @@ func snapshot() -> Dictionary:
 
 ## The activity Discord shows for state `s` (see snapshot()).
 static func activity_for(s: Dictionary) -> Dictionary:
+	# No "assets": Discord shows the application's own icon then.
 	var a := {
-		"assets": {"large_image": ICON_URL, "large_text": "Saucer Showdown"},
 		"buttons": [{"label": "Get the game", "url": GAME_URL}],
 	}
 	var size := "%dv%d" % [s["greys"] + 1, s["greys"] + 1]

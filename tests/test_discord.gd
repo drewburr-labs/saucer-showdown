@@ -114,7 +114,7 @@ func _state(over: Dictionary) -> Dictionary:
 func _test_activities() -> void:
 	var a := Presence.activity_for(_state({}))
 	_check(a["details"] == "In the menus" and not a.has("state") and not a.has("party"), "menus")
-	_check(a["assets"]["large_image"].begins_with("https://"), "icon is a URL")
+	_check(not a.has("assets"), "no picture of our own, so Discord shows the app's icon")
 
 	a = Presence.activity_for(_state({"online": true, "in_lobby": true, "greys": 2, "players": 3, "room_size": 6, "room": "ABCD"}))
 	_check(a["details"] == "In an online lobby" and a["state"] == "3v3, waiting for players", "lobby text")
