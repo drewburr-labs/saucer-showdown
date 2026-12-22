@@ -75,7 +75,7 @@ const ELEMENTS := [
 		"cards": [
 			["ov_claim", "An Overlord claims a station by touching it, and its ring turns their colour. Enemy stations can be taken the same way."],
 			["station", "Bring a cow to a neutral or friendly station to become a warrior. The cow is used up."],
-			["warrior", "Warriors shoot with {fire} and hover by holding {jump} in the air, but can't carry cows or drive. Go down and the armour is gone."],
+			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover, but can't carry cows or drive. Go down and the armour is gone."],
 			["cow_probe", "Your Overlord can beam a cow through a station to double its value."],
 			["st_locked", "Enemy stations don't work for you until your Overlord takes them back."],
 			["ov_carry", "Climb the planks to reach the stations, or get beamed up by your Overlord."],
