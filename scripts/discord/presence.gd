@@ -12,7 +12,7 @@ extends Node
 ## It reads the game's state and nothing reads it back; the sim never sees it.
 
 ## The Discord application whose name and icon the status shows.
-const APP_ID := ""
+const APP_ID := "1584959299707342871"
 const GAME_URL := "https://github.com/drewburr-labs/saucer-showdown/releases/latest"
 
 const CHECK_EVERY := 1.0 # seconds between looks at the game's state
