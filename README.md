@@ -133,7 +133,7 @@ tests/
   test_updater.gd      headless tests for version ordering and asset choice
   test_net.gd          host and clients over loopback (and with fake lag), checked tick by tick; the lobby
   test_relay_restart.gd  a match carries on when the relay restarts or crashes under it
-  test_input.gd        gamepad bindings, read and rebound on the settings page; F1 help naming them
+  test_input.gd        jump presses, gamepad bindings, read and rebound on the settings page; F1 help naming them
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
   test_discord.gd      the Discord status for each state, and its IPC against a fake Discord
   bot_stats.gd         balance probe: how bot-only matches end

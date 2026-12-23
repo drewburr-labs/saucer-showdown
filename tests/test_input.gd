@@ -1,5 +1,5 @@
 extends SceneTree
-## Gamepad bindings: the defaults, a faked gamepad read through them,
+## Jump presses while another jump key is held. Gamepad bindings: the defaults, a faked gamepad read through them,
 ## rebinding on the settings page with a gamepad, and the F1 help naming
 ## whatever is bound. Uses a scratch settings
 ## file, so the player's own settings are never touched.
@@ -8,6 +8,7 @@ extends SceneTree
 const Watchdog = preload("res://tests/watchdog.gd")
 const Settings = preload("res://scripts/settings.gd")
 const LocalInput = preload("res://scripts/input/local_input.gd")
+const InputFrame = preload("res://scripts/sim/input_frame.gd")
 const SettingsPage = preload("res://scripts/ui/settings_page.gd")
 const Hud = preload("res://scripts/view/hud.gd")
 
@@ -108,6 +109,15 @@ func _run() -> void:
 	_check(input.state("pad0")["jump"], "Y jumps")
 	_button(JOY_BUTTON_Y, false)
 
+	print("a jump press counts while another jump key is held")
+	Settings.reset_keys()
+	# W and Up move as well as jump, so they're often down when Space is pressed.
+	_check(_presses([KEY_W, KEY_D], [KEY_SPACE], true) == 1, "Space jumps with W held")
+	_check(_presses([KEY_UP, KEY_RIGHT], [KEY_SPACE], true) == 1, "Space jumps with the Up arrow held")
+	_check(_presses([KEY_W, KEY_D], [KEY_SPACE], false) == 1, "and with more players allowed")
+	_check(_presses([KEY_A], [KEY_SPACE], true) == 1, "one press is one jump with no jump key held")
+	_check(_presses([KEY_W], [KEY_D], true) == 0, "a key that doesn't jump adds none")
+
 	print("reset")
 	Settings.reset_keys()
 	_check(Settings.keys("pad", "jump") == [JOY_BUTTON_A], "back to A")
@@ -136,6 +146,40 @@ func _run() -> void:
 	print("ALL TESTS PASSED" if _failed == 0 else "%d FAILED" % _failed)
 	_watchdog.stop()
 	quit(1 if _failed > 0 else 0)
+
+
+## How many new jump presses the sim sees each time `keys` are tapped with
+## `held` already down. Taps three times; -1 if they don't all come out the same.
+func _presses(held: Array, keys: Array, solo: bool) -> int:
+	var input := LocalInput.new()
+	for k: Key in held:
+		_key_to(k, true)
+	var down := false
+	for i in 3:
+		input.poll()
+		down = input.packet(solo)[4] & InputFrame.JUMP != 0
+	var counts := []
+	for tap in 3:
+		var n := 0
+		for i in 8:
+			if i == 0 or i == 4:
+				for k: Key in keys:
+					_key_to(k, i == 0)
+			input.poll()
+			var now := input.packet(solo)[4] & InputFrame.JUMP != 0
+			n += int(now and not down)
+			down = now
+		counts.append(n)
+	for k: Key in held:
+		_key_to(k, false)
+	return counts[0] if counts.count(counts[0]) == 3 else -1
+
+
+func _key_to(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = down
+	_send(e)
 
 
 func _send(e: InputEvent) -> void:
