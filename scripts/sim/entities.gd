@@ -36,7 +36,6 @@ class Unit extends RefCounted:
 	var drop_t := 0.0
 	var jump_buf := 0.0 # time left on a jump pressed in the air
 	var coyote_t := 0.0 # time left to jump after leaving the ground
-	var pickup_cd := 0.0
 	var gate_t := 0.0
 
 	# Inputs. A human or a bot writes these before every Sim.step().

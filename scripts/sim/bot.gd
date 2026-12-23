@@ -107,6 +107,8 @@ func _worker() -> void:
 			dest = sim.map.wormholes[u.team]
 		_goto(dest, 6.0)
 		return
+	if sim.cow_in_reach(u) != null:
+		u.in_action = not u.prev_action
 	var cow = _nearest_cow()
 	if cow != null:
 		_goto(cow.pos, 2.0)
@@ -121,9 +123,8 @@ func _herd() -> void:
 	var side: float = -sim.tractor_dir(u.team)
 	var dx := u.pos.x - b.pos.x
 	var ground_y := Cfg.GROUND_Y - u.half.y
-	# The bull takes no notice of a Grey with a cow. Holding use puts one down
-	# and keeps us from picking up another on the way.
-	u.in_action = true
+	# The bull takes no notice of a Grey with a cow, so put it down.
+	u.in_action = u.carrying != null and not u.prev_action
 	if skill > Skill.EASY:
 		if b.mode in [E.Bull.WINDUP, E.Bull.CHARGE] and signf(dx) == b.charge_dir \
 				and absf(dx) < Cfg.BULL_CHARGE_DIST + 90.0:

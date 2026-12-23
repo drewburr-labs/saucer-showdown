@@ -19,7 +19,8 @@ const UI_GOLD := Color("ffd84a") # the menus' gold (UiKit.GOLD)
 const HELP := [
 	["", ""],
 	["", "Overlord (saucer): flies, shoots, beams cows or teammates, claims Probe Stations by touch."],
-	["", "Grey: carries cows. Use next to the tractor to ride it; stand beside the bull to shoo it away. Down + jump drops through a platform."],
+	["", "Grey: carries cows. Use next to a cow to pick it up, or the tractor to ride it."],
+	["", "Greys shoo the bull by standing beside it. Down + jump drops through a platform."],
 	["", "Stand in a Probe Station with a cow to become a warrior; in a wormhole for a speed boost."],
 	["", ""],
 	["Win", "Shoot down the rival Overlord 3 times (3 hits each), bank 12 cows, or get the tractor or the bull home."],

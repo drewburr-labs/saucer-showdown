@@ -37,7 +37,7 @@ When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) t
 
 A round has the tractor or the bull, never both. By default rounds take turns between them, starting with either at random, and the turns carry on from one match to the next. **Tractor or bull** in the local setup and the lobby's match settings can make every round a tractor round or every round a bull round instead. Each round's opening note says which it is.
 
-**The bull** stands in the middle of the farm and walks away from Greys on the ground near it: stand on the far side of it and it heads for your crop circle. One Grey is enough. More on the same side move it faster, and Greys on the other side cancel yours one for one. Warriors, Greys still shielded from a respawn and Greys carrying a cow don't count. A Grey holding use doesn't pick up cows, so hold it while herding through the pasture. In a 2v2, where each team has one Grey, the bull walks twice as fast and its temper rises twice as fast. Every Grey near it past the first raises its temper (the ring over its back); a lone Grey lets it cool. When the ring fills, the bull snorts, paws the ground, then charges the side with more Greys (the nearest Grey if they're even), flattening any Grey it hits and keeping the ground it covered. Jump to clear a charge. Whichever crop circle the bull ends up in, that team wins the round.
+**The bull** stands in the middle of the farm and walks away from Greys on the ground near it: stand on the far side of it and it heads for your crop circle. One Grey is enough. More on the same side move it faster, and Greys on the other side cancel yours one for one. Warriors, Greys still shielded from a respawn and Greys carrying a cow don't count. In a 2v2, where each team has one Grey, the bull walks twice as fast and its temper rises twice as fast. Every Grey near it past the first raises its temper (the ring over its back); a lone Grey lets it cool. When the ring fills, the bull snorts, paws the ground, then charges the side with more Greys (the nearest Grey if they're even), flattening any Grey it hits and keeping the ground it covered. Jump to clear a charge. Whichever crop circle the bull ends up in, that team wins the round.
 
 A match is a single round, best of 3 rounds (the default) or best of 5, picked before it starts; every round is played on the same farm. The top bar always says which, with the round number and a pip for each round win the match takes, and each round opens with a note on where the match stands ("Round 2 of a best of 3: first to 2 round wins takes the match").
 
@@ -54,11 +54,11 @@ When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to
 Everyone keeps the unit they start the match with.
 
 - **Overlord (saucer):** flies freely. Fire shoots where you're moving. Hold the beam over a cow or a teammate to lift it, and fly it wherever you like; you're slow while beaming. Touch a Probe Station to claim it.
-- **Grey:** runs and jumps; down + jump drops through a platform. Touching a cow picks it up. Carry it to your silo ledge to bank it. Press use next to the tractor to ride it (use or jump to hop off). On a bull round, stand beside the bull to shoo it away from you.
+- **Grey:** runs and jumps; down + jump drops through a platform. Press use next to a cow to pick it up, and again to put it down. Carry it to your silo ledge to bank it. Press use next to the tractor to ride it (use or jump to hop off); if a cow is in reach too, the first press takes the cow and the second boards. On a bull round, stand beside the bull to shoo it away from you.
 - **Probe Station** (upper decks): stand in it with a cow to become a warrior with a ray gun and a short hover. Warriors can't carry cows or ride the tractor. Enemy-claimed stations are locked.
 - **Wormhole** (lower decks): stand in it with a cow for a speed boost that lasts until you go down.
 - **Probed cows:** a cow the Overlord beams through a Probe Station glows, is slower to carry, and banks for 2.
-- **Cow heists:** an enemy grey that touches a cow in your beam takes it.
+- **Cow heists:** an enemy grey that presses use next to a cow in your beam takes it.
 - **Saucer damage:** a saucer takes 3 hits to bring down. It smokes after one and sparks after two; the bar beside its lives shows what's left. A fresh saucer is back to full.
 - **Saucer wrecks:** a downed saucer stays where it falls as a platform until its Overlord respawns.
 

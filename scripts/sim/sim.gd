@@ -14,7 +14,7 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 3
+const STATE_VERSION := 4
 
 enum Win { NONE, MILITARY, ECONOMIC, TRACTOR, BULL }
 const WIN_NAMES := ["", "Military", "Economic", "Tractor", "Bull"]
@@ -183,7 +183,6 @@ func _add_unit(team: int, kind: int, slot: int) -> void:
 func _step_unit(u: E.Unit, dt: float) -> void:
 	u.fire_cd = maxf(0.0, u.fire_cd - dt)
 	u.shield_t = maxf(0.0, u.shield_t - dt)
-	u.pickup_cd = maxf(0.0, u.pickup_cd - dt)
 	if not u.alive:
 		u.respawn_t -= dt
 		if u.respawn_t <= 0.0:
@@ -238,7 +237,11 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 		return
 
 	if action_pressed and not u.warrior:
-		if objective == Objective.TRACTOR and tractor.rider == null and _overlap(u.pos, u.half, tractor.pos, Cfg.TRACTOR_HALF):
+		# A cow in reach comes first: next to the tractor, a second press boards.
+		var cow = cow_in_reach(u)
+		if cow != null:
+			_grab_cow(cow, u)
+		elif objective == Objective.TRACTOR and tractor.rider == null and _overlap(u.pos, u.half, tractor.pos, Cfg.TRACTOR_HALF):
 			_drop_cow(u)
 			u.riding = true
 			u.grounded = false
@@ -247,7 +250,8 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 			u.on_plat = -1
 			tractor.rider = u
 			return
-		_drop_cow(u)
+		else:
+			_drop_cow(u)
 
 	var speed := Cfg.GREY_RUN
 	if u.speedy:
@@ -578,14 +582,7 @@ func _step_cows(dt: float) -> void:
 				if map.silo_zone[h.team].has_point(h.pos):
 					_deposit(c, h.team)
 			E.CowState.BEAMED:
-				# Cow heist: an enemy grey can grab a cow out of the beam.
-				var o: E.Unit = c.holder
-				for u: E.Unit in units:
-					if u.team != o.team and _can_carry(u) and _overlap(u.pos, u.half, c.pos, c.half):
-						o.beam_target = null
-						_give_cow(c, u)
-						events.append({"type": "heist", "pos": c.pos, "team": u.team})
-						break
+				pass # _step_beams moves it
 
 
 func _step_loose_cow(c: E.Cow, dt: float) -> void:
@@ -607,20 +604,29 @@ func _step_loose_cow(c: E.Cow, dt: float) -> void:
 		if map.silo_zone[team].has_point(c.pos):
 			_deposit(c, team)
 			return
-	for u: E.Unit in units:
-		if _can_carry(u) and _overlap(u.pos, u.half, c.pos, c.half):
-			_give_cow(c, u)
-			return
 
 
-## A Grey holding the use button keeps its hands to itself: that's how one
-## herds the bull through the pasture without picking up every cow it meets.
-func _can_carry(u: E.Unit) -> bool:
-	return u.alive and u.kind == E.Kind.GREY and not u.warrior and u.carrying == null \
-			and not u.riding and u.held_by == null and u.pickup_cd <= 0.0 and not u.in_action
+## The nearest cow `u` would pick up by pressing use now: a loose one it's
+## touching, or one in an enemy saucer's beam. Null if there's none.
+func cow_in_reach(u: E.Unit) -> E.Cow:
+	if not u.alive or u.kind != E.Kind.GREY or u.warrior or u.carrying != null \
+			or u.riding or u.held_by != null:
+		return null
+	var best: E.Cow = null
+	var best_d := INF
+	for c: E.Cow in cows:
+		var free: bool = c.state == E.CowState.LOOSE \
+				or (c.state == E.CowState.BEAMED and c.holder.team != u.team)
+		if free and _overlap(u.pos, u.half, c.pos, c.half) and u.pos.distance_to(c.pos) < best_d:
+			best_d = u.pos.distance_to(c.pos)
+			best = c
+	return best
 
 
-func _give_cow(c: E.Cow, u: E.Unit) -> void:
+func _grab_cow(c: E.Cow, u: E.Unit) -> void:
+	if c.state == E.CowState.BEAMED: # a cow heist
+		c.holder.beam_target = null
+		events.append({"type": "heist", "pos": c.pos, "team": u.team})
 	c.state = E.CowState.CARRIED
 	c.holder = u
 	u.carrying = c
@@ -631,7 +637,6 @@ func _drop_cow(u: E.Unit) -> void:
 	if c == null:
 		return
 	u.carrying = null
-	u.pickup_cd = Cfg.PICKUP_CD
 	c.state = E.CowState.LOOSE
 	c.holder = null
 	c.vel = Vector2(u.vel.x * 0.5, -180.0)
@@ -790,7 +795,7 @@ func save_state() -> PackedByteArray:
 		us.append([u.pos, u.vel, u.facing, u.alive, u.respawn_t, u.shield_t, u.fire_cd,
 				u.grounded, u.on_plat, u.lives, u.hp, _ref(live, u.beam_target),
 				u.warrior, u.speedy, u.hover_fuel, _ref(live, u.carrying), u.riding,
-				_ref(live, u.held_by), u.drop_t, u.pickup_cd, u.gate_t,
+				_ref(live, u.held_by), u.drop_t, u.gate_t,
 				u.in_move, u.in_aim, u.in_jump, u.in_action, u.in_beam,
 				u.prev_jump, u.prev_action, u.jump_buf, u.coyote_t])
 	var cs := []
@@ -858,10 +863,10 @@ func load_state(bytes: PackedByteArray) -> void:
 		u.on_plat = a[8]; u.lives = a[9]; u.hp = a[10]; u.beam_target = live.get(a[11])
 		u.warrior = a[12]; u.speedy = a[13]; u.hover_fuel = a[14]
 		u.carrying = live.get(a[15]); u.riding = a[16]; u.held_by = live.get(a[17])
-		u.drop_t = a[18]; u.pickup_cd = a[19]; u.gate_t = a[20]
-		u.in_move = a[21]; u.in_aim = a[22]; u.in_jump = a[23]; u.in_action = a[24]
-		u.in_beam = a[25]; u.prev_jump = a[26]; u.prev_action = a[27]
-		u.jump_buf = a[28]; u.coyote_t = a[29]
+		u.drop_t = a[18]; u.gate_t = a[19]
+		u.in_move = a[20]; u.in_aim = a[21]; u.in_jump = a[22]; u.in_action = a[23]
+		u.in_beam = a[24]; u.prev_jump = a[25]; u.prev_action = a[26]
+		u.jump_buf = a[27]; u.coyote_t = a[28]
 	for i in cows.size():
 		cows[i].holder = live.get(s[13][i][4])
 	for i in wrecks.size():

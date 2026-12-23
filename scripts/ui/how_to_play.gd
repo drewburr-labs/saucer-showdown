@@ -49,11 +49,11 @@ const ELEMENTS := [
 		"name": "Cows",
 		"where": "Cows graze in the pasture under the barn, and more keep wandering in.",
 		"cards": [
-			["cow_pick", "Touch a cow to pick it up, one at a time. Press {use} to put it down. Carrying one slows you."],
+			["cow_pick", "Press {use} next to a cow to pick it up, one at a time. Press {use} again to put it down. Carrying one slows you."],
 			["grey_bank", "Carry a cow onto your silo's ledge to bank it, or have your Overlord beam it in. Bank 12 to win the round."],
 			["cow_wrong_silo", "A cow that lands in a silo counts for that silo's team, even the enemy's."],
 			["cow_probe", "Your Overlord can beam a cow through a neutral or friendly Probe Station to double its value. Probed cows glow and are slower to carry."],
-			["heist", "An enemy Grey who touches a cow in your Overlord's beam steals it."],
+			["heist", "An enemy Grey can press {use} next to a cow in your Overlord's beam to steal it."],
 		],
 	},
 	{
@@ -73,7 +73,7 @@ const ELEMENTS := [
 		"where": "Stands in the middle of the ground on bull rounds, in place of the tractor.",
 		"cards": [
 			["bull_shoo", "The bull walks away from Greys on the ground near it. Stand on the far side of the bull to send it toward your crop circle."],
-			["bull_more", "More Greys on one side move the bull faster. Greys on the other side cancel them out, one for one. Warriors, shielded Greys and Greys carrying a cow don't count: hold {use} to keep your hands free."],
+			["bull_more", "More Greys on one side move the bull faster. Greys on the other side cancel them out, one for one. Warriors, shielded Greys and Greys carrying a cow don't count."],
 			["bull_temper", "Every Grey near the bull past the first raises its temper, shown by the ring over its back. A lone Grey lets the bull cool down."],
 			["bull_charge", "When the ring fills, the bull paws the ground, then charges the bigger crowd, or the nearest Grey if the sides are even."],
 			["bull_jump", "A charging bull flattens every Grey it hits, from either team, and keeps the ground it covers. Press {jump} to clear it."],
@@ -266,7 +266,7 @@ func _controls() -> Control:
 	box.add_child(_keys)
 	box.add_child(UI.spacer(4))
 	for line: String in [
-		"Fire and use are the same button. Overlords and warriors shoot with it, and Greys use it to put down a cow or climb onto the tractor.",
+		"Fire and use are the same button. Overlords and warriors shoot with it, and Greys use it to pick up a cow, put it down or climb onto the tractor.",
 		"Esc or Start opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
 		"To play with friends at the same machine, turn on 2nd player on the setup screen or in the lobby. Player 2 and extra gamepads can then join at any time.",
 		"In the menus: the d-pad or stick moves, A presses, B goes back, and LB / RB switch tabs and sections.",

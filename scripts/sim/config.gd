@@ -31,7 +31,6 @@ const GREY_RESPAWN := 3.0
 const HOVER_TIME := 0.7
 const HOVER_RISE := 120.0
 const GATE_DWELL := 0.5
-const PICKUP_CD := 0.6
 
 # Overlords
 const OV_HALF := Vector2(24, 11)

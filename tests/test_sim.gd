@@ -36,6 +36,7 @@ func _init() -> void:
 	_run("economic win", _test_economic_win)
 	_run("saucer takes three hits", _test_saucer_hp)
 	_run("military win and saucer wrecks", _test_military_win)
+	_run("use picks a cow up and puts it down", _test_pick_up)
 	_run("probe station makes a warrior", _test_station)
 	_run("enemy-owned station is locked", _test_station_locked)
 	_run("wormhole gives a speed boost", _test_wormhole)
@@ -86,10 +87,17 @@ func _steps(sim: Sim, n: int) -> void:
 		sim.step()
 
 
+## Tap use: held for one tick, then let go.
+func _press_use(sim: Sim, u: E.Unit) -> void:
+	u.in_action = true
+	sim.step()
+	u.in_action = false
+
+
 func _give_cow(sim: Sim, u: E.Unit) -> E.Cow:
 	var c: E.Cow = sim._spawn_cow()
 	c.pos = u.pos
-	sim.step() # the grey picks it up on touch
+	_press_use(sim, u)
 	return c
 
 
@@ -215,8 +223,6 @@ func _test_bull_herd() -> void:
 	g.in_action = false
 	_check(not sim.herding(sim.unit_at(0, 1)), "a grey far from the bull isn't herding it")
 	var ticks := 0
-	g.in_action = true
-	sim.step()
 	while sim.winner < 0 and ticks < 60 * 90:
 		_beside_bull(sim, g, -60.0) # team 1's pen is on the right, so it shoos from the left
 		if ticks == 30:
@@ -229,11 +235,10 @@ func _test_bull_herd() -> void:
 	var solo := big.unit_at(1, 1)
 	for i in [2, 3]:
 		big.unit_at(1, i).warrior = true # or, stood at their spawn, they'd shoo it back out of the pen
-	solo.in_action = true # held, so the cows that wander in don't end up in its arms
 	while big.winner < 0 and big.tick < 60 * 90:
 		_beside_bull(big, solo, -60.0)
 		big.step()
-	_check(solo.carrying == null and big.cows.size() > 0, "holding use, a herder picks up no cows")
+	_check(solo.carrying == null and big.cows.size() > 0, "a herder picks up no cows on its way")
 	_check(big.win_reason == Sim.Win.BULL and big.time > sim.time * 1.7, "and slower still in a bigger game (%.0f s against %.0f s)" % [big.time, sim.time])
 	_check(sim.bull.temper == 0.0, "one grey alone never angers it")
 	var back := _bull_sim(1)
@@ -266,16 +271,14 @@ func _test_bull_standoff() -> void:
 	var slow_temper: float = sim.bull.temper
 	var cow: E.Cow = sim._spawn_cow()
 	cow.pos = b.pos
-	sim.step()
-	_check(b.carrying == cow, "a grey touching a cow picks it up")
+	_press_use(sim, b)
+	_check(b.carrying == cow, "a grey picks up a cow with use")
 	for i in 30:
 		_beside_bull(sim, a, 60.0)
 		_beside_bull(sim, b, -60.0)
 		sim.step()
 	_check(sim.bull.near == 1 and sim.bull.push == -1, "and with a cow in its arms it doesn't count (near %d, push %d)" % [sim.bull.near, sim.bull.push])
-	b.in_action = true
-	sim.step()
-	b.in_action = false
+	_press_use(sim, b)
 	sim._remove_cow(cow)
 	_check(b.carrying == null, "until it puts the cow down")
 	var duel := _bull_sim(1)
@@ -416,6 +419,45 @@ func _test_military_win() -> void:
 	_check(sim.winner == 1 and sim.win_reason == Sim.Win.MILITARY, "team 1 should win militarily")
 
 
+func _test_pick_up() -> void:
+	var sim := _sim(1, 1)
+	sim.cows.clear()
+	var g := sim.unit_at(0, 1)
+	g.pos = Vector2(400.0, Cfg.GROUND_Y - g.half.y)
+	g.in_action = true
+	_steps(sim, 2)
+	var c: E.Cow = sim._spawn_cow()
+	c.pos = Vector2(400.0, Cfg.GROUND_Y - c.half.y)
+	_steps(sim, 5)
+	_check(g.carrying == null, "holding use from before doesn't pick up a cow")
+	g.in_action = false
+	_steps(sim, 5)
+	_check(g.carrying == null, "nor does touching one")
+	g.in_action = true
+	_steps(sim, 5)
+	_check(g.carrying == c and c.holder == g, "pressing use does, and holding on keeps it")
+	g.in_action = false
+	sim.step()
+	g.in_action = true
+	_steps(sim, 5)
+	_check(g.carrying == null and c.state == E.CowState.LOOSE, "pressing again puts it down, and that press doesn't take it back")
+	# Beside the tractor with a cow in reach: cow, then tractor, then off.
+	g.in_action = false
+	sim.step()
+	g.pos = sim.tractor.pos
+	c.pos = g.pos
+	c.vel = Vector2.ZERO
+	_press_use(sim, g)
+	_check(g.carrying == c and not g.riding, "beside the tractor the first press takes the cow")
+	sim.step()
+	_press_use(sim, g)
+	_check(g.riding and g.carrying == null, "and the second boards, dropping it")
+	sim.step()
+	c.pos = g.pos
+	_press_use(sim, g)
+	_check(not g.riding and g.carrying == null, "hopping off with use doesn't grab a cow")
+
+
 func _test_station() -> void:
 	var sim := _sim(1, 1)
 	sim.cows.clear()
@@ -428,7 +470,7 @@ func _test_station() -> void:
 	_check(g.carrying == null and sim.cows.is_empty(), "the cow is spent")
 	var c: E.Cow = sim._spawn_cow()
 	c.pos = g.pos
-	_steps(sim, 5)
+	_press_use(sim, g)
 	_check(g.carrying == null, "warriors can't carry cows")
 
 
@@ -518,6 +560,8 @@ func _test_heist() -> void:
 	_check(c.state == E.CowState.BEAMED, "cow should be in the beam")
 	thief.pos = Vector2(640, Cfg.GROUND_Y - thief.half.y)
 	_steps(sim, 3)
+	_check(o.beam_target == c, "touching it isn't enough to steal it")
+	_press_use(sim, thief)
 	_check(thief.carrying == c, "enemy grey should grab the cow mid-beam")
 	_check(o.beam_target == null, "overlord loses the cow")
 

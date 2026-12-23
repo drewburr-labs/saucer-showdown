@@ -270,6 +270,8 @@ func _cow_pick(w: float, h: float) -> void:
 			_cow(from.lerp(held, up), 0.95 * lerpf(1.0, 0.65, up))
 		else:
 			_carried(feet, 1.0, a)
+	if k > 0.9 and k < 1.7:
+		_word(Vector2(cow_x - 58.0, gy - 66.0), "use", 18, GOLD)
 
 
 ## The saucer drags a cow through a station, and the cow comes out glowing.
@@ -600,6 +602,8 @@ func _heist(w: float, h: float) -> void:
 		_carried(feet, 0.9)
 		var a := 1.0 - clampf((k - grab) / 0.8, 0.0, 1.0)
 		_word(Vector2(sp.x + 30.0, hang.y - 14.0), "!", 30, Color(GOLD, a))
+	if k > grab - 0.3 and k < grab + 0.5:
+		_word(Vector2(sp.x - 62.0, hang.y - 4.0), "use", 18, GOLD)
 	_saucer(sp, 0.55, US)
 
 
