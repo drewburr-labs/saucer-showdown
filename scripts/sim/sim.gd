@@ -111,10 +111,11 @@ func bull_round() -> bool:
 
 
 ## Whether `u` is a Grey the bull shies from: on foot near it, down by the
-## ground, and neither a warrior nor still shielded from a respawn.
+## ground, with no cow in its arms, and neither a warrior nor still shielded
+## from a respawn.
 func spooks_bull(u: E.Unit) -> bool:
 	return objective == Objective.BULL and u.kind == E.Kind.GREY and u.alive and not u.warrior \
-			and u.held_by == null and u.shield_t <= 0.0 \
+			and u.held_by == null and u.shield_t <= 0.0 and u.carrying == null \
 			and absf(u.pos.x - bull.pos.x) <= Cfg.BULL_RANGE \
 			and u.pos.y + u.half.y >= Cfg.GROUND_Y - Cfg.BULL_REACH_Y
 
@@ -488,15 +489,17 @@ func _step_bull(dt: float) -> void:
 			nearest_dx = dx
 	b.near = left + right
 	b.push = left - right
+	var duel := greys_per_team == 1
 	match b.mode:
 		E.Bull.CALM:
-			var want: float = signf(b.push) * Cfg.BULL_SPEEDS[mini(absi(b.push), Cfg.BULL_SPEEDS.size() - 1)]
-			b.vel = move_toward(b.vel, want, Cfg.BULL_ACCEL * dt)
+			var pace: float = Cfg.BULL_DUEL_SPEED if duel else 1.0
+			var want: float = signf(b.push) * Cfg.BULL_SPEEDS[mini(absi(b.push), Cfg.BULL_SPEEDS.size() - 1)] * pace
+			b.vel = move_toward(b.vel, want, Cfg.BULL_ACCEL * pace * dt)
 			b.pos.x += b.vel * dt
 			if b.vel != 0.0:
 				b.facing = signf(b.vel)
 			if b.near >= 2:
-				b.temper = minf(1.0, b.temper + Cfg.BULL_TEMPER_UP * (b.near - 1) * dt)
+				b.temper = minf(1.0, b.temper + Cfg.BULL_TEMPER_UP * (Cfg.BULL_DUEL_TEMPER if duel else 1.0) * (b.near - 1) * dt)
 			else:
 				b.temper = maxf(0.0, b.temper - Cfg.BULL_TEMPER_DOWN * dt)
 			if b.temper >= 1.0:
@@ -610,9 +613,11 @@ func _step_loose_cow(c: E.Cow, dt: float) -> void:
 			return
 
 
+## A Grey holding the use button keeps its hands to itself: that's how one
+## herds the bull through the pasture without picking up every cow it meets.
 func _can_carry(u: E.Unit) -> bool:
 	return u.alive and u.kind == E.Kind.GREY and not u.warrior and u.carrying == null \
-			and not u.riding and u.held_by == null and u.pickup_cd <= 0.0
+			and not u.riding and u.held_by == null and u.pickup_cd <= 0.0 and not u.in_action
 
 
 func _give_cow(c: E.Cow, u: E.Unit) -> void:

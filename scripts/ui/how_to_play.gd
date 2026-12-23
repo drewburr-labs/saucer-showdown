@@ -73,7 +73,7 @@ const ELEMENTS := [
 		"where": "Stands in the middle of the ground on bull rounds, in place of the tractor.",
 		"cards": [
 			["bull_shoo", "The bull walks away from Greys on the ground near it. Stand on the far side of the bull to send it toward your crop circle."],
-			["bull_more", "More Greys on one side move the bull faster. Greys on the other side cancel them out, one for one. Warriors and shielded Greys don't count."],
+			["bull_more", "More Greys on one side move the bull faster. Greys on the other side cancel them out, one for one. Warriors, shielded Greys and Greys carrying a cow don't count: hold {use} to keep your hands free."],
 			["bull_temper", "Every Grey near the bull past the first raises its temper, shown by the ring over its back. A lone Grey lets the bull cool down."],
 			["bull_charge", "When the ring fills, the bull paws the ground, then charges the bigger crowd, or the nearest Grey if the sides are even."],
 			["bull_jump", "A charging bull flattens every Grey it hits, from either team, and keeps the ground it covers. Press {jump} to clear it."],

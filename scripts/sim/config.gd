@@ -81,3 +81,7 @@ const BULL_WINDUP := 0.7 # it paws the ground this long before it charges
 const BULL_CHARGE_SPEED := 260.0
 const BULL_CHARGE_DIST := 70.0
 const BULL_REST := 1.0 # after a charge it stands and blows
+# With one Grey a team (2v2) nobody can crowd it or spare long for it, so it
+# walks this much faster and its temper rises this much faster.
+const BULL_DUEL_SPEED := 2.0
+const BULL_DUEL_TEMPER := 2.0

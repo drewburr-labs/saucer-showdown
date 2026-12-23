@@ -121,6 +121,9 @@ func _herd() -> void:
 	var side: float = -sim.tractor_dir(u.team)
 	var dx := u.pos.x - b.pos.x
 	var ground_y := Cfg.GROUND_Y - u.half.y
+	# The bull takes no notice of a Grey with a cow. Holding use puts one down
+	# and keeps us from picking up another on the way.
+	u.in_action = true
 	if skill > Skill.EASY:
 		if b.mode in [E.Bull.WINDUP, E.Bull.CHARGE] and signf(dx) == b.charge_dir \
 				and absf(dx) < Cfg.BULL_CHARGE_DIST + 90.0:

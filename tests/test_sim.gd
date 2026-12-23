@@ -215,6 +215,8 @@ func _test_bull_herd() -> void:
 	g.in_action = false
 	_check(not sim.herding(sim.unit_at(0, 1)), "a grey far from the bull isn't herding it")
 	var ticks := 0
+	g.in_action = true
+	sim.step()
 	while sim.winner < 0 and ticks < 60 * 90:
 		_beside_bull(sim, g, -60.0) # team 1's pen is on the right, so it shoos from the left
 		if ticks == 30:
@@ -222,7 +224,17 @@ func _test_bull_herd() -> void:
 		sim.step()
 		ticks += 1
 	_check(sim.winner == 1 and sim.win_reason == Sim.Win.BULL, "team 1 should win by bull, got %d/%d" % [sim.winner, sim.win_reason])
-	_check(sim.time > 20.0, "and it's a slow walk (%.0f s)" % sim.time)
+	_check(sim.time > 10.0, "and it's a slow walk (%.0f s)" % sim.time)
+	var big := _bull_sim(3)
+	var solo := big.unit_at(1, 1)
+	for i in [2, 3]:
+		big.unit_at(1, i).warrior = true # or, stood at their spawn, they'd shoo it back out of the pen
+	solo.in_action = true # held, so the cows that wander in don't end up in its arms
+	while big.winner < 0 and big.tick < 60 * 90:
+		_beside_bull(big, solo, -60.0)
+		big.step()
+	_check(solo.carrying == null and big.cows.size() > 0, "holding use, a herder picks up no cows")
+	_check(big.win_reason == Sim.Win.BULL and big.time > sim.time * 1.7, "and slower still in a bigger game (%.0f s against %.0f s)" % [big.time, sim.time])
 	_check(sim.bull.temper == 0.0, "one grey alone never angers it")
 	var back := _bull_sim(1)
 	var h := back.unit_at(1, 1)
@@ -251,6 +263,34 @@ func _test_bull_standoff() -> void:
 	_check(sim.bull.temper > 0.0, "but its temper rises")
 	var up := sim.unit_at(0, 2)
 	fresh.pos.x = Cfg.W - 40.0
+	var slow_temper: float = sim.bull.temper
+	var cow: E.Cow = sim._spawn_cow()
+	cow.pos = b.pos
+	sim.step()
+	_check(b.carrying == cow, "a grey touching a cow picks it up")
+	for i in 30:
+		_beside_bull(sim, a, 60.0)
+		_beside_bull(sim, b, -60.0)
+		sim.step()
+	_check(sim.bull.near == 1 and sim.bull.push == -1, "and with a cow in its arms it doesn't count (near %d, push %d)" % [sim.bull.near, sim.bull.push])
+	b.in_action = true
+	sim.step()
+	b.in_action = false
+	sim._remove_cow(cow)
+	_check(b.carrying == null, "until it puts the cow down")
+	var duel := _bull_sim(1)
+	for i in 180:
+		_beside_bull(duel, duel.unit_at(0, 1), 60.0)
+		_beside_bull(duel, duel.unit_at(1, 1), -60.0)
+		duel.step()
+	_check(duel.bull.temper > slow_temper * 1.9, "with one grey a team its temper rises twice as fast (%.2f against %.2f)" % [duel.bull.temper, slow_temper])
+	for i in 60 * 4:
+		if duel.bull.mode != E.Bull.CALM:
+			break
+		_beside_bull(duel, duel.unit_at(0, 1), 60.0)
+		_beside_bull(duel, duel.unit_at(1, 1), -50.0)
+		duel.step()
+	_check(duel.bull.mode == E.Bull.WINDUP and duel.bull.charge_dir < 0.0, "so a one-on-one standoff ends in a charge at the nearer grey")
 	for i in 60:
 		_beside_bull(sim, a, 60.0)
 		_beside_bull(sim, b, -60.0)
