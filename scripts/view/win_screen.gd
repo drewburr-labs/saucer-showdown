@@ -288,8 +288,8 @@ static func _arm(hud, a: Vector2, b: Vector2, col: Color, sc: float) -> void:
 	hud.draw_circle(b, 1.7 * sc, SKIN, true, -1.0, true)
 
 
-## A cow glowing in `team`'s colour, like a probed one, walking on the spot:
-## legs stepping, body bobbing and tail-end swaying, the antenna light pulsing.
+## A plain cow walking on the spot in front of a glow in `team`'s colour: legs
+## stepping, body bobbing and tail-end swaying.
 static func _cow_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
 	p += Vector2(0, 5) * sc # the cow reaches 22 px above its pivot but only 12 below (to its hooves)
 	var c: Color = Cfg.TEAM_COLORS[team]
@@ -310,8 +310,4 @@ static func _cow_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
 		hud.draw_line(hip, hoof, INK, 6.0 * sc, true)
 		hud.draw_line(hip, hoof, Color("e6e8f0"), 3.4 * sc, true)
 		hud.draw_circle(hoof, 2.6 * sc, Color("3a2f40"), true, -1.0, true)
-	_tex(hud, "cow", -1, body, Vector2(22, 22), sc, rot, Color.WHITE.lerp(c.lightened(0.4), 0.35))
-	var ant := xf * (Vector2(16.0, -16.0 + sin(t * 6.0) * 1.0) * sc)
-	hud.draw_line(xf * (Vector2(14.0, -9.0) * sc), ant, INK, 2.0 * sc, true)
-	hud.draw_circle(ant, (3.4 + pulse) * sc, Color(c.lightened(0.5), 0.5 * pulse), true, -1.0, true)
-	hud.draw_circle(ant, 2.6 * sc, c.lightened(0.35), true, -1.0, true)
+	_tex(hud, "cow", -1, body, Vector2(22, 22), sc, rot)
