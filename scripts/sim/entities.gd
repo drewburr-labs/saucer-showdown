@@ -94,7 +94,7 @@ class Bull extends RefCounted:
 	var temper := 0.0 # 0 calm .. 1 charges
 	var mode := 0
 	var mode_t := 0.0
-	var charge_dir := 0.0
+	var charge_dir := 0.0 # while it's calm: where the last shot to hit it came from
 	var charge_left := 0.0 # px of the charge still to run
 	var near := 0 # Greys spooking it this tick
 	var push := 0 # those on its left minus those on its right

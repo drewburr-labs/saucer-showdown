@@ -76,6 +76,7 @@ const BULL_SPEEDS := [0.0, 15.0, 22.0, 27.0] # by how many more Greys one side h
 const BULL_ACCEL := 30.0 # it's slow to start and slow to stop
 const BULL_TEMPER_UP := 0.1 # a second, for every Grey near it past the first
 const BULL_TEMPER_DOWN := 0.25 # a second, with one Grey or none near
+const BULL_TEMPER_SHOT := 0.3 # for every shot that hits it, whoever fired
 const BULL_WINDUP := 0.7 # it paws the ground this long before it charges
 const BULL_CHARGE_SPEED := 260.0
 const BULL_CHARGE_DIST := 70.0

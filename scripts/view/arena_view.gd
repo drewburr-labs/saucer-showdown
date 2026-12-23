@@ -155,6 +155,8 @@ func add_events(events: Array) -> void:
 				_burst(p, 26, c.lightened(0.3), 60.0, 220.0, 0.8, true)
 			"hit":
 				_saucer_hit(sim.units[ev["id"]], p)
+			"bull_shot":
+				_burst(p, 10, Color("ff5a4a"), 40.0, 180.0, 0.4, true)
 			"bull_snort":
 				text = "!"
 				c = Color("ff5a4a")
@@ -606,6 +608,14 @@ func _draw_beam(u: E.Unit) -> void:
 	draw_set_transform(Vector2(p.x, bottom), 0.0, Vector2(1.0, 0.25))
 	draw_circle(Vector2.ZERO, hw, Color(c, 0.2), true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
+	# Rings close in around the bull's feet while the beam holds it.
+	if sim.pins_bull(u) and sim.bull.mode == E.Bull.CALM:
+		var at := Vector2(sim.bull.pos.x, Cfg.GROUND_Y - 2.0)
+		for k in 2:
+			var ph := fmod(_t * 1.1 + k / 2.0, 1.0)
+			draw_set_transform(at, 0.0, Vector2(1.0, 0.25))
+			draw_arc(Vector2.ZERO, lerpf(52.0, 28.0, ph), 0.0, TAU, 32, Color(c, 0.9 * sin(ph * PI)), 3.0, true)
+		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_cow(c: E.Cow) -> void:

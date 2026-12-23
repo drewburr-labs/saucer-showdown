@@ -120,6 +120,17 @@ func spooks_bull(u: E.Unit) -> bool:
 			and u.pos.y + u.half.y >= Cfg.GROUND_Y - Cfg.BULL_REACH_Y
 
 
+## Whether a saucer's tractor beam is on the bull. It's too heavy to lift, but
+## it can't walk while one is.
+func bull_pinned() -> bool:
+	return units.any(pins_bull)
+
+
+func pins_bull(u: E.Unit) -> bool:
+	return objective == Objective.BULL and u.kind == E.Kind.OVERLORD and u.alive and u.in_beam \
+			and _in_beam(u, bull.pos, Cfg.BULL_HALF)
+
+
 ## Whether `u` is spooking the bull from the side that sends it to u's own pen.
 func herding(u: E.Unit) -> bool:
 	return spooks_bull(u) and (u.pos.x - bull.pos.x) * tractor_dir(u.team) < 0.0
@@ -499,16 +510,22 @@ func _step_bull(dt: float) -> void:
 			var pace: float = Cfg.BULL_DUEL_SPEED if duel else 1.0
 			var want: float = signf(b.push) * Cfg.BULL_SPEEDS[mini(absi(b.push), Cfg.BULL_SPEEDS.size() - 1)] * pace
 			b.vel = move_toward(b.vel, want, Cfg.BULL_ACCEL * pace * dt)
+			if bull_pinned():
+				b.vel = 0.0 # it still loses its temper, and no beam holds a charge
 			b.pos.x += b.vel * dt
 			if b.vel != 0.0:
 				b.facing = signf(b.vel)
 			if b.near >= 2:
 				b.temper = minf(1.0, b.temper + Cfg.BULL_TEMPER_UP * (Cfg.BULL_DUEL_TEMPER if duel else 1.0) * (b.near - 1) * dt)
-			else:
+			elif b.temper < 1.0: # a shot can fill it between steps
 				b.temper = maxf(0.0, b.temper - Cfg.BULL_TEMPER_DOWN * dt)
 			if b.temper >= 1.0:
-				# It goes for the bigger crowd, or whoever is nearest when they're even.
-				b.charge_dir = signf(-b.push) if b.push != 0 else (-1.0 if nearest_dx < 0.0 else 1.0)
+				# It goes for the bigger crowd, or whoever is nearest when they're
+				# even. With no Grey near, it goes the way the last shot came from.
+				if b.push != 0:
+					b.charge_dir = signf(-b.push)
+				elif b.near > 0:
+					b.charge_dir = -1.0 if nearest_dx < 0.0 else 1.0
 				b.facing = b.charge_dir
 				b.mode = E.Bull.WINDUP
 				b.mode_t = Cfg.BULL_WINDUP
@@ -716,6 +733,21 @@ func _step_bolts(dt: float) -> void:
 				hit(u, "overlord" if b.from_kind == E.Kind.OVERLORD else "warrior")
 				bolts.erase(b)
 				break
+		if objective == Objective.BULL and bolts.has(b) \
+				and absf(b.pos.x - bull.pos.x) <= Cfg.BULL_HALF.x + 3.0 and absf(b.pos.y - bull.pos.y) <= Cfg.BULL_HALF.y + 3.0:
+			_shoot_bull(b)
+			bolts.erase(b)
+
+
+## A bolt hit the bull: it's not hurt, just angrier.
+func _shoot_bull(b: E.Bolt) -> void:
+	events.append({"type": "bull_shot", "pos": b.pos, "team": b.team})
+	if bull.mode != E.Bull.CALM:
+		return
+	bull.temper = minf(1.0, bull.temper + Cfg.BULL_TEMPER_SHOT)
+	# Shot from straight above, it blames whichever side the bolt landed on.
+	var from := -b.vel.x if absf(b.vel.x) > 1.0 else b.pos.x - bull.pos.x
+	bull.charge_dir = -1.0 if from < 0.0 else 1.0
 
 
 func _step_wrecks(dt: float) -> void:

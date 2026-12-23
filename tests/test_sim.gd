@@ -32,6 +32,8 @@ func _init() -> void:
 	_run("bull is herded into a pen by one grey", _test_bull_herd)
 	_run("bull stands still between even sides", _test_bull_standoff)
 	_run("bull charges the bigger crowd", _test_bull_charge)
+	_run("a tractor beam pins the bull", _test_bull_pin)
+	_run("shooting the bull angers it", _test_bull_shot)
 	_run("bull round survives a snapshot", _test_bull_snapshot)
 	_run("economic win", _test_economic_win)
 	_run("saucer takes three hits", _test_saucer_hp)
@@ -339,6 +341,77 @@ func _test_bull_charge() -> void:
 	j.vel.y = -200.0
 	_steps(hop, 20)
 	_check(j.alive, "a grey in the air over a charge is safe")
+
+
+## Hold `ov` still `up` px above the bull and `dx` px to its side.
+func _over_bull(sim: Sim, ov: E.Unit, dx: float, up: float) -> void:
+	ov.pos = sim.bull.pos + Vector2(dx, -up)
+	ov.vel = Vector2.ZERO
+
+
+func _test_bull_pin() -> void:
+	var sim := _bull_sim(3)
+	var ov := sim.unit_at(0, 0)
+	var g := sim.unit_at(1, 1)
+	g.shield_t = 0.0
+	for i in 60:
+		_beside_bull(sim, g, -60.0)
+		sim.step()
+	_check(sim.bull.vel > 0.0 and not sim.bull_pinned(), "the bull is walking")
+	var x: float = sim.bull.pos.x
+	ov.in_beam = true
+	for i in 120:
+		_beside_bull(sim, g, -60.0)
+		_over_bull(sim, ov, 20.0, 120.0)
+		sim.step()
+	_check(sim.bull_pinned() and sim.bull.pos.x == x, "a beam on it stops it dead (x %.1f from %.1f)" % [sim.bull.pos.x, x])
+	_check(sim.bull.pos.y == sim.map.bull_start.y and ov.beam_target == null, "without lifting it")
+	for i in 60:
+		_beside_bull(sim, g, -60.0)
+		_over_bull(sim, ov, 100.0, 120.0)
+		sim.step()
+	_check(not sim.bull_pinned() and sim.bull.pos.x > x, "a beam beside it doesn't hold it")
+	x = sim.bull.pos.x
+	g.pos.x = 60.0
+	sim.bull.mode = E.Bull.CHARGE
+	sim.bull.charge_dir = 1.0
+	sim.bull.charge_left = Cfg.BULL_CHARGE_DIST
+	for i in 30:
+		_over_bull(sim, ov, 0.0, 120.0)
+		sim.step()
+	_check(absf(sim.bull.pos.x - x - Cfg.BULL_CHARGE_DIST) < 1.0, "and no beam holds a charge")
+
+
+func _test_bull_shot() -> void:
+	for side: float in [-1.0, 1.0]:
+		var sim := _bull_sim(3)
+		var ov := sim.unit_at(0, 0)
+		ov.in_action = true
+		ov.in_aim = Vector2(-side, 0.0)
+		var shots := 0
+		var first := 0.0
+		for i in 60 * 12:
+			_over_bull(sim, ov, 120.0 * side, 0.0)
+			sim.step()
+			for ev: Dictionary in sim.events:
+				if ev["type"] == "bull_shot":
+					shots += 1
+					if shots == 1:
+						first = sim.bull.temper
+			if sim.bull.mode != E.Bull.CALM:
+				break
+		_check(is_equal_approx(first, Cfg.BULL_TEMPER_SHOT), "a shot raises its temper (%.2f)" % first)
+		_check(sim.bull.mode == E.Bull.WINDUP and shots > 2, "enough of them set it off (%d shots)" % shots)
+		_check(sim.bull.charge_dir == side, "toward the shooter, with no grey near")
+	var tr := Sim.new(1, 1, Bot.Skill.NORMAL, Sim.Objective.TRACTOR)
+	_sims.append(tr)
+	var o := tr.unit_at(0, 0)
+	o.in_action = true
+	o.in_aim = Vector2.LEFT
+	for i in 60:
+		_over_bull(tr, o, 120.0, 0.0)
+		tr.step()
+	_check(tr.bull.temper == 0.0, "there's no bull to shoot on a tractor round")
 
 
 func _test_bull_snapshot() -> void:

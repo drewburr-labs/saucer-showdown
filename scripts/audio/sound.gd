@@ -136,6 +136,8 @@ func add_events(events: Array) -> void:
 				play("claim", p)
 			"hit":
 				play("hit", p)
+			"bull_shot":
+				play("hit", p, -4.0, 0.7)
 			"bull_snort":
 				play("bull_snort", p)
 			"bull_charge":
@@ -189,7 +191,7 @@ func _watch() -> void:
 	for u: E.Unit in sim.units:
 		var was: Dictionary = _units.get(u.id, {})
 		_units[u.id] = {"alive": u.alive, "ground": u.grounded, "vy": u.vel.y,
-			"carry": u.carrying != null, "beam": u.beam_target != null}
+			"carry": u.carrying != null, "beam": u.beam_target != null, "pin": sim.pins_bull(u)}
 		if was.is_empty() or not u.alive:
 			continue
 		if not was["alive"]:
@@ -208,6 +210,8 @@ func _watch() -> void:
 				_moo(u.beam_target.pos)
 			else:
 				play("pickup", u.pos, 0.0, 0.7)
+		elif sim.pins_bull(u) and not was["pin"]:
+			play("pickup", sim.bull.pos, 0.0, 0.6)
 	var cows := {}
 	for c: E.Cow in sim.cows:
 		cows[c.id] = true
@@ -246,7 +250,7 @@ func _update_loops(delta: float) -> void:
 	if sim != null and _still < 0.2:
 		for u: E.Unit in sim.units:
 			if u.alive and u.kind == E.Kind.OVERLORD and u.in_beam:
-				want["beam%d" % u.id] = ["beam_loop", u.pos + Vector2(0, 60), 0.85 if u.beam_target != null else 1.0]
+				want["beam%d" % u.id] = ["beam_loop", u.pos + Vector2(0, 60), 0.85 if u.beam_target != null or sim.pins_bull(u) else 1.0]
 		var tr: E.Tractor = sim.tractor
 		if tr.rider != null:
 			want["tractor"] = ["tractor_loop", tr.pos, 1.0 if tr.dir == 0.0 else 1.12]
