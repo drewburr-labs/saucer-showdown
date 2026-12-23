@@ -739,8 +739,85 @@ func _bull_more(w: float, h: float) -> void:
 		_word(Vector2(bx - 6.0, gy - 46.0), "=", 20, Color(1, 1, 1, 0.8))
 
 
-## Two Greys by the bull fill its temper ring; one leaves, and it cools.
+## Play one scene, then another: each runs from its own start for its `len_`.
+func _in_turn(first: Callable, first_len: float, second: Callable, second_len: float, w: float, h: float) -> void:
+	var now := _t
+	_t = fmod(now, first_len + second_len)
+	if _t < first_len:
+		first.call(w, h)
+	else:
+		_t -= first_len
+		second.call(w, h)
+	_t = now
+
+
+## An enemy Grey is herding the bull its way until your saucer's beam stops it.
+func _bull_beam(w: float, h: float) -> void:
+	var k := fmod(_t, 4.4)
+	var gy := h - 14.0
+	var sc := 0.75
+	var caught := 1.3
+	var go := minf(k, caught)
+	var bx := w * 0.56 - go * 20.0
+	var held := k >= caught
+	var sp := Vector2(lerpf(w + 40.0, bx, _smooth(k / caught)), 20.0 + sin(_t * 2.2) * 2.0)
+	if held:
+		_beam(sp, gy, US)
+	_bull(Vector2(bx, gy - Cfg.BULL_HALF.y * sc), sc, -1.0, go * 9.0)
+	_grey(Vector2(bx + 50.0, gy), sc, THEM, -go * 5.0, true)
+	if held:
+		for n in 2:
+			var ph := fmod(_t * 1.1 + n / 2.0, 1.0)
+			draw_set_transform(Vector2(bx, gy - 1.0), 0.0, Vector2(1.0, 0.25))
+			draw_arc(Vector2.ZERO, lerpf(42.0, 22.0, ph), 0.0, TAU, 32, Color(Cfg.TEAM_COLORS[US].lightened(0.5), 0.9 * sin(ph * PI)), 3.0, true)
+			draw_set_transform(Vector2.ZERO)
+	else:
+		_chevrons(Vector2(bx - 34.0, gy - 52.0), -1.0, 2, Cfg.TEAM_COLORS[THEM].lightened(0.2))
+	_saucer(sp, 0.6, US)
+
+
+## A crowd fills the bull's temper ring; then so do shots.
 func _bull_temper(w: float, h: float) -> void:
+	_in_turn(_temper_crowd, 4.6, _temper_shot, 3.6, w, h)
+
+
+## It charges the bigger crowd; then a Grey jumps clear of one.
+func _bull_charge(w: float, h: float) -> void:
+	_in_turn(_charge_run, 3.4, _charge_jump, 2.8, w, h)
+
+
+## A warrior's shots fill the ring a chunk at a time, until the bull turns on them.
+func _temper_shot(w: float, h: float) -> void:
+	var gy := h - 14.0
+	var sc := 0.8
+	var o := Vector2(w * 0.68, gy - Cfg.BULL_HALF.y * sc)
+	var gun := Vector2(w * 0.2 + 22.0, o.y)
+	var edge := o.x - 26.0 * sc
+	var fly := 0.25
+	var heat := 0.0
+	for n in 4:
+		var since := _t - 0.4 - n * 0.6 # after this shot left the gun
+		if since >= fly:
+			heat = minf(1.0, heat + Cfg.BULL_TEMPER_SHOT)
+	var mad := heat >= 1.0
+	if mad:
+		o.x += sin(_t * 60.0) * 1.2
+	_bull(o, sc, -1.0 if mad else 1.0, 0.0, heat, 1 if mad else 0)
+	_temper_ring(o + Vector2(0, -40.0 * sc), heat, mad)
+	_warrior_walking(Vector2(w * 0.2, gy), sc, US, 0.0)
+	for n in 4:
+		var since := _t - 0.4 - n * 0.6
+		if since >= 0.0 and since < fly:
+			_bolt(Vector2(lerpf(gun.x, edge, since / fly), gun.y), 1.0, US, 1.0)
+		elif since >= fly and since < fly + 0.25:
+			var f := (since - fly) / 0.25
+			for i in 6:
+				var d := Vector2.from_angle(TAU * i / 6.0) * (4.0 + 12.0 * f)
+				draw_circle(Vector2(edge, gun.y) + d, 2.2 * (1.0 - f) + 0.6, Color("ff5a4a", 1.0 - f), true, -1.0, true)
+
+
+## Two Greys by the bull fill its temper ring; one leaves, and it cools.
+func _temper_crowd(w: float, h: float) -> void:
 	var cycle := 4.6
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
@@ -759,7 +836,7 @@ func _bull_temper(w: float, h: float) -> void:
 
 
 ## The ring is full: the bull paws the ground, then runs down the bigger crowd.
-func _bull_charge(w: float, h: float) -> void:
+func _charge_run(w: float, h: float) -> void:
 	var cycle := 3.4
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
@@ -792,7 +869,7 @@ func _bull_charge(w: float, h: float) -> void:
 
 
 ## A Grey jumps a charging bull and lands behind it.
-func _bull_jump(w: float, h: float) -> void:
+func _charge_jump(w: float, h: float) -> void:
 	var cycle := 2.8
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
