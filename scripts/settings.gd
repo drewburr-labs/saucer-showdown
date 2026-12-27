@@ -169,7 +169,7 @@ static func apply_display() -> void:
 		_:
 			if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			var size: Vector2i = value("resolution")
+			var size := Vector2i(Vector2(value("resolution")) * _pixel_scale())
 			var screen := DisplayServer.window_get_current_screen()
 			var usable := DisplayServer.screen_get_usable_rect(screen)
 			if usable.size.x > 0:
@@ -180,11 +180,20 @@ static func apply_display() -> void:
 					DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
 
 
+## Screen pixels per pixel of a chosen resolution. A Mac's Retina screen packs
+## two into each, so a window sized without this would come out half as big.
+static func _pixel_scale() -> float:
+	if OS.get_name() != "macOS" or DisplayServer.get_name() == "headless":
+		return 1.0
+	return maxf(DisplayServer.screen_get_max_scale(), 1.0)
+
+
 ## The resolutions that fit this screen (always at least the first).
 static func resolutions() -> Array:
 	var out := [RESOLUTIONS[0]]
 	var screen := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()) \
 			if DisplayServer.get_name() != "headless" else Vector2i(1920, 1080)
+	screen = Vector2i(Vector2(screen) / _pixel_scale())
 	for r: Vector2i in RESOLUTIONS.slice(1):
 		if r.x <= screen.x and r.y <= screen.y:
 			out.append(r)
