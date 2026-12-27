@@ -310,6 +310,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if code != CANCEL:
 		Settings.set_keys(parts[0], parts[1], [code])
+	# The game never sees this press, so note here whose names to show it by.
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		Settings.Pads.last_kind = Settings.Pads.kind(event.device)
 	var was := _rebinding
 	_rebinding = ""
 	_refresh_keys()

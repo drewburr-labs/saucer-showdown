@@ -280,6 +280,7 @@ func _run() -> void:
 	g.end_match()
 	await _frames(3)
 
+	await _rebind_by_label()
 	await _eight_players()
 
 	print("lobby")
@@ -459,6 +460,58 @@ static func _free_port() -> int:
 		if ok:
 			return port
 	return 24711
+
+
+## Rebinding from each pad whose buttons trade places: the button pressed is the
+## one the cell names, and the one that then works, even if another kind of pad or
+## the mouse was used last. The menus rename a press before the settings page
+## sees it, so the page mustn't do it again.
+func _rebind_by_label() -> void:
+	print("rebinding goes by the label on the button pressed")
+	var Pads = Settings.Pads
+	g.close_local()
+	var cell_btn: Button = m._settings._key_btns["pad.beam"]
+	var tabs: TabContainer = m._settings._tabs
+	var tab := 0
+	for i in tabs.get_tab_count():
+		if tabs.get_tab_control(i).is_ancestor_of(cell_btn):
+			tab = i
+	# Each row: the pad, then Godot's button for the one pressed and its label.
+	for row: Array in [
+		["Nintendo Switch Joy-Con (R)", "8199", JOY_BUTTON_B, "X"],
+		["Nintendo Switch Joy-Con (R)", "8199", JOY_BUTTON_X, "B"],
+		["Nintendo Switch Joy-Con (R)", "8199", JOY_BUTTON_A, "A"],
+		["Nintendo Switch Joy-Con (L)", "8198", JOY_BUTTON_B, "Right"],
+		["Nintendo Switch Pro Controller", "8201", JOY_BUTTON_B, "A"],
+		["Nintendo Switch Pro Controller", "8201", JOY_BUTTON_A, "B"],
+		["Nintendo Switch Pro Controller", "8201", JOY_BUTTON_X, "Y"],
+	]:
+		Pads.fake[0] = [row[0], {"vendor_id": "1406", "product_id": row[1]}]
+		m.show_page("settings") # the check below presses B, which leaves it
+		tabs.current_tab = tab
+		await _frames(2)
+		Pads.last_kind = Pads.Kind.XBOX
+		m._settings._start_rebind("pad.beam")
+		await _press_on(0, row[2])
+		var cell: String = cell_btn.text
+		_check(m._settings._rebinding == "" and cell == row[3], "%s: pressing %s shows %s" % [row[0], row[3], cell])
+		var e := InputEventJoypadButton.new()
+		e.button_index = row[2]
+		e.pressed = true
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		_check(g.get("_input")._held(0, "beam"), "and it then beams")
+		await _frames(1)
+		e = InputEventJoypadButton.new()
+		e.button_index = row[2]
+		Input.parse_input_event(e)
+		await _frames(2)
+	Settings.reset_keys()
+	m._settings._refresh_keys()
+	Pads.fake.clear()
+	Pads.last_kind = Pads.Kind.XBOX
+	m.show_page("home")
+	await _frames(2)
 
 
 ## Eight gamepads fill a 4v4, whether a gamepad or the mouse starts it.
