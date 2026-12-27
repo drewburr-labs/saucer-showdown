@@ -105,8 +105,8 @@ One lobby for every game on this machine. It shows both teams' seats: press an o
 Press **Let phones join** and scan the code, or type the address under it into the phone's browser. There's nothing to install. Phones have to be on the same network as this machine; it needs no internet. The choice is saved, and phones can only reach the game while the lobby, or a match from it, is open.
 
 - **Seats:** a phone gets a free seat, and can take another open one or ask Player 1 or another phone to swap. Someone who joins mid-match takes over a bot.
-- **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
-- **The phone's menu:** pause for everyone (any phone can resume), change name, move the stick to the other side, or leave.
+- **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts; **Fixed stick** in the phone's menu keeps it in one place on the screen instead) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
+- **The phone's menu** (top right, while picking seats and in the match): turn **Fixed stick** on or off, move the stick to the other side, or leave; in a match, also pause for everyone (any phone can resume) or change name. The phone remembers both stick settings.
 - **Dropping out:** if a phone locks or loses its connection, a bot takes over, and the player gets their seat back when it returns.
 - **After a round:** any phone can start the next one. After the match each phone votes on a rematch.
 

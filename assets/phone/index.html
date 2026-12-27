@@ -40,6 +40,8 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 .seat.me small { color: var(--ink); }
 .seat.ask { border-color: var(--gold); }
 #ready { position: sticky; bottom: 0; box-shadow: 0 0 0 8px var(--bg), 0 16px 0 8px var(--bg); }
+.head { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; }
+.head h1 { grid-column: 2; }
 .ok { color: #7dff9a !important; }
 
 #pad { touch-action: none; background: #1b1233; }
@@ -52,8 +54,8 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 #who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #gun { height: 32px; display: none; }
 .warrior #gun { display: block; }
-#menuBtn { pointer-events: auto; width: 52px; height: 52px; padding: 0; background: #ffffff1c; flex: none; }
-#menuBtn svg { display: block; margin: auto; }
+.menuBtn { pointer-events: auto; width: 52px; height: 52px; padding: 0; background: #ffffff1c; flex: none; }
+.menuBtn svg { display: block; margin: auto; }
 .half { position: absolute; top: 0; bottom: 0; width: 50%; touch-action: none; }
 #stick { left: 0; } #btns { right: 0; }
 .swap #stick { left: 50%; } .swap #btns { right: 50%; }
@@ -82,7 +84,7 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 <div id="link" class="screen page on"><div class="in"><h1>Saucer Showdown</h1><p id="linkText">Connecting to the TV…</p><button id="linkBtn" class="gold" hidden></button></div></div>
 
 <div id="lobby" class="screen page"><div class="in">
-  <h1>Saucer Showdown</h1>
+  <div class="head"><h1>Saucer Showdown</h1><button class="menuBtn" aria-label="Menu"><svg width="26" height="22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 3h22M2 11h22M2 19h22"/></svg></button></div>
   <label>Your name <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
   <p id="hint"></p>
   <div class="teams" id="teams"></div>
@@ -93,7 +95,7 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
   <div id="stick" class="half"><div id="base"><div id="knob"></div></div></div>
   <div id="btns" class="half"><div class="k" id="k1"></div><div class="k" id="k2"></div></div>
   <div id="bar"><div id="who"><img id="face" alt=""><span id="whoText"></span><img id="gun" alt="Ray gun"></div>
-    <button id="menuBtn" aria-label="Menu"><svg width="26" height="22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 3h22M2 11h22M2 19h22"/></svg></button></div>
+    <button class="menuBtn" aria-label="Menu"><svg width="26" height="22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 3h22M2 11h22M2 19h22"/></svg></button></div>
   <div id="down"></div>
 </div>
 
@@ -118,10 +120,11 @@ if (!token) {
   token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
   save("token", token);
 }
-let swapped = load("swap") === "1";
+let swapped = load("swap") === "1"; // the stick on the right
+let fixed = load("fixed") === "1"; // its middle always at its resting place, not where the thumb lands
 
 // ---- The connection ----
-let ws = null, state = null, retry = 0, gone = false, sheet = "";
+let ws = null, state = null, showing = "", retry = 0, gone = false, sheet = "";
 function connect() {
   clearTimeout(retry);
   if (gone || (ws && ws.readyState < 2)) return;
@@ -168,6 +171,8 @@ function draw(before) {
   const show = state.phase === "over" ? "over" : seated ? "pad" : "lobby";
   for (const id of ["lobby", "pad", "over"]) $(id).classList.toggle("on", id === show);
   if (show !== "pad") letGo();
+  if (show !== showing && sheet !== "paused") closeSheet(); // the match started, or ended
+  showing = show;
   if (document.activeElement !== $("name")) $("name").value = me().name;
   if (show === "lobby") drawLobby();
   if (show === "pad") drawPad(before);
@@ -176,7 +181,6 @@ function draw(before) {
   if (state.paused && sheet !== "paused") openSheet("paused");
   else if (!state.paused && sheet === "paused") closeSheet();
   else if (sheet === "paused") openSheet("paused");
-  else if (sheet && show !== "pad") closeSheet();
 }
 
 let lobbySig = "";
@@ -343,27 +347,30 @@ function letGo() {
   restStick(); push(false);
 }
 
-// The stick starts wherever the thumb lands, so nobody has to look down for it.
+// The stick starts wherever the thumb lands, so nobody has to look down for it,
+// unless this player likes it fixed.
 const half = $("stick");
 half.addEventListener("pointerdown", e => {
   if (stick) return;
   const r = half.getBoundingClientRect();
-  stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  const at = fixed ? rest : [e.clientX - r.left, e.clientY - r.top];
+  stick = { id: e.pointerId, x: r.left + at[0], y: r.top + at[1] };
   half.setPointerCapture(e.pointerId);
-  $("base").style.left = e.clientX - r.left + "px"; $("base").style.top = e.clientY - r.top + "px";
+  $("base").style.left = at[0] + "px"; $("base").style.top = at[1] + "px";
+  tilt(e);
 });
-half.addEventListener("pointermove", e => {
-  if (!stick || e.pointerId !== stick.id) return;
+half.addEventListener("pointermove", e => { if (stick && e.pointerId === stick.id) tilt(e); });
+function tilt(e) {
   let x = e.clientX - stick.x, y = e.clientY - stick.y;
   const d = Math.hypot(x, y);
   // The middle stays where the thumb came down, however far it goes from there:
   // if it followed, the same spot would come to mean another direction.
   if (d > REACH) { x *= REACH / d; y *= REACH / d; }
   $("knob").style.transform = `translate(${x}px, ${y}px)`;
-  const tilt = Math.min(1, d / REACH), out = tilt < DEAD ? 0 : (tilt - DEAD) / (1 - DEAD), len = Math.hypot(x, y) || 1;
+  const far = Math.min(1, d / REACH), out = far < DEAD ? 0 : (far - DEAD) / (1 - DEAD), len = Math.hypot(x, y) || 1;
   move = [x / len * out, y / len * out];
   push(false);
-});
+}
 function stickUp(e) {
   if (!stick || e.pointerId !== stick.id) return;
   stick = null; move = [0, 0]; restStick(); push(false);
@@ -399,7 +406,7 @@ addEventListener("contextmenu", e => { if (e.target !== $("name")) e.preventDefa
 addEventListener("gesturestart", e => e.preventDefault());
 
 // ---- This phone's menu ----
-$("menuBtn").onclick = () => openSheet("menu");
+for (const b of document.querySelectorAll(".menuBtn")) b.onclick = () => openSheet("menu");
 function openSheet(which) {
   sheet = which;
   letGo();
@@ -407,18 +414,21 @@ function openSheet(which) {
   const button = (label, f, cls) => { const b = make("button", cls, label); b.onclick = f; return b; };
   let title = "Menu", note = "", items = [];
   if (which === "menu") {
-    note = "The match carries on while this is open.";
-    items = [button("Resume", closeSheet, "gold wide"),
-      button("Pause for everyone", () => say({ t: "pause", on: true })),
-      button("Change name", () => openSheet("name")),
-      button(swapped ? "Stick on the left" : "Stick on the right", () => { swapped = !swapped; save("swap", swapped ? "1" : "0"); closeSheet(); drawPad(state); place(); }),
-      button("Leave the game", () => openSheet("leave"))];
+    const playing = showing === "pad";
+    note = playing ? "The match carries on while this is open." : "";
+    // The settings stay open once changed, to show what they're set to now.
+    const set = (key, on) => { save(key, on ? "1" : "0"); if (playing) { drawPad(state); place(); } openSheet("menu"); };
+    items = [button(playing ? "Resume" : "Done", closeSheet, "gold wide"),
+      button("Fixed stick: " + (fixed ? "On" : "Off"), () => set("fixed", fixed = !fixed)),
+      button("Stick side: " + (swapped ? "Right" : "Left"), () => set("swap", swapped = !swapped)),
+      ...(playing ? [button("Pause for everyone", () => say({ t: "pause", on: true })), button("Change name", () => openSheet("name"))] : []),
+      button("Leave the game", () => openSheet("leave"), "wide")];
   } else if (which === "paused") {
     title = "Paused";
     note = state.by ? (state.by === me().name ? "You paused the match." : state.by + " paused the match.") : "Paused on the TV.";
     items = [button("Resume for everyone", () => say({ t: "pause", on: false }), "gold wide")];
   } else if (which === "leave") {
-    title = "Leave the game?"; note = "A bot takes over your seat.";
+    title = "Leave the game?"; note = showing === "pad" ? "A bot takes over your seat." : "Somebody else can take your seat.";
     items = [button("Leave", () => say({ t: "leave" }), "bad"), button("Stay", closeSheet)];
   } else if (which === "name") {
     title = "Your name";
