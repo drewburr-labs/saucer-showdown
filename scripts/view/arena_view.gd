@@ -15,6 +15,12 @@ const INK := Color("140f26")
 const SKIN := Color("aab5c6")
 const FX_LIFE := 1.1
 const CROP_SQUASH := 0.32 # how flat the crop circles lie
+const FUEL_RED := Color("ff4433")
+const FUEL_GREEN := Color("5dff6e")
+const FUEL_AT := Vector2(0.0, -36.5) # the bar's middle, from the warrior's
+const FUEL_SIZE := Vector2(32.0, 5.0)
+const FUEL_LOW := 0.3 # below this the hover's bar flashes and its jets sputter
+const REFILL_SHOW := 0.55 # how long the green bar shows after a landing
 const GREY_SCALE := 1.12 # drawn a touch larger than the hitbox so they read at a glance
 # Where a damaged saucer shows its hits: [scorch centre, crack] in pixels from its pivot.
 const SCORCHES := [
@@ -681,7 +687,7 @@ func _draw_cow(c: E.Cow) -> void:
 
 func _draw_grey(u: E.Unit) -> void:
 	var id := u.get_instance_id()
-	var a: Dictionary = _anim.get_or_add(id, {"walk": 0.0, "squash": 0.0, "was_grounded": true})
+	var a: Dictionary = _anim.get_or_add(id, {"walk": 0.0, "squash": 0.0, "was_grounded": true, "fuel": 1.0, "refill_t": 0.0})
 	var dt := get_process_delta_time()
 	var on_ground := u.grounded or u.riding
 	if on_ground and not a["was_grounded"]:
@@ -761,15 +767,77 @@ func _draw_grey(u: E.Unit) -> void:
 		_tex("raygun", u.team, gun, Vector2(5, 7), face < 0.0, rot, 0.9)
 
 	if u.hovering():
-		var fl := 8.0 + 4.0 * sin(_t * 40.0)
-		draw_colored_polygon(PackedVector2Array([
-			feet + Vector2(-5, -2), feet + Vector2(5, -2), feet + Vector2(0, fl)]), Color("ffb347"))
-		draw_colored_polygon(PackedVector2Array([
-			feet + Vector2(-2.5, -2), feet + Vector2(2.5, -2), feet + Vector2(0, fl * 0.6)]), Color("fff3b0"))
+		# The jets shrink as the fuel goes, and sputter at the end.
+		var left := u.hover_fuel / Cfg.HOVER_TIME
+		var size := lerpf(0.4, 1.0, minf(1.0, left / 0.6))
+		if left > FUEL_LOW or fmod(_t, 0.1) > 0.045:
+			var fl := (8.0 + 4.0 * sin(_t * 40.0)) * size
+			draw_colored_polygon(PackedVector2Array([
+				feet + Vector2(-5 * size, -2), feet + Vector2(5 * size, -2), feet + Vector2(0, fl)]), Color("ffb347"))
+			draw_colored_polygon(PackedVector2Array([
+				feet + Vector2(-2.5 * size, -2), feet + Vector2(2.5 * size, -2), feet + Vector2(0, fl * 0.6)]), Color("fff3b0"))
+	_draw_fuel(u, a, dt)
 	if u.gate_t > 0.0:
 		var k := u.gate_t / Cfg.GATE_DWELL
 		_stamp(Art.ring(26.0, 5.0), p, Color(0, 0, 0, 0.4))
 		draw_arc(p, 26.0, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color.WHITE, 3.5, true)
+
+
+## A warrior's hover fuel, over its head while the tank isn't full. The sim
+## refills it the moment the warrior lands, and the bar shoots up in green.
+func _draw_fuel(u: E.Unit, a: Dictionary, dt: float) -> void:
+	var at := u.pos + FUEL_AT
+	a["refill_t"] = maxf(0.0, a["refill_t"] - dt)
+	if not u.warrior:
+		a["fuel"] = 1.0
+		a["refill_t"] = 0.0
+	elif not u.grounded:
+		a["fuel"] = clampf(u.hover_fuel / Cfg.HOVER_TIME, 0.0, 1.0)
+		a["refill_t"] = 0.0
+		fuel_bar(self, at, a["fuel"], _t)
+	else:
+		if a["fuel"] < 1.0:
+			a["refill_t"] = REFILL_SHOW
+			a["refill_from"] = a["fuel"]
+			a["fuel"] = 1.0
+		if a["refill_t"] > 0.0:
+			refill_bar(self, at, a["refill_from"], REFILL_SHOW - a["refill_t"])
+
+
+## The fuel bar, centred on `at`: yellow, then red and flashing when it's low.
+## Nothing at all when full. How to Play draws it too.
+static func fuel_bar(ci: CanvasItem, at: Vector2, k: float, t: float) -> void:
+	if k >= 1.0:
+		return
+	var c := FUEL_RED.lerp(GOLD, clampf((k - 0.15) / 0.35, 0.0, 1.0))
+	if k < FUEL_LOW and fmod(t, 0.16) < 0.08:
+		c = Color.WHITE
+	_bar(ci, at, k, c, FUEL_RED if k < FUEL_LOW else INK, 1.0)
+
+
+## The bar `t` seconds after a landing: up from `from` to full in green, with a
+## white flash as it gets there, then gone.
+static func refill_bar(ci: CanvasItem, at: Vector2, from: float, t: float) -> void:
+	var up := clampf(t / 0.12, 0.0, 1.0)
+	var flash := clampf(1.0 - absf(t - 0.14) / 0.08, 0.0, 1.0)
+	var fade := clampf((REFILL_SHOW - t) / 0.2, 0.0, 1.0)
+	_bar(ci, at, lerpf(from, 1.0, up), FUEL_GREEN.lerp(Color.WHITE, flash * 0.8), FUEL_GREEN.darkened(0.35), fade)
+
+
+static func _bar(ci: CanvasItem, at: Vector2, k: float, fill: Color, rim: Color, alpha: float) -> void:
+	var r := Rect2(at - FUEL_SIZE / 2.0, FUEL_SIZE)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(INK, 0.9 * alpha)
+	back.border_color = Color(rim, alpha)
+	back.set_border_width_all(1)
+	back.set_corner_radius_all(4)
+	back.set_expand_margin_all(2.5)
+	ci.draw_style_box(back, r)
+	if k > 0.0:
+		var front := StyleBoxFlat.new()
+		front.bg_color = Color(fill, alpha)
+		front.set_corner_radius_all(2)
+		ci.draw_style_box(front, Rect2(r.position, Vector2(r.size.x * k, r.size.y)))
 
 
 ## [far hand, near hand] in the grey's local space (feet at origin). Raised arms keep wide of
@@ -879,6 +947,8 @@ func _draw_label(u: E.Unit) -> void:
 	var top := u.pos.y - u.half.y - (22.0 if u.kind == E.Kind.GREY else 18.0)
 	if u.kind == E.Kind.GREY and u.carrying != null:
 		top -= 22.0
+	if u.warrior:
+		top -= 9.0 # room for the fuel bar
 	var s: String = labels[u.id]
 	var pos := Vector2(u.pos.x - 30.0, top - 6.0)
 	draw_string_outline(_title, pos, s, HORIZONTAL_ALIGNMENT_CENTER, 60.0, 16, 5, INK)

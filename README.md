@@ -65,7 +65,7 @@ Everyone keeps the unit they start the match with.
 
 - **Overlord (saucer):** flies freely. Fire shoots where you're moving. Hold the beam over a cow or a teammate to lift it, and fly it wherever you like; you're slow while beaming. Touch a Probe Station to claim it.
 - **Grey:** runs and jumps; down + jump drops through a platform. Press use next to a cow to pick it up, and again to put it down. Carry it to your silo ledge to bank it. Press use next to the tractor to ride it (use or jump to hop off); if a cow is in reach too, the first press takes the cow and the second boards. On a bull round, stand beside the bull to shoo it away from you.
-- **Probe Station** (upper decks): stand in it with a cow to become a warrior with a ray gun and a short hover (hold jump; flying up past a platform refuels it). Warriors can't carry cows or ride the tractor. Enemy-claimed stations are locked.
+- **Probe Station** (upper decks): stand in it with a cow to become a warrior with a ray gun and a short hover (hold jump). Hovering burns fuel, shown by a bar overhead; landing refills it. Warriors can't carry cows or ride the tractor. Enemy-claimed stations are locked.
 - **Wormhole** (lower decks): stand in it with a cow for a speed boost that lasts until you go down.
 - **Probed cows:** a cow the Overlord beams through a Probe Station glows, is slower to carry, and banks for 2.
 - **Cow heists:** an enemy grey that presses use next to a cow in your beam takes it.

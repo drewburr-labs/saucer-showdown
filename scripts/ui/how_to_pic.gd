@@ -215,11 +215,12 @@ func _bank_by_grey(w: float, h: float, k: float) -> void:
 
 
 ## A warrior jumps, hovers on its jets while jump is held (only then does
-## "hold jump" show), lets go and drops, firing all the while.
+## "hold jump" show) and its fuel bar runs down, lets go and drops, and the bar
+## refills as it lands. It fires all the while.
 func _warrior(w: float, h: float) -> void:
 	var cycle := 2.8
 	var k := fmod(_t, cycle)
-	var top := 34.0
+	var top := 32.0
 	var lift := 0.0
 	var hovering := false
 	var holding := k < 1.5 # jump is held from take-off until it lets go
@@ -231,13 +232,19 @@ func _warrior(w: float, h: float) -> void:
 	elif k < 1.85: # let go: it falls
 		var f := (k - 1.5) / 0.35
 		lift = top * (1.0 - f * f)
-	var p := Vector2(w * 0.34, h - 14.0 - 34.0 - lift)
+	var p := Vector2(w * 0.34, h - 14.0 - 21.0 - lift)
 	if hovering:
 		for i in 3:
 			var ph := fmod(_t * 4.0 + i / 3.0, 1.0)
-			var jet := p + Vector2(-9.0, 34.0) + Vector2(0, 14.0 * ph)
+			var jet := p + Vector2(-9.0, 26.0) + Vector2(0, 14.0 * ph)
 			draw_circle(jet, 4.0 * (1.0 - ph) + 1.0, Color(CYAN, 0.7 * (1.0 - ph)), true, -1.0, true)
 	WinScreen._warrior_icon(self, p, 0.95, US, _t)
+	var bar := p + Vector2(-8.5, -28.0) # over its helmet, as in the arena
+	var fuel := clampf(1.0 - (k - 0.4) / 1.15, 0.05, 1.0)
+	if k < 1.85:
+		ArenaView.fuel_bar(self, bar, fuel, _t)
+	elif k - 1.85 < ArenaView.REFILL_SHOW:
+		ArenaView.refill_bar(self, bar, fuel, k - 1.85)
 	if holding:
 		var a := minf(1.0, minf(k / 0.08, (1.5 - k) / 0.12))
 		_word(Vector2(w * 0.6, 30.0), "hold jump", 16, Color(GOLD, 0.9 * a))

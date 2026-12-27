@@ -28,7 +28,7 @@ func _init() -> void:
 	_run("nav graph reaches every platform", _test_nav)
 	_run("jumps forgive early and late presses", _test_jump_timing)
 	_run("a held down + jump drops a warrior", _test_warrior_drop)
-	_run("platforms don't cut a warrior's flight short", _test_warrior_flight)
+	_run("hover fuel only comes back on landing", _test_hover_fuel)
 	_run("tractor win", _test_tractor_win)
 	_run("tractor flattens enemy greys", _test_tractor_flattens)
 	_run("bull is herded into a pen by one grey", _test_bull_herd)
@@ -215,39 +215,27 @@ func _test_warrior_drop() -> void:
 	_check(cu.hovering() and cu.vel.y < 0.0, "a new press after dropping hovers")
 
 
-## Hold jump from all over the map, going straight up and to each side. A
-## flight may only end well clear of the last platform passed, never by
-## settling onto one the feet have only just cleared.
-func _test_warrior_flight() -> void:
-	var plats := MapData.new().platforms
-	var a := _warrior_at(Vector2.ZERO)
+## Hold jump from the ground, up past two decks: the fuel runs out on the way
+## and comes back in full the tick after landing, not before.
+func _test_hover_fuel() -> void:
+	var a := _warrior_at(Vector2(220.0, Cfg.GROUND_Y - Cfg.GREY_HALF.y))
 	var sim: Sim = a[0]
 	var u: E.Unit = a[1]
-	var caught := 0
-	var flights := 0
-	for p in plats:
-		for dir in [-1.0, 0.0, 1.0]:
-			for x in range(int(p.x0) + 10, int(p.x1), 20):
-				u.pos = Vector2(x, p.y - Cfg.GREY_HALF.y)
-				u.vel = Vector2.ZERO
-				u.in_jump = false
-				u.prev_jump = false
-				u.in_move = Vector2.ZERO
-				for t in 3:
-					sim._step_grey(u, Cfg.TICK) # only this grey, to keep it quick
-				u.in_jump = true
-				u.in_move = Vector2(dir, 0.0)
-				var apex := u.pos.y
-				for t in 240:
-					sim._step_grey(u, Cfg.TICK)
-					u.prev_jump = u.in_jump
-					apex = minf(apex, u.pos.y)
-					if t > 3 and u.grounded:
-						break
-				flights += 1
-				if u.grounded and u.pos.y - apex < 30.0:
-					caught += 1
-	_check(caught == 0, "%d of %d flights were caught by a platform" % [caught, flights])
+	_steps(sim, 3)
+	_check(u.hover_fuel == Cfg.HOVER_TIME, "the tank is full on the ground")
+	u.in_jump = true
+	var last := u.hover_fuel
+	var rose := false
+	for t in 200:
+		sim.step()
+		rose = rose or u.hover_fuel > last
+		last = u.hover_fuel
+		if t > 3 and u.grounded:
+			break
+	_check(not rose, "flying past a platform doesn't refill it")
+	_check(u.grounded and u.hover_fuel <= 0.0, "it lands with the tank dry")
+	sim.step()
+	_check(u.hover_fuel == Cfg.HOVER_TIME, "and has a full one at once")
 
 
 func _test_tractor_win() -> void:

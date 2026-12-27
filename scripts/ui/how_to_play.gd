@@ -42,7 +42,7 @@ const ELEMENTS := [
 			["grey_jump", "Run and jump. Hold {down} and press {jump} to drop through a plank."],
 			["grey_bank", "Carry cows to your silo to bank them. Greys also drive the tractor and use Probe Stations and wormholes."],
 			["grey_shot", "Greys have no gun, and one shot takes a Grey down. It respawns after a short wait."],
-			["warrior", "Bring a cow to a Probe Station to become a warrior: use {fire} to shoot and hold {jump} to hover."],
+			["warrior", "Bring a cow to a Probe Station to become a warrior: use {fire} to shoot and hold {jump} to hover. Hovering burns fuel, and landing refills it."],
 			["warrior_limits", "Warriors can't pick up cows or drive the tractor."],
 		],
 	},
@@ -87,7 +87,7 @@ const ELEMENTS := [
 		"cards": [
 			["ov_claim", "An Overlord claims a station by touching it, and its ring turns their colour. Enemy stations can be taken the same way."],
 			["station", "Bring a cow to a neutral or friendly station to become a warrior. The cow is used up."],
-			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover, but can't carry cows or drive. Go down and the armour is gone."],
+			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover until the fuel runs out. Land to refill it. Warriors can't carry cows or drive. Go down and the armour is gone."],
 			["cow_probe", "Your Overlord can beam a cow through a station to double its value."],
 			["st_locked", "Enemy stations don't work for you until your Overlord takes them back."],
 			["ov_carry", "Climb the planks to reach the stations, or get beamed up by your Overlord."],

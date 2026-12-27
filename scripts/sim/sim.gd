@@ -299,21 +299,6 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 		u.hover_fuel -= dt
 		u.vel.y = move_toward(u.vel.y, -Cfg.HOVER_RISE - Cfg.GRAVITY * dt, 6000.0 * dt)
 	_fall_and_land(u, dt, true)
-	# Flying up past a platform, or drifting in over its edge, refuels like
-	# landing on it would. Otherwise the jets can run dry just as the feet clear
-	# it, and it catches a warrior that's still holding jump.
-	if u.warrior and u.in_jump and not u.drop_held and not u.grounded and u.vel.y < Cfg.HOVER_CATCH and _just_above_platform(u):
-		u.hover_fuel = Cfg.HOVER_TIME
-
-
-func _just_above_platform(u: E.Unit) -> bool:
-	var feet := u.pos.y + u.half.y
-	var reach := u.half.x + 3.0 # a tick's run wider than landing needs, to be in time at the edge
-	for i in range(1, map.platforms.size()):
-		var p := map.platforms[i]
-		if feet <= p.y and feet > p.y - Cfg.HOVER_REFUEL and u.pos.x >= p.x0 - reach and u.pos.x <= p.x1 + reach:
-			return true
-	return false
 
 
 func _try_fire(u: E.Unit) -> void:
