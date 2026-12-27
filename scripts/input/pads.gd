@@ -17,12 +17,20 @@ const RT := 101
 
 const VENDOR_SONY := 0x054c
 const VENDOR_NINTENDO := 0x057e
+const VENDOR_MICROSOFT := 0x045e
 const PRODUCT_DS3 := 0x0268
+const PRODUCTS_PS5 := [0x0ce6, 0x0df2] # DualSense and DualSense Edge
 const PRODUCT_JOYCON_LEFT := 0x2006
 const PRODUCT_JOYCON_RIGHT := 0x2007
 ## Nintendo's pads whose A and B Godot reports by position: a pair of Joy-Cons
 ## and the Pro Controllers. Its remakes of old pads already go by the label.
 const AB_BY_POSITION := [0x2008, 0x2009, 0x2069]
+
+## What Nintendo's pads are called in label(), by product.
+const NINTENDO_LABELS := {
+	PRODUCT_JOYCON_LEFT: "Joy-Con L", PRODUCT_JOYCON_RIGHT: "Joy-Con R", 0x2008: "Joy-Con pair", 0x2009: "Switch Pro",
+	0x2066: "Joy-Con 2 R", 0x2067: "Joy-Con 2 L", 0x2068: "Joy-Con 2 pair", 0x2069: "Switch 2 Pro",
+}
 
 ## Short names for the buttons, by JOY_BUTTON_* index.
 const NAMES := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB",
@@ -119,6 +127,36 @@ static func kind_of(name: String, about: Dictionary) -> int:
 		if n.contains(word):
 			return Kind.SWITCH
 	return Kind.XBOX
+
+
+## What pad `id` is, for a player to read: finer than its kind, which is only
+## about its buttons. A pad of a make we don't know goes by its own name, so
+## it can be any length.
+static func label(id: int) -> String:
+	if not ids().has(id):
+		return "Gamepad"
+	return label_of(fake[id][0] if fake.has(id) else Input.get_joy_name(id), info(id))
+
+
+static func label_of(name: String, about: Dictionary) -> String:
+	var vendor := int(about.get("vendor_id", 0))
+	var product := int(about.get("product_id", 0))
+	var n := name.to_lower()
+	if vendor == VENDOR_NINTENDO and NINTENDO_LABELS.has(product):
+		return NINTENDO_LABELS[product]
+	match kind_of(name, about):
+		Kind.PS3:
+			return "PS3"
+		Kind.PS:
+			return "PS5" if vendor == VENDOR_SONY and product in PRODUCTS_PS5 or n.contains("ps5") or n.contains("dualsense") else "PS4"
+	if vendor == VENDOR_MICROSOFT or n.contains("xbox") or n.contains("x-box") or n.contains("xinput"):
+		return "Xbox"
+	# Its own name, less the words that say nothing: "Nintendo SNES Controller" is "SNES".
+	var words := PackedStringArray()
+	for word in name.split(" ", false):
+		if not word.to_lower() in ["nintendo", "controller", "gamepad", "wireless", "usb"]:
+			words.append(word)
+	return " ".join(words) if not words.is_empty() else "Gamepad"
 
 
 ## The kinds plugged in, each once; just the last used one when there are none.

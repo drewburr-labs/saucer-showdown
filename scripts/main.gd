@@ -44,6 +44,7 @@ const Settings = preload("res://scripts/settings.gd")
 const Updater = preload("res://scripts/update/updater.gd")
 const Presence = preload("res://scripts/discord/presence.gd")
 const Phones = preload("res://scripts/phone/phones.gd")
+const DEVICE_LABEL_MAX := 14 # letters; a lobby row has to fit a name beside it
 
 enum Role { OFFLINE, HOST, CLIENT }
 const Msg = NetPeer.Msg
@@ -624,7 +625,7 @@ func guest_place(device: String) -> int:
 	return _input.place(device)
 
 
-## What local player `id` plays with, for the lobby.
+## What local player `id` plays with: "phone", "gamepad" or "keyboard".
 func device_name(id: int) -> String:
 	if is_phone(seat_key(id)):
 		return "phone"
@@ -632,6 +633,19 @@ func device_name(id: int) -> String:
 		if _input.place(d) == (0 if id == LOCAL else id - DEVICE_ID):
 			return "gamepad" if d.begins_with("pad") else "keyboard"
 	return ""
+
+
+## The same for the lobby to show, by make or model where we can tell:
+## "Joy-Con R", "iPhone". Never longer than DEVICE_LABEL_MAX.
+func device_label(id: int) -> String:
+	var out := device_name(id)
+	if out == "phone" and phones != null:
+		out = phones.label(id)
+	elif out == "gamepad":
+		for d: String in LocalInput.DEVICES:
+			if _input.place(d) == (0 if id == LOCAL else id - DEVICE_ID):
+				out = _input.pad_label(d)
+	return out if out.length() <= DEVICE_LABEL_MAX else out.left(DEVICE_LABEL_MAX - 1).strip_edges() + "…"
 
 
 func pad_device(pad: int) -> String:

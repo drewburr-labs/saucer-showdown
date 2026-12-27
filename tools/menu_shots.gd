@@ -24,13 +24,20 @@ func _initialize() -> void:
 			m._menu.show_page("local")],
 		["local_friends", func() -> void:
 			m.open_phones()
-			for n in ["Priya", "Sam", "Marcus"]:
-				m.add_player(100 + m.lobby.size(), n)
+			var pads = m.get("_input").Pads
+			pads.fake = {1: ["Nintendo Switch Joy-Con (R)", {"vendor_id": "1406", "product_id": "8199"}],
+					2: ["Extraordinarily Long Brand Gamepad", {}], 3: ["PS4 Controller", {}]}
+			for p in [["Wwwwwwwwwwwwwwww", "Samsung Galaxy"], ["Sam", "iPhone"], ["Marcus", "Pixel 8 Pro"]]:
+				var slot: int = m.lobby.size() - 1
+				m.phones._slots[slot] = {"token": "", "device": p[1], "client": -1, "lost": 0, "queue": [], "cur": [0, 0, 0]}
+				m.add_player(100 + slot, p[0])
+			m.add_player(205)
 			m.add_player(203)
 			m.add_player(201)
 			for e in m.lobby.slice(1):
-				e["ready"] = e["id"] % 3 != 0],
+				e["ready"] = e["id"] % 5 == 1],
 		["online", func() -> void:
+			m.get("_input").Pads.fake = {}
 			m.close_local()
 			m._menu.show_page("online")],
 		["howto_0", func() -> void: m._menu._open_howto("home")],

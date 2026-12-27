@@ -514,6 +514,12 @@ func _rebind_by_label() -> void:
 	await _frames(2)
 
 
+## Whether a row of the Play local lobby has a label reading `text`.
+func _row_says(text: String) -> bool:
+	return m._local_lists.any(func(list: Node) -> bool: return list.find_children("*", "Label", true, false).any(
+			func(l: Label) -> bool: return l.text == text))
+
+
 ## Eight gamepads fill a 4v4, whether a gamepad or the mouse starts it.
 func _eight_players() -> void:
 	print("eight gamepads in one match")
@@ -532,6 +538,8 @@ func _eight_players() -> void:
 	await _press_on(5, JOY_BUTTON_A)
 	_check(not g.in_match and g.lobby.size() == 2 and g.lobby[1]["name"] == "Player 2", "another pad's A joins, and doesn't press Start match (%s)" % [g.lobby])
 	var id: int = g.lobby[1]["id"]
+	_check(g.device_label(id) == "PS3" and g.device_label(g.LOCAL) == "Switch Pro", "their rows say what they play with (%s, %s)" % [g.device_label(id), g.device_label(g.LOCAL)])
+	_check(_row_says("PS3"), "on the page too")
 	_reachable("local", "with a gamepad in")
 	var was := m.get_viewport().gui_get_focus_owner()
 	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
@@ -552,6 +560,11 @@ func _eight_players() -> void:
 	_check(g.lobby.size() == 2, "a Joy-Con's X doesn't leave")
 	await _press_on(5, JOY_BUTTON_X) # and its X on the left, marked B
 	_check(g.lobby.size() == 1, "its B does")
+	Pads.fake[5] = ["Extraordinarily Long Brand Gamepad 9000", {}]
+	await _press_on(5, JOY_BUTTON_A)
+	var long: String = g.device_label(g.lobby[1]["id"])
+	_check(long.length() <= g.DEVICE_LABEL_MAX and long.ends_with("…") and _row_says(long), "a long name is cut short (%s)" % long)
+	await _press_on(5, JOY_BUTTON_B)
 	Pads.fake[5] = ps3
 	await _key_press(KEY_PERIOD)
 	_check(g.lobby.size() == 2 and g.device_name(g.lobby[1]["id"]) == "keyboard", "half the keyboard joins with its fire key")

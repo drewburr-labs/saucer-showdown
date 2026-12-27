@@ -26,6 +26,7 @@ class Phone extends RefCounted:
 	var ws: WebSocketPeer
 	var token := ""
 	var name := ""
+	var device = null # what it says it is; not always a String
 	var state := {}
 	var input := [0, 0, 0]
 	var quiet := false # stop talking without hanging up, like a phone out of range
@@ -49,7 +50,7 @@ class Phone extends RefCounted:
 			return
 		if not _said:
 			_said = true
-			say({"t": "hello", "token": token, "name": name})
+			say({"t": "hello", "token": token, "name": name} if device == null else {"t": "hello", "token": token, "name": name, "device": device})
 		if not quiet:
 			send_input()
 
@@ -114,10 +115,12 @@ func _run() -> void:
 	_check((await _fetch(port, "\r\n\r\n")).begins_with("HTTP/1.1 4"), "an empty request is refused")
 
 	print("the lobby")
-	var ann := await _join("Ann")
-	var bo := await _join("Bo")
-	var cy := await _join("Cy")
+	var ann := await _join("Ann", "iPhone")
+	var bo := await _join("Bo", "Pixel 99 Pro Fold\nUltra " + "x".repeat(300))
+	var cy := await _join("Cy", 7)
 	_check(g.lobby.size() == 3 and ann.me()["name"] == "Ann", "three phones are in (%s)" % [g.lobby])
+	var called: Array = g.lobby.map(func(e: Dictionary) -> String: return g.device_label(e["id"]))
+	_check(called == ["iPhone", "Pixel 99 Pro…", "phone"], "the TV says what each phone is, cut short, and shrugs off nonsense (%s)" % [called])
 	_check(ann.me()["role"] == 0 and bo.me()["role"] == 0 and ann.me()["team"] != bo.me()["team"], "the first two fly the saucers")
 	_check(cy.me()["role"] == 1, "the third is a Grey")
 	cy.say({"t": "name", "name": "Cyd"})
@@ -319,8 +322,9 @@ func _unit(p: Phone):
 	return g._unit_of(g.seat_key(int(p.state["me"])))
 
 
-func _join(name: String) -> Phone:
+func _join(name: String, device = null) -> Phone:
 	var p := Phone.new(name)
+	p.device = device
 	p.connect_to(g.phones.server.port)
 	_phones.append(p)
 	await _until(func() -> bool: return p.state.has("me"))

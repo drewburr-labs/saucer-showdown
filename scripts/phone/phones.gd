@@ -4,7 +4,7 @@ extends RefCounted
 ## keeps track of which phone is which player, passes on what they press as
 ## input packets, and tells every phone what to show.
 ##
-## A phone says (JSON): hello {token, name}, name {name}, seat {team, role},
+## A phone says (JSON): hello {token, name, device}, name {name}, seat {team, role},
 ## swap {id}, ready {on}, pause {on}, next, vote {again}, leave. And while it's
 ## open, at least every half second, 3 bytes: stick x and y (signed, -127 to
 ## 127) and InputFrame's buttons. It hears one thing: its whole state as JSON,
@@ -33,7 +33,7 @@ var paused_by := "" # who paused the match from their phone
 var address := 0 # which of this machine's addresses to show
 
 var _addresses := PackedStringArray()
-var _slots: Array = [] # per DEVICES: null, or {"token", "client" (0: dropped out), "lost": msec, "queue", "cur": [x, y, buttons]}
+var _slots: Array = [] # per DEVICES: null, or {"token", "device", "client" (0: dropped out), "lost": msec, "queue", "cur": [x, y, buttons]}
 var _clients := {} # socket id -> {"slot": -1 until it says hello, "born", "heard": msec, "told": String, "full": bool}
 var _ticks := 0
 
@@ -83,6 +83,12 @@ func here(id: int) -> bool:
 	return s != null and s["client"] != 0
 
 
+## What kind of phone the player `id` has, as its page worked out.
+func label(id: int) -> String:
+	var s = _slots[id - FIRST_ID]
+	return s["device"] if s != null and s["device"] != "" else "phone"
+
+
 # --- Each tick -----------------------------------------------------------
 
 func poll() -> void:
@@ -119,7 +125,7 @@ func _check_times() -> void:
 		elif c["slot"] >= 0 and now - c["heard"] > QUIET_MSEC:
 			_still(_slots[c["slot"]])
 		if c["full"] and _clients.has(id):
-			_hello(id, c, c["token"], c["name"])
+			_hello(id, c, c["token"], c["name"], c["device"])
 	if not game.in_match:
 		for i in _slots.size():
 			if _slots[i] != null and _slots[i]["client"] == 0 and now - _slots[i]["lost"] > KEPT_MSEC:
@@ -182,7 +188,8 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 	var type: String = m["t"]
 	if type == "hello":
 		if c["slot"] < 0 and m.get("token") is String and m["token"].length() >= 8 and m["token"].length() <= 64:
-			_hello(client, c, m["token"], m["name"] if m.get("name") is String else "")
+			_hello(client, c, m["token"], m["name"] if m.get("name") is String else "",
+					Settings.clean_name(m["device"]) if m.get("device") is String else "")
 		return
 	if c["slot"] < 0:
 		return
@@ -236,7 +243,7 @@ static func _int(v) -> int:
 
 ## A phone says who it is. One we know gets its place back; a new one gets a
 ## place and, before a match, a seat.
-func _hello(client: int, c: Dictionary, token: String, name: String) -> void:
+func _hello(client: int, c: Dictionary, token: String, name: String, device: String) -> void:
 	for i in _slots.size():
 		if _slots[i] != null and _slots[i]["token"] == token:
 			var s: Dictionary = _slots[i]
@@ -246,6 +253,7 @@ func _hello(client: int, c: Dictionary, token: String, name: String) -> void:
 				server.drop(old)
 				_clients.erase(old)
 			s["client"] = client
+			s["device"] = device
 			_still(s)
 			c["slot"] = i
 			var e: Dictionary = game._entry(id_of(i))
@@ -257,11 +265,12 @@ func _hello(client: int, c: Dictionary, token: String, name: String) -> void:
 		c["full"] = true # told so, and let in when there's room
 		c["token"] = token
 		c["name"] = name
+		c["device"] = device
 		return
 	var at := _slots.find(null)
 	c["full"] = false
 	c["slot"] = at
-	_slots[at] = {"token": token, "client": client, "lost": 0, "queue": [], "cur": [0, 0, 0]}
+	_slots[at] = {"token": token, "device": device, "client": client, "lost": 0, "queue": [], "cur": [0, 0, 0]}
 	game.add_player(id_of(at), Settings.clean_name(name))
 
 

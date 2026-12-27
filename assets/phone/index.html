@@ -123,6 +123,23 @@ if (!token) {
 let swapped = load("swap") === "1"; // the stick on the right
 let fixed = load("fixed") === "1"; // its middle always at its resting place, not where the thumb lands
 
+// What this phone is, for the TV to show. Browsers tell a page little, and less
+// still over plain http: iPhones never say which one they are, and Chrome and
+// Samsung's browser leave the model out ("Android 10; K").
+function deviceName(ua = navigator.userAgent, touches = navigator.maxTouchPoints) {
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touches > 1)) return "iPad"; // (iPads call themselves Macs)
+  if (/Android/.test(ua)) {
+    const pixel = /; (Pixel [^;)]*?)(?: Build|[;)])/.exec(ua);
+    if (pixel) return pixel[1];
+    if (/SamsungBrowser|; (?:SAMSUNG )?SM-/.test(ua)) return "Samsung Galaxy";
+    const make = /; (?:(OnePlus)|(moto)|(Xiaomi|Redmi|POCO)|(Nokia))\b/i.exec(ua);
+    if (make) return make[1] ? "OnePlus" : make[2] ? "Motorola" : make[3] || "Nokia";
+    return "Android";
+  }
+  return /Windows/.test(ua) ? "Windows PC" : /Macintosh/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : "";
+}
+
 // ---- The connection ----
 let ws = null, state = null, showing = "", retry = 0, gone = false, sheet = "";
 function connect() {
@@ -130,7 +147,7 @@ function connect() {
   if (gone || (ws && ws.readyState < 2)) return;
   const mine = ws = new WebSocket("ws://" + location.hostname + ":" + WS_PORT);
   const giveUp = setTimeout(() => mine.close(), 4000);
-  mine.onopen = () => { clearTimeout(giveUp); say({ t: "hello", token, name: load("name") || "" }); };
+  mine.onopen = () => { clearTimeout(giveUp); say({ t: "hello", token, name: load("name") || "", device: deviceName() }); };
   mine.onmessage = e => { if (mine === ws) hear(JSON.parse(e.data)); };
   mine.onclose = () => {
     clearTimeout(giveUp);

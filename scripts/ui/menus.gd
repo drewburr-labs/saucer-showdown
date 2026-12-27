@@ -703,7 +703,7 @@ func _refresh_local() -> void:
 	var ready := 0
 	var here := []
 	for e: Dictionary in game.lobby:
-		here.append(game.here(e["id"]))
+		here.append([game.here(e["id"]), game.device_label(e["id"])])
 		if e["id"] != game.LOCAL and game.device_name(e["id"]) != "keyboard": # (which has no key to say so)
 			others += 1
 			ready += int(e["ready"])
@@ -817,7 +817,7 @@ func _local_row(e: Dictionary) -> Control:
 	elif e["ready"] and not wants_mine:
 		h.add_child(UI.label("READY", 14, READY_GREEN))
 	else:
-		h.add_child(UI.label("reconnecting…" if not game.here(e["id"]) else ("wants your seat" if wants_mine else game.device_name(e["id"])), 14, UI.DIM))
+		h.add_child(UI.label("reconnecting…" if not game.here(e["id"]) else ("wants your seat" if wants_mine else game.device_label(e["id"])), 14, UI.DIM))
 	if hint != "":
 		h.add_child(UI.label(hint, 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
 	for c in [h] + h.get_children():

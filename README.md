@@ -98,6 +98,7 @@ One lobby for every game on this machine. It shows both teams' seats: press an o
 | Phone | Scan the code | Tap it | Tap **Ready** | In its menu |
 
 - **Swapping seats:** picking a taken seat asks its player to swap, and their row says who's asking. They accept by picking the asker's seat: on a gamepad, push the stick the way the row says; on the second keyboard, press fire; on a phone or as Player 1, press the asker's row. With several players that way, pushing again asks the next one, and after the last takes it back.
+- **What each player has** is shown on their row until they're ready: "Joy-Con R", "Xbox", "PS5", "iPhone". Long names are cut to 14 letters. Phones only say as much as their browser does: iPhones never give their model, and most Android browsers give just "Android" or "Samsung Galaxy".
 - **Ready** only shows who's set: the match starts when Player 1 says so.
 - **Match settings** has the team size (2v2, 3v3 or 4v4, growing by itself when more people join than fit), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5) and tractor or bull rounds (see [How to win a round](#how-to-win-a-round)). They're all saved, and so is Player 1's seat.
 - **Alone**, every keyboard and gamepad here controls Player 1, and a stray press can't add a player.

@@ -234,6 +234,17 @@ func _eight_pads() -> void:
 	Settings.reset_keys()
 	Pads.fake.clear()
 
+	print("what each gamepad is called")
+	for c: Array in [
+		["Xbox One Controller", 0x045e, 0x02ea, "Xbox"], ["XInput Gamepad", 0, 0, "Xbox"], ["PS3 Controller", 0x054c, 0x0268, "PS3"],
+		["PS4 Controller", 0x054c, 0x09cc, "PS4"], ["DualSense Wireless Controller", 0x054c, 0x0ce6, "PS5"], ["PS5 Controller", 0, 0, "PS5"],
+		["Nintendo Switch Joy-Con (R)", 0x057e, 0x2007, "Joy-Con R"], ["Nintendo Switch Joy-Con (L)", 0x057e, 0x2006, "Joy-Con L"],
+		["Nintendo Switch Pro Controller", 0x057e, 0x2009, "Switch Pro"], ["Nintendo SNES Controller", 0x057e, 0x2017, "SNES"],
+		["8BitDo Pro 2", 0x2dc8, 0x6003, "8BitDo Pro 2"], ["USB Gamepad", 0x0079, 0x0011, "Gamepad"], ["", 0, 0, "Gamepad"],
+	]:
+		var called := Pads.label_of(c[0], {"vendor_id": str(c[1]), "product_id": str(c[2])})
+		_check(called == c[3], "\"%s\" is \"%s\" (%s)" % [c[0], c[3], called])
+
 	print("the right stick aims, and holds while the thumb moves to fire")
 	Pads.fake[PAD] = ["Nintendo Switch Pro Controller", {"vendor_id": "1406", "product_id": "8201"}]
 	input = LocalInput.new()

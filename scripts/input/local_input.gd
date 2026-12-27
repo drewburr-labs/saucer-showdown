@@ -96,6 +96,11 @@ func pad_device(id: int) -> String:
 	return "pad%d" % at if at >= 0 else ""
 
 
+## What the gamepad in `device`'s place is: "Xbox", "Joy-Con R".
+func pad_label(device: String) -> String:
+	return Pads.label(_pad_ids[int(device.substr(3))])
+
+
 func plugged(device: String) -> bool:
 	return device.begins_with("kb") or _pad_ids[int(device.substr(3))] >= 0
 
