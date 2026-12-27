@@ -31,7 +31,7 @@ The game opens on the home screen, with bots playing behind it:
 
 - **Play online** hosts a room or joins one by its code (see [Play online](#play-online)).
 - **Play local** picks a team size (2v2, 3v3 or 4v4), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5), tractor or bull rounds (see [How to win a round](#how-to-win-a-round)) and whether you play the Overlord or a Grey (all but the team size are saved), and starts a match on this machine.
-- **2nd player** (on the local setup screen and in the online lobby) lets more players at this machine join. It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
+- **More players** (on the local setup screen and in the online lobby) lets more players at this machine join, up to eight in a 4v4 (see [Gamepads](#gamepads)). It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
 - **How to play** explains the game one section at a time, down the left: the goal, the controls (read from the current bindings), a labelled map of the farm, the Overlord and Greys, then cows, the tractor, the bull, Probe Stations, wormholes and combat, where every rule has its own animated picture. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
 - **Settings** has sound (master, music and effects volume, mute), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
 
@@ -59,8 +59,8 @@ When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to
 | | Move | Jump | Fire / use | Tractor beam | Join |
 | --- | --- | --- | --- | --- | --- |
 | Player 1 | WASD | Space | J | K | always in |
-| Player 2 | Arrows | Up | . | / | Enter (with 2nd player on) |
-| Gamepad | Stick / D-pad | A | X | B | A (with 2nd player on) |
+| Player 2 | Arrows | Up | . | / | Enter (with More players on) |
+| Gamepad | Stick / D-pad | A | X | B | A (with More players on) |
 
 Everyone keeps the unit they start the match with.
 
@@ -77,13 +77,22 @@ Other keys: Esc (or Start on a gamepad) opens the in-game menu (resume, restart,
 
 Every menu works with a gamepad alone: the d-pad or left stick moves between controls, A presses, B goes back, and LB / RB switch tabs in Settings and sections in How to play. A on a text field (your name, a room code) opens an on-screen keyboard: X deletes, Y switches case, Start finishes and B cancels.
 
+### Gamepads
+
+Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: turn on **More players**, pick 4v4, and everyone presses jump to join. Whatever starts the match is Player 1. If that was the mouse or keyboard and nobody has touched the keyboard since, the last gamepad to join takes that seat, so eight gamepads fill all eight.
+
+- Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox, Cross on PlayStation and B on Switch.
+- A gamepad that drops out mid-match gets its player back when it reconnects. A different one plugged in instead takes over.
+- **Windows** reads at most four Xbox gamepads by default (a limit of its XInput); the others don't count towards it. To use more, run `setx SDL_JOYSTICK_RAWINPUT 1` once and start the game again, which switches Godot's gamepad library to another driver. This comes from that library's source and hasn't been tried with real pads.
+- **PS3** gamepads work without extra software on macOS and Linux. Windows needs a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini).
+
 ## Play online
 
 Pick **Play online** and type your name. One player picks **Host a game** and gets a five-letter room code; friends type it in and press **Join**. Games go through the Saucer Showdown relay server (`relay.drewburr.com`), so nobody has to forward ports.
 
 Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Newcomers go on the smaller team, flying its saucer if nobody is; anyone can take any open seat (on either team), and rename themselves. To trade places with someone, pick their seat to ask; when they pick yours too, you swap. That is how anyone moves once every seat is taken. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, open fire from further off and rethink their plans sooner), the match length (a single round, best of 3 or best of 5) and whether rounds take turns between the tractor and the bull or all have the same one. Everyone, host included, presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size moves the newest extra Greys to a free seat. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
 
-In the match, each machine's first keyboard plays the seat its player picked, for the whole match; with **2nd player** turned on in the lobby, anyone else at that machine joins with Enter or A, just like couch play. Bots fill every empty seat, and take over when someone leaves. Someone who joins while a match is on goes straight into a free seat. When the match is decided, each machine votes: if all of them want a rematch it starts over with the same seats, otherwise everyone goes back to the lobby.
+In the match, whatever pressed Ready on each machine (a keyboard or a gamepad) plays the seat its player picked, for the whole match; with **More players** turned on in the lobby, anyone else at that machine joins with Enter or A, just like couch play. Bots fill every empty seat, and take over when someone leaves. Someone who joins while a match is on goes straight into a free seat. When the match is decided, each machine votes: if all of them want a rematch it starts over with the same seats, otherwise everyone goes back to the lobby.
 
 - Everyone needs the same build; a mismatched one is turned away with the two versions named.
 - Only the host can pause (opening the menu with Esc or Start pauses everyone), end the match, or change the match settings. Anyone can move the win screen on.
@@ -107,6 +116,7 @@ scripts/
     bot.gd             bot brains (write the same inputs a human does)
     input_frame.gd     one tick of every unit's input, packed into bytes
     fmath.gd           sin/cos that give the same bits on every platform
+  input/pads.gd        which gamepads are plugged in, their kind, and what each calls its buttons
   input/local_input.gd keyboards and gamepads, packed into one packet per tick
   net/net_peer.gd      game message protocol, and the direct ENet transport
   net/relay_link.gd    the same, through the relay server

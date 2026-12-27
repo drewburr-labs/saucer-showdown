@@ -126,6 +126,7 @@ var _verified := 0 # every tick before this was stepped with its confirmed frame
 var _used := {} # tick -> frame the present was stepped with
 var _states := {} # tick -> sim state before stepping that tick, for ticks not yet verified
 var _local := {} # tick -> this machine's input packet for it
+var _lead_idle := true # this machine's own player hasn't touched anything this match
 var _next_input := 0 # next tick to sample local input for
 var _last_cframe := PackedByteArray() # newest confirmed frame: the basis of predictions
 var _my_seats: Array = [] # [unit id, device index] for players at this machine
@@ -336,13 +337,15 @@ func _host_address() -> String:
 
 ## Play on this machine against bots, as the Overlord or a Grey (the saved
 ## choice when not given); with "extra_players" on, more local players join
-## with Enter or A.
+## with Enter or a gamepad's jump, up to a full match of eight.
 func start_local(greys: int, as_role := -1) -> void:
 	if role != Role.OFFLINE:
 		leave()
 	if as_role in [OVERLORD, GREY]:
 		Settings.set_value("role", as_role)
 	greys_per_team = greys
+	_player_no.clear()
+	_next_player = 1
 	humans = {_key(LOCAL, "kb1"): {"team": 0, "idx": _local_idx()}}
 	_start_match()
 
@@ -527,6 +530,7 @@ func _physics_process(_delta: float) -> void:
 	if net != null:
 		_net_events()
 	if not in_match:
+		_lead_idle = true
 		_step_attract()
 		if role == Role.HOST and in_lobby and everyone_ready():
 			start_match()
@@ -536,6 +540,7 @@ func _physics_process(_delta: float) -> void:
 			net.flush()
 		_update_status()
 		return
+	_check_full()
 	if role != Role.CLIENT:
 		_assemble()
 	_reconcile()
@@ -791,6 +796,50 @@ func _check_win() -> void:
 
 func _local_packet() -> PackedByteArray:
 	return LocalInput.blank_packet() if _menu.is_open() else _input.packet(not Settings.value("extra_players"))
+
+
+## Whatever last pressed a button in the menus plays this machine's own seat:
+## a gamepad that starts the match is Player 1, not an extra player beside an
+## idle keyboard.
+func menu_used(event: InputEvent) -> void:
+	var pad := event as InputEventJoypadButton
+	if pad != null and pad.pressed:
+		Settings.Pads.last_kind = Settings.Pads.kind(pad.device) if Settings.Pads.ids().has(pad.device) else Settings.Pads.Kind.XBOX
+	if in_match:
+		return
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed:
+		_input.lead = "kb1"
+	elif event.is_action_pressed("ui_accept"):
+		var device: String = _input.pad_device(pad.device) if pad != null else "kb1"
+		if device != "":
+			_input.lead = device
+
+
+## Someone at this machine wants in but every seat is taken. If the keyboard
+## holds one and nobody has touched it all match (it was only used to click
+## Start), a gamepad takes that seat, so eight gamepads can fill a 4v4.
+func _check_full() -> void:
+	if paused or _menu.is_open() or sim.winner >= 0 or not Settings.value("extra_players"):
+		return
+	if _input.touched(_input.lead):
+		_lead_idle = false
+	if _view.labels.size() < sim.units.size():
+		return
+	for device: String in LocalInput.DEVICES:
+		if not _input.wants_seat(device) or _has_seat(_input.place(device)):
+			continue
+		if _lead_idle and _input.lead == "kb1" and device.begins_with("pad") and _has_seat(0):
+			_input.lead = device
+			_lead_idle = false
+		else:
+			_say("Every seat is taken." + (" A 4v4 has room for 8 players." if greys_per_team < 3 else ""))
+		return
+
+
+## Whether the device at `place` in our packets plays a unit.
+func _has_seat(place: int) -> bool:
+	return _my_seats.any(func(s: Array) -> bool: return s[1] == place)
 
 
 func _wants_next() -> bool:

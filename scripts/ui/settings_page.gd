@@ -23,6 +23,7 @@ const NO_INPUT := -1 # what _captured() returns for an event that binds nothing
 const CANCEL := -2
 
 var _key_btns := {} # "device.action" -> Button
+var _pad_note: Label
 var _rebinding := "" # "device.action" waiting for a key or button, or ""
 var _bind_note: Label
 
@@ -190,7 +191,8 @@ func _controls_tab() -> Control:
 			_key_btns[id] = b
 	_bind_note = UI.label("", 15, Color(1, 1, 1, 0.5), true)
 	box.add_child(_bind_note)
-	box.add_child(UI.label("All gamepads share these. Left stick moves, right stick aims, Jump joins, Start opens the menu.", 15, Color(1, 1, 1, 0.5), true))
+	_pad_note = UI.label("", 15, Color(1, 1, 1, 0.5), true)
+	box.add_child(_pad_note)
 	var reset := UI.button("Reset to defaults", func() -> void:
 		Settings.reset_keys()
 		_rebinding = ""
@@ -201,6 +203,8 @@ func _controls_tab() -> Control:
 
 
 func _refresh_keys() -> void:
+	var start := Settings.pad_button_name(JOY_BUTTON_START)
+	_pad_note.text = "All gamepads share these. Left stick moves, right stick aims, Jump joins, %s: menu." % start
 	for id: String in _key_btns:
 		var parts := id.split(".")
 		var waiting := "Press a button…" if parts[0] == "pad" else "Press a key…"
@@ -208,9 +212,9 @@ func _refresh_keys() -> void:
 	if _rebinding == "":
 		_bind_note.text = "Pick a key or button to change it."
 	elif _rebinding.begins_with("pad."):
-		_bind_note.text = "Press the new gamepad button or trigger, or Start or Esc to cancel."
+		_bind_note.text = "Press the new gamepad button or trigger, or %s or Esc to cancel." % start
 	else:
-		_bind_note.text = "Press the new key, or Esc or Start to cancel."
+		_bind_note.text = "Press the new key, or Esc or %s to cancel." % start
 
 
 func _start_rebind(id: String) -> void:

@@ -3,6 +3,8 @@ extends RefCounted
 ## user://settings.cfg, read on first use and written on every change.
 ## Nothing in the sim reads these.
 
+const Pads = preload("res://scripts/input/pads.gd")
+
 ## Where settings are kept; tests point this at a scratch file.
 static var path := "user://settings.cfg"
 
@@ -39,12 +41,8 @@ const ACTION_NAMES := {
 	"jump": "Jump", "action": "Fire / use", "beam": "Tractor beam", "join": "Join",
 }
 ## Gamepad triggers are axes, not buttons; bindings name them with these.
-const PAD_LT := 100
-const PAD_RT := 101
-## Short names for gamepad buttons, by JOY_BUTTON_* index.
-const PAD_BUTTON_NAMES := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB",
-		"D-pad up", "D-pad down", "D-pad left", "D-pad right", "Misc", "Paddle 1", "Paddle 2",
-		"Paddle 3", "Paddle 4", "Touchpad"]
+const PAD_LT := Pads.LT
+const PAD_RT := Pads.RT
 
 ## Bindings per device: keyboards "kb1" and "kb2" bind keycodes; "pad", shared
 ## by every gamepad, binds JOY_BUTTON_* indexes or PAD_LT / PAD_RT. The left
@@ -112,7 +110,8 @@ static func reset_keys() -> void:
 	_save()
 
 
-## The bindings in `list`, for showing: "Space / W", "X / RT".
+## The bindings in `list`, for showing: "Space / W", "X / RT". Buttons go by
+## their names on the gamepad last used.
 static func key_names(device: String, list: Array) -> String:
 	var out := PackedStringArray()
 	for k: int in list:
@@ -121,11 +120,7 @@ static func key_names(device: String, list: Array) -> String:
 
 
 static func pad_button_name(code: int) -> String:
-	if code == PAD_LT:
-		return "LT"
-	if code == PAD_RT:
-		return "RT"
-	return PAD_BUTTON_NAMES[code] if code >= 0 and code < PAD_BUTTON_NAMES.size() else "Button %d" % code
+	return Pads.button_name(code, Pads.last_kind)
 
 
 static func _save() -> void:

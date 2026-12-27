@@ -204,6 +204,8 @@ func _run() -> void:
 	g.end_match()
 	await _frames(3)
 
+	await _eight_players()
+
 	print("lobby")
 	g.host_lan(_free_port())
 	await _frames(3)
@@ -362,6 +364,102 @@ static func _free_port() -> int:
 		if ok:
 			return port
 	return 24711
+
+
+## Eight gamepads fill a 4v4, whether a gamepad or the mouse starts it.
+func _eight_players() -> void:
+	print("eight gamepads in one match")
+	var Pads = Settings.Pads
+	for i in 8:
+		Pads.fake[i] = [["Xbox 360 Controller", "PS3 Controller", "PS4 Controller", "Nintendo Switch Pro Controller"][i % 4], {}]
+	Settings.set_value("extra_players", true)
+	Settings.set_value("role", g.OVERLORD)
+	m.show_page("local")
+	m._local_greys = 3
+	await _frames(2)
+	_check(m._local_blurb.text.contains("Up to 8 can play: gamepads join with A / Cross / B"), "the page says how to join (%s)" % m._local_blurb.text)
+	_reachable("local", "with more players on")
+	m._first["local"].grab_focus()
+	await _press_on(5, JOY_BUTTON_A)
+	_check(g.in_match and g.get("_input").lead == "pad5", "the gamepad that starts the match leads (%s)" % g.get("_input").lead)
+	_check(g.humans.size() == 1, "as Player 1, not as an extra player (%s)" % [g.humans])
+	for i in 8:
+		if i != 5:
+			await _press_on(i, JOY_BUTTON_A)
+	_check(g.humans.size() == 8 and g._view.labels.size() == 8, "the other seven join (%s)" % [g.humans])
+	var names: Array = g._view.labels.values()
+	names.sort()
+	_check(names == ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"], "as P1 to P8 (%s)" % [names])
+	await _drives_own_unit()
+	g.end_match()
+	await _frames(3)
+
+	m.show_page("local")
+	await _frames(2)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	g.menu_used(click)
+	g.start_local(3)
+	await _frames(3)
+	_check(g.get("_input").lead == "kb1", "after a click the keyboard leads")
+	for i in 8:
+		await _press_on(i, JOY_BUTTON_A)
+	_check(g.humans.size() == 8 and g.get("_input").lead == "pad7", "the eighth gamepad takes the untouched keyboard's seat (%s)" % g.get("_input").lead)
+	await _drives_own_unit()
+	g.notice = ""
+	await _key_press(KEY_SPACE)
+	_check(g.notice.begins_with("Every seat is taken"), "after that the keyboard is told it's full (%s)" % g.notice)
+	g.end_match()
+	await _frames(3)
+	Pads.fake.clear()
+	Settings.set_value("extra_players", false)
+	g.get("_input").lead = "kb1"
+	m.show_page("home")
+	await _frames(2)
+
+
+## Each gamepad's stick should move one unit, a different one each.
+func _drives_own_unit() -> void:
+	var moved := {}
+	for i in 8:
+		var e := InputEventJoypadMotion.new()
+		e.device = i
+		e.axis = JOY_AXIS_LEFT_X
+		e.axis_value = 1.0
+		Input.parse_input_event(e)
+		await _frames(3)
+		var mine := []
+		for u in g.sim.units:
+			if u.in_move.x > 0.9:
+				mine.append(u.id)
+		if mine.size() == 1:
+			moved[mine[0]] = true
+		e = e.duplicate()
+		e.axis_value = 0.0
+		Input.parse_input_event(e)
+		await _frames(3)
+	_check(moved.size() == 8, "each gamepad drives a unit of its own (%d)" % moved.size())
+
+
+func _press_on(id: int, b: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = id
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _frames(3)
+
+
+func _key_press(k: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _frames(3)
 
 
 func _frames(n: int) -> void:

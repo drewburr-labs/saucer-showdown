@@ -10,6 +10,7 @@ extends VBoxContainer
 
 signal closed
 
+const Settings = preload("res://scripts/settings.gd")
 const Cfg = preload("res://scripts/sim/config.gd")
 const UI = preload("res://scripts/ui/ui_kit.gd")
 const Hud = preload("res://scripts/view/hud.gd")
@@ -120,6 +121,7 @@ var _buttons: Array[Button] = []
 var _sections: Array[Control] = []
 var _rules: Array = [] # [RichTextLabel, template] pairs, filled in with the bindings on open()
 var _keys: GridContainer
+var _control_lines: VBoxContainer # the notes under it
 
 
 func _ready() -> void:
@@ -265,25 +267,39 @@ func _controls() -> Control:
 	_keys.add_theme_constant_override("v_separation", 10)
 	box.add_child(_keys)
 	box.add_child(UI.spacer(4))
-	for line: String in [
-		"Fire and use are the same button. Overlords and warriors shoot with it, and Greys use it to pick up a cow, put it down or climb onto the tractor.",
-		"Esc or Start opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
-		"To play with friends at the same machine, turn on 2nd player on the setup screen or in the lobby. Player 2 and extra gamepads can then join at any time.",
-		"In the menus: the d-pad or stick moves, A presses, B goes back, and LB / RB switch tabs and sections.",
-	]:
-		box.add_child(UI.label(line, 16, UI.DIM, true))
+	_control_lines = UI.column(8)
+	box.add_child(_control_lines)
 	return box
 
 
+## The notes under the controls table, naming buttons as the gamepads here do.
+func _fill_control_lines() -> void:
+	for c in _control_lines.get_children():
+		c.free()
+	var pad := func(code: int) -> String: return Settings.pad_button_name(code)
+	for line: String in [
+		"Fire and use are the same button. Overlords and warriors shoot with it, and Greys use it to pick up a cow, put it down or climb onto the tractor.",
+		"Esc or " + pad.call(JOY_BUTTON_START) + " opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
+		"To play with friends at the same machine, turn on More players on the setup screen or in the lobby. Gamepads and a second keyboard can then join at any time, up to 8 players in a 4v4.",
+		"In the menus: the d-pad or stick moves, %s presses, %s goes back, and %s / %s switch tabs and sections." % [
+				pad.call(JOY_BUTTON_A), pad.call(JOY_BUTTON_B), pad.call(JOY_BUTTON_LEFT_SHOULDER), pad.call(JOY_BUTTON_RIGHT_SHOULDER)],
+	]:
+		_control_lines.add_child(UI.label(line, 16, UI.DIM, true))
+
+
 func _fill_keys() -> void:
+	_fill_control_lines()
 	for c in _keys.get_children():
 		c.free()
 	var rows := [
 		["", "Move", "Jump", "Fire / use", "Beam", "Join"],
 		["Player 1", Hud._moves("kb1"), Hud._bound("kb1", "jump"), Hud._bound("kb1", "action"), Hud._bound("kb1", "beam"), "always in"],
 		["Player 2", Hud._moves("kb2"), Hud._bound("kb2", "jump"), Hud._bound("kb2", "action"), Hud._bound("kb2", "beam"), Hud._bound("kb2", "join")],
-		["Gamepad", "Stick / D-pad", Hud._bound("pad", "jump"), Hud._bound("pad", "action"), Hud._bound("pad", "beam"), Hud._bound("pad", "jump")],
 	]
+	var kinds := Hud.Pads.kinds()
+	for k: int in kinds:
+		rows.append([Hud.Pads.KIND_NAMES[k] if kinds.size() > 1 else "Gamepad", "Stick / D-pad", Hud._pad_bound("jump", k),
+				Hud._pad_bound("action", k), Hud._pad_bound("beam", k), Hud._pad_bound("jump", k)])
 	for r in rows.size():
 		for i in rows[r].size():
 			var head: bool = r == 0 or i == 0

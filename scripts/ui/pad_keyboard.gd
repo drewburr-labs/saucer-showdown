@@ -5,6 +5,7 @@ extends Control
 ## and B puts the text back as it was.
 
 const UI = preload("res://scripts/ui/ui_kit.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 const ROWS := ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.:_"]
 
@@ -16,6 +17,7 @@ var _first: Button
 var _case: Button
 var _title: Label
 var _preview: Label
+var _hint: Label # the pad's shortcuts, named as the pad in use names them
 
 
 func _ready() -> void:
@@ -77,7 +79,8 @@ func _ready() -> void:
 	var done := UI.button("Done", finish)
 	done.custom_minimum_size = Vector2(110, 48)
 	keys.add_child(done)
-	box.add_child(UI.label("X delete  ·  Y abc / ABC  ·  Start done  ·  B cancel", 15, Color(1, 1, 1, 0.5)))
+	_hint = UI.label("", 15, Color(1, 1, 1, 0.5))
+	box.add_child(_hint)
 
 
 ## Start editing `field`, headed by `heading`.
@@ -87,6 +90,9 @@ func open(field: LineEdit, heading: String) -> void:
 	_title.text = heading
 	_lower = false # capitals to start: codes are capitals, and so are most names' first letters
 	visible = true
+	_hint.text = "%s delete  ·  %s abc / ABC  ·  %s done  ·  %s cancel" % [
+			Settings.pad_button_name(JOY_BUTTON_X), Settings.pad_button_name(JOY_BUTTON_Y),
+			Settings.pad_button_name(JOY_BUTTON_START), Settings.pad_button_name(JOY_BUTTON_B)]
 	_relabel()
 	_refresh()
 	_first.grab_focus()

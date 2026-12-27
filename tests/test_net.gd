@@ -152,12 +152,12 @@ func _run() -> void:
 	_check(solo.humans.size() == 1, "player 1 should have a seat")
 	_report()
 
-	_current = "2nd player off: every device drives player 1"
+	_current = "more players off: every device drives player 1"
 	var two := TwoDevices.new()
 	two.poll()
 	var U := InputFrame.UNIT_BYTES
 	var both := two.packet(false)
-	_check(both[U + 4] & InputFrame.JOIN != 0 and both.decode_s8(U) == 127, "with a 2nd player allowed, kb2 sends its own input and can join")
+	_check(both[U + 4] & InputFrame.JOIN != 0 and both.decode_s8(U) == 127, "with more players allowed, kb2 sends its own input and can join")
 	var one := two.packet(true)
 	_check(one.decode_s8(0) == 127 and one[4] & InputFrame.JUMP != 0, "solo, kb2's move and jump should drive player 1")
 	var joins := false

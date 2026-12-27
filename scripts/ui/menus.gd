@@ -71,7 +71,7 @@ var _role_blurb: Label
 var _skill_btns: Array[Button] = [] # bot difficulty, on the local and lobby pages
 var _length_btns: Array[Button] = [] # match length, on the local and lobby pages
 var _objectives_btns: Array[Button] = [] # tractor, bull or both, on the local and lobby pages
-var _p2_btns: Array[Button] = [] # the "2nd player" toggles, on the local and lobby pages
+var _p2_btns: Array[Button] = [] # the "More players" toggles, on the local and lobby pages
 var _online_name: LineEdit
 var _code: LineEdit
 var _host_btn: Button
@@ -286,6 +286,7 @@ func _follow() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_open() and not _keyboard.is_open():
 		return
+	game.menu_used(event)
 	if _keyboard.is_open():
 		if _keyboard.handle(event):
 			get_viewport().set_input_as_handled()
@@ -372,7 +373,7 @@ func _refresh() -> void:
 			_version.text = (up.version if up != null else "") + ("   ·   " + status if status != "" else "")
 			_refresh_update(up)
 		"local":
-			var who := "Player 2 joins with %s and gamepads with %s, at any time." % [_p2_key(), _pad_join()] \
+			var who := "Up to %d can play: gamepads join with %s, a 2nd keyboard with %s." % [2 * (1 + _local_greys), _pad_join(), _p2_key()] \
 					if Settings.value("extra_players") else "Any keyboard or gamepad plays as you."
 			var r: int = Settings.value("role")
 			_local_blurb.text = "You're Player 1 on %s, as %s. %s %s %s" % [
@@ -410,9 +411,9 @@ func _refresh() -> void:
 	var on: bool = Settings.value("extra_players")
 	for b in _p2_btns:
 		b.set_pressed_no_signal(on)
-		b.text = "2nd player: On" if on else "2nd player: Off"
-		b.tooltip_text = ("Player 2 joins with %s, gamepads with %s. Click to turn off." % [_p2_key(), _pad_join()]) if on \
-				else "Only you play at this machine; every keyboard and gamepad controls you. Click to let a 2nd player join."
+		b.text = "More players: On" if on else "More players: Off"
+		b.tooltip_text = ("Gamepads join with %s, a second keyboard with %s. Click to turn off." % [_pad_join(), _p2_key()]) if on \
+				else "Only you play at this machine; every keyboard and gamepad controls you. Click to let friends here join, up to 8 players in a 4v4."
 	var show_toast: bool = game.notice_t > 0.0 and game.notice != ""
 	_toast.visible = show_toast
 	if show_toast:
@@ -948,7 +949,7 @@ func _link_seats(host: bool) -> void:
 	_lobby_p2.focus_neighbor_right = _lobby_p2.get_path_to(_ready_btn)
 
 
-## A button that lets (or stops) a second player at this machine joining.
+## A button that lets (or stops) more players at this machine joining.
 ## Off, every keyboard and gamepad here drives the one player.
 func _p2_toggle() -> Button:
 	var b := UI.button("")
@@ -965,7 +966,7 @@ func _p2_key() -> String:
 
 ## A gamepad joins with its jump button.
 func _pad_join() -> String:
-	return Settings.pad_button_name(Settings.keys("pad", "jump")[0])
+	return Settings.Pads.all_names(Settings.keys("pad", "jump")[0])
 
 
 ## A player's seat. Someone else's is a button: press it to ask them to swap

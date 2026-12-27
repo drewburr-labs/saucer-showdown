@@ -8,6 +8,7 @@ const E = preload("res://scripts/sim/entities.gd")
 const Art = preload("res://scripts/view/art.gd")
 const WinScreen = preload("res://scripts/view/win_screen.gd")
 const Settings = preload("res://scripts/settings.gd")
+const Pads = preload("res://scripts/input/pads.gd")
 
 const INK := Color("140f26")
 const PANEL := Color(0.04, 0.03, 0.12, 0.82)
@@ -312,16 +313,31 @@ func _help() -> Array:
 		["P1", kb % [_moves("kb1"), _bound("kb1", "jump"), _bound("kb1", "action"), _bound("kb1", "beam")]],
 		["P2", kb % [_moves("kb2"), _bound("kb2", "jump"), _bound("kb2", "action"), _bound("kb2", "beam")]
 				+ "  ·  %s join" % _bound("kb2", "join")],
-		["Pad", "Stick move  ·  %s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  Start menu" % [
-				_bound("pad", "jump"), _bound("pad", "action"), _bound("pad", "beam")]],
-	] + HELP
+	] + _pad_help() + HELP
 
 
-## The first key or button bound to `action` on `device`, as help shows it.
+## A row for each kind of gamepad plugged in, since they name their buttons
+## differently: just "Pad" if they're all alike.
+static func _pad_help() -> Array:
+	var kinds := Pads.kinds()
+	var rows := []
+	for k: int in kinds:
+		rows.append([Pads.KIND_NAMES[k] if kinds.size() > 1 else "Pad",
+				"Stick move  ·  %s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  %s menu" % [
+				_pad_bound("jump", k), _pad_bound("action", k), _pad_bound("beam", k), Pads.button_name(JOY_BUTTON_START, k)]])
+	return rows
+
+
+static func _pad_bound(action: String, kind: int) -> String:
+	return Pads.button_name(Settings.keys("pad", action)[0], kind)
+
+
+## The first key or button bound to `action` on `device`, as help shows it. A
+## button goes by its name on every kind of gamepad plugged in.
 static func _bound(device: String, action: String) -> String:
 	var code: int = Settings.keys(device, action)[0]
 	if device == "pad":
-		return Settings.pad_button_name(code)
+		return Pads.all_names(code)
 	return SYMBOLS.get(code, OS.get_keycode_string(code))
 
 
@@ -355,7 +371,7 @@ func _draw_help() -> void:
 		var y := r.position.y + 30.0 + row * i
 		var tag: String = help[i][0]
 		if tag != "":
-			var tw := 46.0
+			var tw := 52.0
 			var kr := Rect2(r.position.x + 22.0, y - 16.0, tw, 21.0)
 			var ks := StyleBoxFlat.new()
 			ks.bg_color = Color("ffd84a") if tag == "Win" else Color(1, 1, 1, 0.14)

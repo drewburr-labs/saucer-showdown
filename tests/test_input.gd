@@ -10,6 +10,7 @@ const Settings = preload("res://scripts/settings.gd")
 const LocalInput = preload("res://scripts/input/local_input.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 const SettingsPage = preload("res://scripts/ui/settings_page.gd")
+const Pads = preload("res://scripts/input/pads.gd")
 const Hud = preload("res://scripts/view/hud.gd")
 
 const SCRATCH := "user://test_input_settings.cfg"
@@ -22,13 +23,6 @@ const TIME_LIMIT := 10
 var _failed := 0
 var _last := "" # the last check, for the watchdog to name
 var _watchdog: Watchdog
-
-
-## Godot can't fake a connected gamepad, so this one says pad 0 is plugged in;
-## its buttons and axes come from the events the test sends.
-class FakePad extends LocalInput:
-	func _connected(id: int) -> bool:
-		return id == PAD
 
 
 func _initialize() -> void:
@@ -48,7 +42,8 @@ func _run() -> void:
 	_check(Settings.key_names("kb1", Settings.keys("kb1", "jump")) == "Space / W", "keyboard names unchanged")
 
 	print("a gamepad reads through its bindings")
-	var input := FakePad.new()
+	Pads.fake[PAD] = ["Xbox One Controller", {}] # its buttons and axes come from the events sent here
+	var input := LocalInput.new()
 	_button(JOY_BUTTON_A, true)
 	_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_button(JOY_BUTTON_DPAD_LEFT, true)
@@ -118,6 +113,8 @@ func _run() -> void:
 	_check(_presses([KEY_A], [KEY_SPACE], true) == 1, "one press is one jump with no jump key held")
 	_check(_presses([KEY_W], [KEY_D], true) == 0, "a key that doesn't jump adds none")
 
+	_eight_pads()
+
 	print("reset")
 	Settings.reset_keys()
 	_check(Settings.keys("pad", "jump") == [JOY_BUTTON_A], "back to A")
@@ -146,6 +143,81 @@ func _run() -> void:
 	print("ALL TESTS PASSED" if _failed == 0 else "%d FAILED" % _failed)
 	_watchdog.stop()
 	quit(1 if _failed > 0 else 0)
+
+
+## A pad of each kind, as Godot names them, twice over. Ids needn't start at 0.
+func _eight_pads() -> void:
+	print("eight gamepads of four kinds")
+	Pads.fake.clear()
+	Settings.reset_keys()
+	var kinds := [
+		["Xbox One Controller", {"vendor_id": "1118", "product_id": "746"}],
+		["PS3 Controller", {"vendor_id": "1356", "product_id": "616"}],
+		["PS4 Controller", {"vendor_id": "1356", "product_id": "2508"}],
+		["Nintendo Switch Pro Controller", {"vendor_id": "1406", "product_id": "8201"}],
+	]
+	for i in 8:
+		var about: Dictionary = kinds[i % 4][1].duplicate()
+		about["serial_number"] = "s%d" % i
+		Pads.fake[i + 3] = [kinds[i % 4][0], about]
+	_check(Pads.kinds() == [Pads.Kind.XBOX, Pads.Kind.PS3, Pads.Kind.PS, Pads.Kind.SWITCH], "each kind is told apart")
+	_check(Pads.kind_of("Sony PLAYSTATION(R)3 Controller", {}) == Pads.Kind.PS3 and Pads.kind_of("DualShock 4", {}) == Pads.Kind.PS, "by name too")
+	var input := LocalInput.new()
+	input.poll()
+	var places := {}
+	for id: int in Pads.fake:
+		places[input.pad_device(id)] = id
+	_check(places.size() == 8 and not places.has(""), "all eight have a place (%s)" % [places])
+	var right := 0
+	for d: String in places:
+		_button_on(places[d], JOY_BUTTON_A, true)
+		input.poll()
+		var p := input.packet()
+		var alone := true
+		for o: String in LocalInput.DEVICES:
+			alone = alone and (p[input.place(o) * InputFrame.UNIT_BYTES + 4] == (InputFrame.JUMP | InputFrame.JOIN if o == d else 0))
+		right += int(alone)
+		_button_on(places[d], JOY_BUTTON_A, false)
+		input.poll()
+		input.packet()
+	_check(right == 8, "each one's bottom button jumps and joins for it alone (%d)" % right)
+
+	var a := input.pad_device(4)
+	var b := input.pad_device(5)
+	var four: Array = Pads.fake[4]
+	var five: Array = Pads.fake[5]
+	Pads.fake.erase(4)
+	Pads.fake.erase(5)
+	input.poll()
+	Pads.fake[4] = five # back in the other order, so Godot swaps their ids
+	Pads.fake[5] = four
+	input.poll()
+	_check(input.pad_device(5) == a and input.pad_device(4) == b, "two that drop out and come back keep their places")
+
+	input.lead = "pad2"
+	_check(input.place("pad2") == 0 and input.place("kb1") == LocalInput.DEVICES.find("pad2"), "a gamepad that leads trades places with the keyboard")
+	_key_to(KEY_SPACE, true)
+	input.poll()
+	_check(input.packet()[input.place("kb1") * InputFrame.UNIT_BYTES + 4] & InputFrame.JOIN != 0, "which then joins with jump")
+	_key_to(KEY_SPACE, false)
+
+	var hud := Hud.new()
+	var help := hud._help()
+	_check(help[2] == ["Xbox", "Stick move  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu"], "help for Xbox")
+	_check(help[3] == ["PS3", "Stick move  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Start menu"], "for PS3")
+	_check(help[4] == ["PS4", "Stick move  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Options menu"], "for PS4")
+	_check(help[5] == ["Switch", "Stick move  ·  B jump / join  ·  Y fire / use  ·  A tractor beam  ·  Plus menu"], "for Switch")
+	_check(Hud._bound("pad", "jump") == "A / Cross / B", "one-line prompts name every kind")
+	hud.free()
+	Pads.fake.clear()
+
+
+func _button_on(id: int, b: JoyButton, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = id
+	e.button_index = b
+	e.pressed = down
+	_send(e)
 
 
 ## How many new jump presses the sim sees each time `keys` are tapped with
