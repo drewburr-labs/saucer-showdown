@@ -82,7 +82,7 @@ Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 
 
 - Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox and Cross on PlayStation. The exception is a Switch Pro Controller or a pair of Joy-Cons, where jump and accept are A and fire and back are B, as they're labelled. A single right Joy-Con held sideways goes by its letters too; a left one, which has arrows instead, goes by position.
 - The triggers work too: right fires, left is the tractor beam. A single Joy-Con has none, so its SR fires and its SL beams.
-- The right stick aims an Overlord's or a warrior's shots; without it they go where you're moving. An arrow shows the aim, which stays for half a second after the stick is let go, so the same thumb can press fire.
+- The right stick aims an Overlord's or a warrior's shots; without it they go where you're moving. The aim stays for half a second after the stick is let go, so the same thumb can press fire.
 - A gamepad that drops out mid-match gets its player back when it reconnects. A different one plugged in instead takes over.
 - **Windows** reads at most four Xbox gamepads by default (a limit of its XInput); the others don't count towards it. To use more, run `setx SDL_JOYSTICK_RAWINPUT 1` once and start the game again, which switches Godot's gamepad library to another driver. This comes from that library's source and hasn't been tried with real pads.
 - **PS3** gamepads work without extra software on macOS and Linux. Windows needs a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini).
