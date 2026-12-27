@@ -34,7 +34,7 @@ The game opens on the home screen, with bots playing behind it:
 - **Play with phones** turns phones into controllers for a game on this screen (see [Play with phones](#play-with-phones)).
 - **More players** (on the local setup screen and in the online lobby) lets more players at this machine join, up to eight in a 4v4 (see [Gamepads](#gamepads)). It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
 - **How to play** explains the game one section at a time, down the left: the goal, the controls (read from the current bindings), a labelled map of the farm, the Overlord and Greys, then cows, the tractor, the bull, Probe Stations, wormholes and combat, where every rule has its own animated picture. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
-- **Settings** has sound (master, music and effects volume, mute), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
+- **Settings** has sound (master, music and effects volume, mute), songs (turn any battle song off, or listen to it), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
 
 When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) to play again, fire (J or B) to go back to the lobby (online) or the local setup screen. If everyone votes to play again, the match starts over with the same seats; one vote to go back, or 10 seconds without everyone's vote, takes everyone back.
 
@@ -152,7 +152,7 @@ scripts/
     art.gd             loads and team-colours the sprites, and the fonts
   ui/
     menus.gd           home, local setup, play online, the lobby, the in-game menu, how to play
-    settings_page.gd   the sound / display / controls tabs
+    settings_page.gd   the sound / songs / display / controls tabs
     how_to_play.gd     the how to play page: a section per element, with its rules
     how_to_pic.gd      its looping pictures, acted out with the game's sprites
     ui_kit.gd          the menus' theme and widget builders
@@ -181,7 +181,7 @@ tests/
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
   test_phones.gd       phones over real sockets: joining, playing, dropping out, pausing, voting
   test_discord.gd      the Discord status for each state, and its IPC against a fake Discord
-  test_sound.gd        every battle song loops, and each map gets a different one from the last
+  test_sound.gd        every battle song loops, each map gets a different one from the last, and songs can be turned off or listened to
   bot_stats.gd         balance probe: how bot-only matches end
 relay/                 a copy of the relay's client scripts from drewburr-labs/game-relay (see relay/README.md)
   relay_protocol.gd    the wire format and the relay's address
@@ -256,7 +256,7 @@ With no names it makes all of them. A recorded or hand-made file can replace any
 
 - `scripts/audio/sound.gd` plays them. Effects come from the sim's events (hits, kills, banked cows, heists, power-ups, claims) and from watching its state each tick (shots, jumps, respawns, pickups, beams, the tractor), panned to where they happen. How loud each one plays is its `GAIN` there.
 - Like the view, it only reads the sim. A rolled-back tick doesn't repeat its events' sounds, and the win fanfare waits for the win to be confirmed.
-- The bots' match behind the menus plays quietly; the menus have their own music, and each map of a match gets one of the four battle songs (`SONGS` in `sound.gd`) at random, never the same one twice in a row. Players in an online match may hear different songs.
+- The bots' match behind the menus plays quietly; the menus have their own music, and each map of a match gets one of the four battle songs (`SONGS` in `sound.gd`) at random from the ones turned on in Settings, never the same one twice in a row. Players in an online match may hear different songs.
 - Every button clicks, and moving the focus with keys or a gamepad ticks.
 - The loops (`beam_loop`, `tractor_loop`, and every music track) are set to loop in their `.import` files.
 

@@ -32,8 +32,9 @@ func _initialize() -> void:
 		["settings_sound", func() -> void:
 			m._menu._close_howto()
 			m._menu._open_settings("home")],
-		["settings_display", func() -> void: m._menu._settings._tabs.current_tab = 1],
-		["settings_controls", func() -> void: m._menu._settings._tabs.current_tab = 2],
+		["settings_songs", func() -> void: m._menu._settings._tabs.current_tab = 1],
+		["settings_display", func() -> void: m._menu._settings._tabs.current_tab = 2],
+		["settings_controls", func() -> void: m._menu._settings._tabs.current_tab = 3],
 		["lobby", func() -> void:
 			m._menu._close_settings()
 			m.player_name = "Drew"

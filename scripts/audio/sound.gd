@@ -9,14 +9,20 @@ extends Node2D
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const E = preload("res://scripts/sim/entities.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 const DIR := "res://assets/sounds/"
 const VOICES := 24
 const QUIET_DB := -18.0 # the bots' match behind the menus
 const MUSIC_DB := -4.0
-## The songs a match can play, one per map, and each one's level in dB (on top
-## of MUSIC_DB) so they all sound as loud as each other.
-const SONGS := {"battle": 0.0, "hoedown": 0.4, "showdown": -1.0, "tractor": -1.2}
+## The songs a match can play, one per map: what the settings page calls each,
+## and its level in dB (on top of MUSIC_DB) so they all sound equally loud.
+const SONGS := {
+	"battle": {"name": "Saucer Scramble", "about": "The original", "db": 0.0},
+	"hoedown": {"name": "Hoedown", "about": "Outlaw banjo and fiddle", "db": 0.4},
+	"showdown": {"name": "Showdown", "about": "Spaghetti western", "db": -1.0},
+	"tractor": {"name": "Tractor Pull", "about": "Swampy blues stomp", "db": -1.2},
+}
 const FADE := 1.2 # seconds to cross-fade between tracks
 const REPEAT_MS := 45 # the same effect can't start more often than this
 ## How loud each sound plays, in dB (every file is normalised).
@@ -44,6 +50,10 @@ var _music_db := [MUSIC_DB, MUSIC_DB]
 var _cur := 0 # which of _music is the track playing now
 var _track := ""
 var _song := "" # the last song a match played
+var _in_match := false # the music is a match's, not the menus'
+var _listening := "" # the song the settings page is playing
+var _paused := "" # the track that was playing before it, and where it was
+var _paused_at := 0.0
 var _fanfare: AudioStreamPlayer
 var _loops := {} # key -> {"name", "player", "vol"}
 var _seen_sim = null
@@ -152,20 +162,70 @@ func add_events(events: Array) -> void:
 			# "win" sounds once the win is confirmed; see win().
 
 
-## Music for a match: a new map gets a song at random, but never the last one
-## again. Rejoining a map that's under way keeps the song that's playing.
+## Music for a match: a new map gets a song at random from the ones that are on
+## in Settings, but never the last one again (unless it's the only one).
+## Rejoining a map that's under way keeps the song that's playing.
 func match_music(new_map: bool) -> void:
-	if not new_map and SONGS.has(_track):
+	if not new_map and _in_match:
 		return
-	var picks: Array = SONGS.keys()
+	_in_match = true
+	_listening = ""
+	_play_track(_pick_song())
+
+
+## The menus' music.
+func menu_music() -> void:
+	_in_match = false
+	_listening = ""
+	_play_track("menu")
+
+
+func _pick_song() -> String:
+	var picks: Array = SONGS.keys().filter(Settings.song_on)
 	if picks.size() > 1:
 		picks.erase(_song)
+	if picks.is_empty():
+		return ""
 	_song = picks[_rng.randi() % picks.size()]
-	music(_song)
+	return _song
 
 
-## The music to play: "menu", one of SONGS, or "" for none.
-func music(track: String) -> void:
+## Plays `song` for the settings page in place of the current music, or with
+## "" goes back to where that music was.
+func listen(song: String) -> void:
+	if song == _listening:
+		return
+	if _listening == "":
+		_paused = _track
+		_paused_at = _music[_cur].get_playback_position() if _music[_cur].playing else 0.0
+	_listening = song
+	if song != "":
+		_play_track(song)
+	else:
+		_play_track(_paused, _paused_at)
+
+
+## The song the settings page is playing, or "".
+func listening() -> String:
+	return _listening
+
+
+## The songs that are on changed: a match whose song is now off gets another,
+## and one with no music gets a song if there is one again.
+func songs_changed() -> void:
+	var now := _track if _listening == "" else _paused
+	if not _in_match or (now != "" and Settings.song_on(now)):
+		return
+	if _listening == "":
+		_play_track(_pick_song())
+	else:
+		_paused = _pick_song()
+		_paused_at = 0.0
+
+
+## Cross-fades to a track ("menu", one of SONGS, or "" for none), starting
+## `at` seconds in.
+func _play_track(track: String, at := 0.0) -> void:
 	if track == _track:
 		return
 	_track = track
@@ -174,10 +234,10 @@ func music(track: String) -> void:
 	m.stop()
 	m.stream = _stream("music_" + track) if track != "" else null
 	_music_vol[_cur] = 0.0
-	_music_db[_cur] = MUSIC_DB + SONGS.get(track, 0.0)
+	_music_db[_cur] = MUSIC_DB + (SONGS[track]["db"] if SONGS.has(track) else 0.0)
 	m.volume_db = -80.0
 	if m.stream != null:
-		m.play()
+		m.play(at)
 
 
 ## A map is won (or the whole match).
@@ -301,7 +361,7 @@ func _update_loops(delta: float) -> void:
 
 func _update_music(delta: float) -> void:
 	var level := 1.0
-	if ducked:
+	if ducked and _listening == "":
 		level = 0.4
 	if _fanfare.playing:
 		level = 0.15

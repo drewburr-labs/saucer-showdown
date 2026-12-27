@@ -598,7 +598,7 @@ func _start_attract() -> void:
 	_view.labels = {}
 	_sound.sim = sim
 	_sound.quiet = true
-	_sound.music("menu")
+	_sound.menu_music()
 	win_confirmed = false
 	waiting_t = 0
 	you = ""
@@ -647,6 +647,19 @@ func _take_objective() -> int:
 	var o := _next_objective
 	_next_objective = 1 - o
 	return o
+
+
+## The settings page's battle songs: one turned on or off, and playing one.
+func songs_changed() -> void:
+	_sound.songs_changed()
+
+
+func listen(song: String) -> void:
+	_sound.listen(song)
+
+
+func listening() -> String:
+	return _sound.listening()
 
 
 ## Set up a map from its seed, or from the host's snapshot when joining late.

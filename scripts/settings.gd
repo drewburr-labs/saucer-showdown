@@ -21,6 +21,7 @@ const DEFAULTS := {
 	"vol_Music": 0.7,
 	"vol_Effects": 0.8,
 	"mute": false,
+	"songs_off": [], # battle songs the player has turned off (keys of Sound.SONGS); new ones start on
 	"window_mode": WindowMode.WINDOWED,
 	"resolution": Vector2i(1280, 720),
 	"vsync": true,
@@ -85,6 +86,19 @@ static func value(key: String) -> Variant:
 static func set_value(key: String, v: Variant) -> void:
 	_file().set_value("game", key, v)
 	_save()
+
+
+## Whether matches may play this battle song.
+static func song_on(song: String) -> bool:
+	return not value("songs_off").has(song)
+
+
+static func set_song_on(song: String, on: bool) -> void:
+	var off: Array = value("songs_off").duplicate() # never the default's own array
+	off.erase(song)
+	if not on:
+		off.append(song)
+	set_value("songs_off", off)
 
 
 ## What's bound to `action` on `device` ("kb1", "kb2" or "pad"); see

@@ -1,16 +1,24 @@
 extends VBoxContainer
-## Settings: sound, display and controls, in tabs. Every change takes effect
+## Settings: sound, songs, display and controls, in tabs. Every change takes effect
 ## and is saved at once.
 
 signal closed
+signal songs_changed ## a battle song was turned on or off
+signal listen(song: String) ## play this battle song now; "" stops it
 
 const Settings = preload("res://scripts/settings.gd")
 const UI = preload("res://scripts/ui/ui_kit.gd")
+const Sound = preload("res://scripts/audio/sound.gd")
+
+var listening := Callable() ## returns the song that `listen` has playing, or ""
 
 var _tabs: TabContainer
 var _sliders := {} # bus -> HSlider
 var _values := {} # bus -> Label
 var _mute: CheckBox
+var _song_checks := {} # song -> CheckBox
+var _song_btns := {} # song -> its Listen button
+var _songs_note: Label
 var _mode: OptionButton
 var _res: OptionButton
 var _res_list: Array = []
@@ -35,6 +43,7 @@ func _ready() -> void:
 	_tabs.custom_minimum_size = Vector2(0, 470)
 	add_child(_tabs)
 	_tabs.add_child(_sound_tab())
+	_tabs.add_child(_songs_tab())
 	_tabs.add_child(_display_tab())
 	_tabs.add_child(_controls_tab())
 	var back := UI.button("Back", func() -> void: closed.emit())
@@ -49,6 +58,9 @@ func open() -> void:
 		_sliders[bus].set_value_no_signal(Settings.value("vol_" + bus) * 100.0)
 		_values[bus].text = "%d%%" % roundi(_sliders[bus].value)
 	_mute.set_pressed_no_signal(Settings.value("mute"))
+	for song: String in _song_checks:
+		_song_checks[song].set_pressed_no_signal(Settings.song_on(song))
+	_refresh_songs_note()
 	_mode.select(Settings.value("window_mode"))
 	_res.clear()
 	_res_list = Settings.resolutions()
@@ -117,6 +129,61 @@ func _sound_tab() -> Control:
 		Settings.apply_audio())
 	box.add_child(_mute)
 	return box
+
+
+func _songs_tab() -> Control:
+	var box := UI.column(12)
+	box.name = "Songs"
+	box.add_child(UI.label("Songs that can play during a match", 17, UI.DIM))
+	for song: String in Sound.SONGS:
+		var c := CheckBox.new()
+		c.text = Sound.SONGS[song]["name"]
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.toggled.connect(func(on: bool) -> void:
+			Settings.set_song_on(song, on)
+			_refresh_songs_note()
+			songs_changed.emit())
+		var about := UI.label(Sound.SONGS[song]["about"], 15, Color(1, 1, 1, 0.6))
+		about.set_anchors_preset(Control.PRESET_FULL_RECT)
+		about.offset_right = -18
+		about.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		about.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(about)
+		var b := UI.button("Listen", func() -> void: listen.emit("" if _now_listening() == song else song))
+		b.custom_minimum_size = Vector2(100, 0)
+		var r := UI.row(10)
+		r.add_child(c)
+		r.add_child(b)
+		box.add_child(r)
+		_song_checks[song] = c
+		_song_btns[song] = b
+	_songs_note = UI.label("", 15, Color(1, 1, 1, 0.45), true)
+	box.add_child(_songs_note)
+	# Leaving the tab, by any way out, stops the song it was playing.
+	box.visibility_changed.connect(func() -> void:
+		if not box.is_visible_in_tree() and _now_listening() != "":
+			listen.emit(""))
+	return box
+
+
+func _now_listening() -> String:
+	return listening.call() if listening.is_valid() else ""
+
+
+func _refresh_songs_note() -> void:
+	var on := Sound.SONGS.keys().filter(Settings.song_on).size()
+	_songs_note.text = "With every song off, matches have no music." if on == 0 \
+			else ("This song will play on every map." if on == 1 else "Each map picks a song at random from the ones that are on.")
+
+
+## A map starting stops the song being listened to, so the buttons follow what's playing.
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var now := _now_listening()
+	for song: String in _song_btns:
+		_song_btns[song].text = "Stop" if song == now else "Listen"
 
 
 func _display_tab() -> Control:
