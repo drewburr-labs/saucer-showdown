@@ -23,6 +23,7 @@ const SOUNDS := [
 	"bull_snort", "bull_charge",
 	"heist", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
 	"ui_move", "ui_click", "go", "win_map", "win_match", "music_menu", "music_battle",
+	"music_hoedown", "music_showdown", "music_tractor",
 ]
 
 var _rng := RandomNumberGenerator.new()
@@ -494,6 +495,440 @@ func _music_battle() -> void:
 	var mixed := _stereo(total, [[pad, 0.25, 0.0], [bass, 0.6, 0.0], [lead, 0.4, -0.1],
 		[drum, 0.75, 0.0], [snare, 0.45, 0.05], [hat, 0.14, 0.35]], 0.18, [[arp, 0.22, 0.75 * beat]])
 	_ogg("music_battle", _fold(mixed, span))
+
+
+## A match on the farm: a hoedown, with banjo rolls, a fiddle, stomps and claps.
+## It's in a minor key, more outlaw than barn dance: written in G and played in
+## D, a fourth lower, so the tunes stay warm.
+func _music_hoedown() -> void:
+	var beat := 60.0 / 132.0
+	var key := -5
+	var bars := 32
+	var span := bars * 4 * beat
+	var total := span + TAIL
+	var banjo := _buf(total)
+	var fiddle := _buf(total)
+	var bass := _buf(total)
+	var strum := _buf(total)
+	var drum := _buf(total)
+	var clap := _buf(total)
+	var shaker := _buf(total)
+	var GM := [55, 58, 62]
+	var CM := [48, 51, 55]
+	var D := [50, 54, 57]
+	var EB := [51, 55, 58]
+	var FA := [53, 57, 60]
+	var prog := [GM, GM, CM, GM, GM, EB, D, GM, GM, GM, CM, GM, GM, EB, D, GM,
+		EB, CM, GM, D, EB, CM, D, D, GM, GM, FA, CM, GM, GM, D, D]
+	# The banjo's tune falls on the accents of a 3-3-2 roll, six notes a bar.
+	var accents := [0, 3, 6, 8, 11, 14]
+	var tune := [
+		[70, 74, 75, 74, 70, 69], [67, 69, 70, 67, 63, 62], [72, 75, 79, 75, 72, 69], [70, 69, 67, 62, 63, 67],
+		[70, 74, 75, 74, 70, 69], [67, 70, 75, 79, 75, 70], [69, 74, 78, 75, 74, 69], [70, 69, 67, 62, 67, 67],
+	]
+	var breakdown := [
+		[67, 70, 70, 74, 70, 67], [67, 70, 70, 62, 65, 67], [69, 72, 77, 75, 72, 69], [67, 72, 75, 72, 67, 63],
+		[67, 70, 70, 74, 70, 67], [79, 75, 74, 70, 70, 67], [66, 69, 74, 78, 74, 69], [74, 72, 69, 66, 69, 62],
+	]
+	for bar in bars:
+		var ch: Array = prog[bar]
+		var t0 := bar * 4 * beat
+		var part := bar / 8 # banjo, fiddle, fiddle down low, breakdown
+		var line: Array = []
+		if part == 0:
+			line = tune[bar]
+		elif part == 3:
+			line = breakdown[bar - 24]
+		var fills := [ch[1] if ch[1] >= 55 else ch[1] + 12, ch[2] if ch[2] >= 55 else ch[2] + 12, 67]
+		for i in 16:
+			var at := accents.find(i)
+			var m: int = fills[i % 3]
+			var v := 0.4
+			if at >= 0:
+				v = 0.6
+				if not line.is_empty():
+					m = line[at]
+					v = 0.95
+			banjo = _pluck(banjo, t0 + i * 0.25 * beat, 0.6, m + key, v, 0.25, 1.0)
+		# Boom-chick: root, chord, fifth, chord.
+		var root: int = ch[0] - 12 if ch[0] > 50 else ch[0]
+		for b in 4:
+			if part == 3 and bar < 28 and b != 0:
+				continue
+			var m: int = root if b % 2 == 0 else root - 5
+			if b == 3 and bar % 4 == 3:
+				m = root + 2
+			if b % 2 == 0 or bar % 4 == 3:
+				var f := _hz(m + key)
+				bass = _tone(bass, t0 + b * beat, 0.9 * beat, f, f, W.SINE, 0.7, 0.006, 0.35, {"rel": 0.05})
+				bass = _tone(bass, t0 + b * beat, 0.9 * beat, f * 2.0, f * 2.0, W.TRI, 0.25, 0.004, 0.16, {"rel": 0.05})
+		if part < 3 or bar >= 28:
+			for i in 4:
+				for k in 3:
+					var m: int = ch[k] + (12 if ch[k] < 55 else 0)
+					strum = _pluck(strum, t0 + (i + 0.5) * beat + k * 0.007, 0.18, m + key, 0.5, 0.25, 0.25)
+		for b in 4:
+			drum = _kick(drum, t0 + b * beat, 0.85 if b % 2 == 0 else 0.45)
+			if b % 2 == 1:
+				clap = _clap(clap, t0 + b * beat, 0.9)
+			elif part >= 2:
+				clap = _clap(clap, t0 + (b + 1.5) * beat, 0.4)
+		if part == 3 and bar >= 30:
+			for i in 8:
+				clap = _clap(clap, t0 + i * 0.5 * beat, 0.3 + 0.05 * i)
+		for i in 16:
+			shaker = _tone(shaker, t0 + i * 0.25 * beat, 0.06, 1.0, 1.0, W.NOISE, [0.35, 0.2, 0.7, 0.2][i % 4], 0.006, 0.02)
+	var melody := [
+		[8, 0, 0.5, 74], [8, 0.5, 0.5, 75], [8, 1, 0.5, 79], [8, 1.5, 0.5, 75], [8, 2, 1, 74], [8, 3, 0.5, 70], [8, 3.5, 0.5, 74],
+		[9, 0, 0.5, 70], [9, 0.5, 0.5, 69], [9, 1, 1, 67], [9, 2, 0.5, 69], [9, 2.5, 0.5, 70], [9, 3, 1, 74],
+		[10, 0, 0.5, 75], [10, 0.5, 0.5, 79], [10, 1, 0.5, 84], [10, 1.5, 0.5, 79], [10, 2, 1, 75], [10, 3, 0.5, 72], [10, 3.5, 0.5, 75],
+		[11, 0, 1, 74], [11, 1, 0.5, 70], [11, 1.5, 0.5, 74], [11, 2, 2, 79],
+		[12, 0, 0.5, 74], [12, 0.5, 0.5, 75], [12, 1, 0.5, 79], [12, 1.5, 0.5, 75], [12, 2, 1, 74], [12, 3, 0.5, 70], [12, 3.5, 0.5, 74],
+		[13, 0, 0.5, 79], [13, 0.5, 0.5, 81], [13, 1, 1, 82], [13, 2, 0.5, 81], [13, 2.5, 0.5, 79], [13, 3, 1, 75],
+		[14, 0, 0.5, 78], [14, 0.5, 0.5, 81], [14, 1, 0.5, 78], [14, 1.5, 0.5, 75], [14, 2, 1, 74], [14, 3, 0.5, 72], [14, 3.5, 0.5, 69],
+		[15, 0, 0.5, 70], [15, 0.5, 0.5, 74], [15, 1, 0.5, 70], [15, 1.5, 0.5, 69], [15, 2, 2, 67],
+		[16, 0, 1.5, 82, 79], [16, 1.5, 0.5, 81], [16, 2, 1, 79, 75], [16, 3, 1, 75, 70],
+		[17, 0, 1.5, 79, 75], [17, 1.5, 0.5, 75], [17, 2, 2, 72, 67],
+		[18, 0, 1.5, 74, 70], [18, 1.5, 0.5, 75], [18, 2, 1, 79, 74], [18, 3, 1, 82, 79],
+		[19, 0, 3, 81, 78], [19, 3, 0.5, 79], [19, 3.5, 0.5, 78],
+		[20, 0, 1.5, 82, 79], [20, 1.5, 0.5, 86], [20, 2, 1, 87, 82], [20, 3, 1, 86],
+		[21, 0, 1.5, 84, 79], [21, 1.5, 0.5, 82], [21, 2, 1, 79, 75], [21, 3, 1, 75, 72],
+		[22, 0, 1, 78, 74], [22, 1, 1, 81, 78], [22, 2, 1, 86, 81], [22, 3, 1, 84, 78],
+		[23, 0, 2, 81, 78], [23, 2, 0.5, 78], [23, 2.5, 0.5, 75], [23, 3, 0.5, 74], [23, 3.5, 0.5, 78],
+	]
+	for n: Array in melody:
+		var down := key - (12 if n[0] >= 16 else 0) # the second tune is on the low strings
+		for k in range(3, n.size()):
+			fiddle = _bow(fiddle, (n[0] * 4 + n[1]) * beat, n[2] * beat, n[k] + down, 0.5 if k == 3 else 0.3)
+	# Bowed shuffles build the breakdown back up to the start.
+	for bar in range(28, 32):
+		for i in 16:
+			if i % 4 == 1:
+				continue
+			for m: int in ([67, 74] if bar < 30 else [69, 74]):
+				fiddle = _bow(fiddle, (bar * 4 + i * 0.25) * beat, 0.22 * beat, m + key, 0.14 + 0.06 * (bar - 28) + (0.12 if i % 4 == 2 else 0.0))
+	banjo = _mix(_filt(_filt(banjo.duplicate(), F.HP, 100.0), F.LP, 1500.0), _filt(banjo, F.BP, 400.0, -1.0, 1.2), 0.5)
+	fiddle = _filt(_filt(fiddle, F.HP, 150.0), F.LP, 1700.0)
+	strum = _filt(_filt(strum, F.HP, 150.0), F.LP, 1600.0)
+	clap = _filt(clap, F.BP, 800.0, -1.0, 0.8)
+	shaker = _filt(_filt(shaker, F.HP, 4000.0), F.LP, 7000.0)
+	var mixed := _stereo(total, [[banjo, 0.95, -0.25], [fiddle, 0.42, 0.2], [bass, 0.55, 0.0],
+		[strum, 0.65, 0.35], [drum, 0.55, 0.0], [clap, 1.5, -0.05], [shaker, 0.07, 0.4]], 0.09)
+	_ogg("music_hoedown", _fold(mixed, span))
+
+
+## A match at high noon: twanging guitar over a gallop, an ocarina, low brass,
+## and a theremin for the saucers.
+func _music_showdown() -> void:
+	var beat := 60.0 / 144.0
+	var bars := 32
+	var span := bars * 4 * beat
+	var total := span + TAIL
+	var guitar := _buf(total)
+	var strum := _buf(total)
+	var bass := _buf(total)
+	var ocarina := _buf(total)
+	var breath := _buf(total)
+	var brass := _buf(total)
+	var choir := _buf(total)
+	var saucer := _buf(total)
+	var drum := _buf(total)
+	var snare := _buf(total)
+	var DM := [50, 53, 57]
+	var F_ := [53, 57, 60]
+	var C := [48, 52, 55]
+	var BB := [46, 50, 53]
+	var A := [45, 49, 52]
+	var GM := [43, 46, 50]
+	var prog := [DM, DM, C, DM, DM, F_, A, DM, DM, C, BB, A, DM, C, BB, A,
+		F_, C, GM, DM, F_, C, A, A, DM, DM, BB, BB, GM, GM, A, A]
+	for bar in bars:
+		var ch: Array = prog[bar]
+		var t0 := bar * 4 * beat
+		var part := bar / 8 # guitar, ocarina, brass, stand-off
+		var root: int = ch[0] - 12 if ch[0] > 47 else ch[0]
+		for b in 4:
+			var f := _hz(root if b % 2 == 0 else root + 7)
+			if part == 3 and b % 2 == 1:
+				continue
+			bass = _tone(bass, t0 + b * beat, 0.85 * beat, f, f, W.TRI, 0.7, 0.005, 0.3, {"rel": 0.05})
+			bass = _tone(bass, t0 + b * beat, 0.4 * beat, f * 2.0, f * 2.0, W.SAW, 0.12, 0.003, 0.08, {"rel": 0.03})
+		# The gallop: a beat, then two quick ones, on muted strings and snare.
+		for b in 4:
+			for g: Array in [[0.0, 0.45], [0.5, 0.6], [0.75, 0.75]]:
+				var t: float = t0 + (b + g[0]) * beat
+				var soft := 0.5 if part == 3 else 1.0
+				if g[0] > 0.0 or part != 3:
+					for k in 3:
+						strum = _pluck(strum, t + k * 0.004, 0.12, ch[k] + 12, g[1] * 0.6 * soft, 0.25, 0.14)
+				snare = _tone(snare, t, 0.12, 1.0, 1.0, W.NOISE, g[1] * 0.4 * soft, 0.001, 0.025)
+			if part != 3 or b == 0:
+				drum = _kick(drum, t0 + b * beat, 0.9 if b % 2 == 0 else 0.5)
+			if b % 2 == 1 and part != 3:
+				drum = _snare_body(drum, t0 + b * beat, 0.7)
+				snare = _snare(snare, t0 + b * beat, 0.75)
+		if part == 2 or bar >= 28:
+			for m: int in ch:
+				choir = _choir(choir, t0, 4 * beat, m + 12, 0.12)
+		if bar >= 30: # a roll back into the start
+			for i in 16:
+				var v := 0.15 + 0.025 * (i + 16 * (bar - 30))
+				snare = _snare(snare, t0 + i * 0.25 * beat, v)
+				if i % 2 == 0:
+					drum = _snare_body(drum, t0 + i * 0.25 * beat, v)
+		if bar % 8 == 0: # a big low drum opens each part
+			drum = _tone(drum, t0, 1.4, 82.0, 73.4, W.SINE, 0.7, 0.002, 0.45)
+	var riff := [
+		[0, 0, 1, 62], [0, 1, 0.5, 65], [0, 1.5, 0.5, 64], [0, 2, 1.5, 62], [0, 3.5, 0.5, 60],
+		[1, 0, 1, 57], [1, 1, 0.5, 60], [1, 1.5, 0.5, 57], [1, 2, 2, 62],
+		[2, 0, 1, 64], [2, 1, 0.5, 67], [2, 1.5, 0.5, 65], [2, 2, 1.5, 64], [2, 3.5, 0.5, 62],
+		[3, 0, 1, 60], [3, 1, 0.5, 57], [3, 1.5, 0.5, 60], [3, 2, 2, 62],
+		[4, 0, 1, 62], [4, 1, 0.5, 65], [4, 1.5, 0.5, 67], [4, 2, 1.5, 69], [4, 3.5, 0.5, 67],
+		[5, 0, 1, 65], [5, 1, 0.5, 69], [5, 1.5, 0.5, 67], [5, 2, 2, 65],
+		[6, 0, 1, 64], [6, 1, 0.5, 65], [6, 1.5, 0.5, 64], [6, 2, 1, 61], [6, 3, 1, 57],
+		[7, 0, 4, 62],
+		[9, 2, 0.5, 64], [9, 2.5, 0.5, 62], [9, 3, 1, 60], [11, 2, 0.5, 61], [11, 2.5, 0.5, 64], [11, 3, 1, 57],
+		[13, 2, 0.5, 64], [13, 2.5, 0.5, 62], [13, 3, 1, 60],
+		[24, 0, 0.5, 50], [24, 0.5, 0.5, 50], [24, 1, 1, 53], [24, 2, 2, 57],
+		[25, 0, 0.5, 56], [25, 0.5, 0.5, 55], [25, 1, 1, 53], [25, 2, 2, 50],
+		[26, 0, 0.5, 50], [26, 0.5, 0.5, 50], [26, 1, 1, 53], [26, 2, 2, 58],
+		[27, 0, 1, 57], [27, 1, 1, 53], [27, 2, 2, 50],
+		[28, 0, 1, 55], [28, 1, 1, 58], [28, 2, 2, 62],
+		[29, 0, 1, 62], [29, 1, 1, 58], [29, 2, 2, 55],
+		[30, 0, 1, 57], [30, 1, 1, 61], [30, 2, 2, 64],
+		[31, 0, 0.5, 67], [31, 0.5, 0.5, 65], [31, 1, 0.5, 64], [31, 1.5, 0.5, 61], [31, 2, 2, 57],
+	]
+	for n: Array in riff:
+		guitar = _pluck(guitar, (n[0] * 4 + n[1]) * beat, n[2] * beat + 0.25, n[3], 1.0, 0.4, 2.2)
+	var tune := [
+		[8, 0, 1.5, 81], [8, 1.5, 0.5, 82], [8, 2, 0.5, 81], [8, 2.5, 0.5, 79], [8, 3, 1, 77],
+		[9, 0, 3, 79], [9, 3, 0.5, 77], [9, 3.5, 0.5, 76],
+		[10, 0, 1.5, 77], [10, 1.5, 0.5, 79], [10, 2, 0.5, 77], [10, 2.5, 0.5, 76], [10, 3, 1, 74],
+		[11, 0, 3, 76], [11, 3, 1, 73],
+		[12, 0, 1.5, 81], [12, 1.5, 0.5, 82], [12, 2, 0.5, 81], [12, 2.5, 0.5, 84], [12, 3, 1, 86],
+		[13, 0, 2, 84], [13, 2, 1, 82], [13, 3, 1, 79],
+		[14, 0, 1, 82], [14, 1, 1, 81], [14, 2, 1, 79], [14, 3, 1, 77],
+		[15, 0, 2, 76], [15, 2, 0.5, 76], [15, 2.5, 0.5, 77], [15, 3, 0.5, 79], [15, 3.5, 0.5, 76],
+	]
+	var prev := _hz(69)
+	for n: Array in tune: # written an octave up
+		var t: float = (n[0] * 4 + n[1]) * beat
+		var f := _hz(n[3] - 12)
+		var d: float = n[2] * beat
+		for h: Array in [[1.0, W.SINE, 0.45], [1.0, W.TRI, 0.2], [2.0, W.SINE, 0.06]]:
+			ocarina = _tone(ocarina, t, d, prev * h[0], f * h[0], h[1], h[2], 0.035, 0.0,
+				{"glide_t": 0.05, "vib": [5.4, 0.2], "vib_delay": 0.16, "rel": 0.06})
+		breath = _tone(breath, t, d, 1.0, 1.0, W.NOISE, 0.3, 0.02, 0.0, {"rel": 0.06})
+		prev = f
+	var call_ := [
+		[16, 0, 1.5, 77, 72], [16, 1.5, 0.5, 79, 76], [16, 2, 2, 81, 77],
+		[17, 0, 1.5, 79, 76], [17, 1.5, 0.5, 77, 74], [17, 2, 2, 76, 72],
+		[18, 0, 1.5, 74, 70], [18, 1.5, 0.5, 76, 72], [18, 2, 1, 77, 74], [18, 3, 1, 79, 74],
+		[19, 0, 3, 77, 74], [19, 3, 0.5, 76, 72], [19, 3.5, 0.5, 74, 70],
+		[20, 0, 1.5, 77, 72], [20, 1.5, 0.5, 79, 76], [20, 2, 1, 81, 77], [20, 3, 1, 84, 81],
+		[21, 0, 1.5, 84, 79], [21, 1.5, 0.5, 82, 79], [21, 2, 2, 79, 76],
+		[22, 0, 1, 81, 76], [22, 1, 0.5, 79, 76], [22, 1.5, 0.5, 77, 74], [22, 2, 1, 76, 73], [22, 3, 1, 73, 69],
+		[23, 0, 3.5, 76, 73],
+	]
+	for n: Array in call_:
+		var t: float = (n[0] * 4 + n[1]) * beat
+		brass = _brass(brass, t, n[2] * beat * 0.95, n[3] - 12, 0.5)
+		brass = _brass(brass, t, n[2] * beat * 0.95, n[4] - 12, 0.32)
+	brass = _filt(brass, F.LP, 1900.0)
+	prev = _hz(57)
+	for n: Array in [[24, 69], [25, 74], [26, 77], [27, 74], [28, 79], [29, 82], [30, 81], [31, 85]]:
+		var f := _hz(n[1] - 12)
+		saucer = _tone(saucer, n[0] * 4 * beat, (3.5 if n[0] == 31 else 4.0) * beat + 0.03, prev, f, W.SINE, 0.4, 0.05, 0.0,
+			{"glide_t": 0.35, "vib": [6.0, 0.35], "vib_delay": 0.3, "rel": 0.08})
+		prev = f
+	# The guitar's amp: a little grit, a fast tremolo and a slap of echo.
+	guitar = _clip(_filt(_filt(guitar, F.HP, 80.0), F.LP, 2100.0), 1.5)
+	for i in guitar.size():
+		guitar[i] *= 0.78 + 0.22 * sin(TAU * 7.2 * i / SR)
+	guitar = _echo(guitar, 0.11, 0.2, 0.2)
+	strum = _filt(_filt(strum, F.HP, 160.0), F.LP, 2000.0)
+	ocarina = _mix(ocarina, _filt(breath, F.BP, 1100.0, -1.0, 2.0), 0.08)
+	choir = _voice(choir)
+	snare = _filt(_filt(snare, F.HP, 700.0), F.LP, 5000.0)
+	var mixed := _stereo(total, [[guitar, 0.65, -0.15], [strum, 0.6, 0.35], [bass, 0.5, 0.0],
+		[ocarina, 0.4, 0.1], [brass, 0.75, 0.15], [choir, 0.17, -0.2], [saucer, 0.28, -0.3],
+		[drum, 0.62, 0.0], [snare, 0.8, 0.05]], 0.14)
+	_ogg("music_showdown", _fold(mixed, span))
+
+
+## A match in the mud: a shuffling blues stomp, with a growling guitar, a
+## harmonica and a cowbell.
+func _music_tractor() -> void:
+	var beat := 60.0 / 126.0
+	var bars := 32
+	var span := bars * 4 * beat
+	var total := span + TAIL
+	var guitar := _buf(total)
+	var bass := _buf(total)
+	var harp := _buf(total)
+	var brass := _buf(total)
+	var drum := _buf(total)
+	var snare := _buf(total)
+	var bell := _buf(total)
+	var shaker := _buf(total)
+	# Semitones from E for each bar's chord.
+	var prog := [0, 0, 5, 0, -5, 5, 0, -5, 0, 0, 5, 0, -5, 5, 0, -5,
+		3, -2, 5, 0, 3, -2, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5]
+	var riffs := [
+		[[0, 0.67, 40], [0.67, 0.33, 52], [1, 0.67, 50], [1.67, 0.33, 52], [2, 0.67, 43], [2.67, 0.33, 45], [3, 1, 40]],
+		[[0, 0.67, 40], [0.67, 0.33, 52], [1, 0.67, 50], [1.67, 0.33, 52], [2, 0.67, 55], [2.67, 0.33, 52], [3, 0.67, 50], [3.67, 0.33, 47]],
+	]
+	for bar in bars:
+		var up: int = prog[bar]
+		var t0 := bar * 4 * beat
+		var part := bar / 8 # riff, harmonica, chorus, call and answer
+		if part == 2:
+			for at: Array in [[0.0, 1.5], [1.67, 0.33], [2.0, 1.0], [3.0, 0.67], [3.67, 0.33]]: # power chords
+				for k: int in [0, 7, 12]:
+					guitar = _pluck(guitar, t0 + at[0] * beat, at[1] * beat, 40 + up + k, 0.55, 0.45, 1.8)
+		elif part < 3 or bar % 2 == 0 or bar >= 30:
+			for n: Array in riffs[bar % 2]:
+				guitar = _pluck(guitar, t0 + n[0] * beat, n[1] * beat + 0.04, n[2] + up, 1.0, 0.45, 1.8)
+		var root := 28 + up + (12 if up < 0 else 0)
+		for b in 4:
+			if part == 3 and bar < 30 and b > 0:
+				continue
+			for at: Array in [[0.0, 0.6], [0.67, 0.3]]:
+				var f := _hz(root + (12 if at[0] > 0.0 and b % 2 == 1 else 0))
+				bass = _tone(bass, t0 + (b + at[0]) * beat, at[1] * beat, f, f, W.SINE, 0.6, 0.005, 0.4, {"rel": 0.03})
+				bass = _tone(bass, t0 + (b + at[0]) * beat, at[1] * beat, f * 2.0, f * 2.0, W.TRI, 0.3, 0.005, 0.25, {"rel": 0.03})
+		for b in 4:
+			drum = _kick(drum, t0 + b * beat, 0.95 if b % 2 == 0 else 0.5)
+			if b == 2:
+				drum = _kick(drum, t0 + 1.67 * beat, 0.6)
+			if b % 2 == 1:
+				drum = _snare_body(drum, t0 + b * beat, 0.9)
+				snare = _snare(snare, t0 + b * beat, 0.8)
+				snare = _clap(snare, t0 + b * beat, 0.6)
+			if part >= 2 and b % 2 == 0:
+				for p: Array in [[555.0, 0.3], [835.0, 0.2]]:
+					bell = _tone(bell, t0 + b * beat, 0.2, p[0], p[0], W.TRI, p[1], 0.001, 0.05)
+			for at: float in [0.0, 0.67]:
+				shaker = _tone(shaker, t0 + (b + at) * beat, 0.09, 1.0, 1.0, W.NOISE, 0.3 if at == 0.0 else 0.5, 0.01, 0.03)
+		if bar == 31:
+			for i in 6:
+				drum = _snare_body(drum, t0 + (2.0 + i / 3.0) * beat, 0.4 + 0.1 * i)
+				snare = _snare(snare, t0 + (2.0 + i / 3.0) * beat, 0.3 + 0.1 * i)
+	var tune := [
+		[8, 0.67, 0.33, 62], [8, 1, 1.67, 64], [8, 2.67, 0.33, 67], [8, 3, 1, 64],
+		[9, 0, 0.67, 62], [9, 0.67, 0.33, 62], [9, 1, 2.5, 59],
+		[10, 0.67, 0.33, 64], [10, 1, 1.67, 67], [10, 2.67, 0.33, 69], [10, 3, 1, 67],
+		[11, 0, 0.67, 64], [11, 0.67, 0.33, 62], [11, 1, 2.5, 64],
+		[12, 0.67, 0.33, 69], [12, 1, 1.67, 71], [12, 2.67, 0.33, 69], [12, 3, 1, 66],
+		[13, 0, 0.67, 67], [13, 0.67, 0.33, 64], [13, 1, 2, 69], [13, 3, 1, 67],
+		[14, 0, 0.67, 64], [14, 0.67, 0.33, 62], [14, 1, 0.67, 59], [14, 1.67, 0.33, 62], [14, 2, 2, 64],
+		[15, 0, 1, 59], [15, 1, 1, 62], [15, 2, 1.9, 66],
+		[16, 0, 2, 71], [16, 2, 1, 69], [16, 3, 1, 67], [17, 0, 3, 69], [17, 3, 1, 66],
+		[18, 0, 2, 64], [18, 2, 1, 69], [18, 3, 1, 73], [19, 0, 3.5, 71],
+		[20, 0, 2, 71], [20, 2, 1, 74], [20, 3, 1, 71], [21, 0, 3, 69], [21, 3, 1, 66],
+		[22, 0, 2, 66], [22, 2, 1, 69], [22, 3, 1, 71], [23, 0, 3.5, 66],
+		[25, 1, 0.67, 59], [25, 1.67, 0.33, 62], [25, 2, 1.6, 64],
+		[27, 0.67, 0.33, 67], [27, 1, 0.67, 64], [27, 1.67, 0.33, 62], [27, 2, 1.6, 59],
+		[29, 1, 0.67, 64], [29, 1.67, 0.33, 67], [29, 2, 1.8, 69],
+		[30, 0, 3.8, 71], [31, 0, 2, 66],
+	]
+	for n: Array in tune:
+		var t: float = (n[0] * 4 + n[1]) * beat
+		var chorus: bool = n[0] >= 16 and n[0] < 24 # low brass leads, the harmonica under it
+		var f := _hz(n[3] - (12 if chorus else 0))
+		for d: float in [1.0, 1.004]: # reeds, bent up into the note
+			harp = _tone(harp, t, n[2] * beat * 0.95, f * 0.95 * d, f * d, W.SAW, 0.28, 0.03, 0.0,
+				{"glide_t": 0.09, "trem": [5.5, 0.3], "rel": 0.06})
+		if chorus:
+			brass = _brass(brass, t, n[2] * beat * 0.95, n[3] - 12, 0.45)
+	guitar = _filt(_clip(_filt(guitar, F.HP, 70.0), 3.0), F.LP, 1800.0)
+	bass = _filt(bass, F.LP, 500.0)
+	harp = _mix(_filt(harp.duplicate(), F.LP, 1500.0), _filt(harp, F.BP, 900.0, -1.0, 1.5), 0.5)
+	brass = _filt(brass, F.LP, 1500.0)
+	snare = _filt(_filt(snare, F.HP, 600.0), F.LP, 4500.0)
+	bell = _filt(bell, F.LP, 1800.0)
+	shaker = _filt(_filt(shaker, F.HP, 3500.0), F.LP, 7000.0)
+	var mixed := _stereo(total, [[guitar, 0.44, -0.2], [bass, 0.4, 0.0], [harp, 0.65, 0.2], [brass, 0.7, 0.1],
+		[drum, 0.7, 0.0], [snare, 0.75, 0.0], [bell, 0.4, 0.35], [shaker, 0.12, 0.4]], 0.1)
+	_ogg("music_tractor", _fold(mixed, span))
+
+
+## A plucked string (Karplus-Strong): a burst of noise going round a delay line
+## one wave long, losing its top as it goes. `bright` 0 to 1 is how hard the
+## pick is, `ring` the seconds it takes to die away.
+func _pluck(s: PackedFloat32Array, t: float, dur: float, m: int, amp: float, bright: float, ring: float) -> PackedFloat32Array:
+	var f := _hz(m)
+	var period := SR / f
+	var size := int(period - 0.6)
+	var d := period - size - 0.5 # the rest of the period, made up by an allpass
+	var c := (1.0 - d) / (1.0 + d)
+	var keep := pow(10.0, -3.0 / (f * ring))
+	var line := PackedFloat32Array()
+	line.resize(size)
+	var y := 0.0
+	var mean := 0.0
+	for i in size:
+		y += (_rng.randf_range(-1.0, 1.0) - y) * bright
+		line[i] = y
+		mean += y / size
+	# Picked a fifth of the way along, which thins out every fifth harmonic.
+	var burst := line.duplicate()
+	var level := 0.0
+	for i in size:
+		line[i] = burst[i] - mean - 0.7 * (burst[(i + size - size / 5) % size] - mean)
+		level += line[i] * line[i]
+	var g := amp * 0.35 / sqrt(maxf(level / size, 0.000001))
+	var i0 := int(t * SR)
+	var n := mini(int(dur * SR), s.size() - i0)
+	var fade := int(0.03 * SR)
+	var idx := 0
+	var last := 0.0
+	var ax := 0.0
+	var ay := 0.0
+	for i in n:
+		var x := line[idx]
+		var lp := (x + last) * 0.5 * keep
+		last = x
+		ay = c * (lp - ay) + ax
+		ax = lp
+		line[idx] = ay
+		idx += 1
+		if idx >= size:
+			idx = 0
+		s[i0 + i] += x * g * (1.0 if n - i > fade else float(n - i) / fade)
+	return s
+
+
+## A bowed string, sliding up into the note.
+func _bow(s: PackedFloat32Array, t: float, dur: float, m: int, amp: float) -> PackedFloat32Array:
+	var f := _hz(m)
+	for d: float in [-5.0, 4.0]:
+		var g := f * pow(2.0, d / 1200.0)
+		s = _tone(s, t, dur, g * 0.955, g, W.SAW, amp * 0.5, 0.025, 0.0,
+			{"glide_t": 0.05, "vib": [6.2, 0.25], "vib_delay": 0.14, "rel": minf(0.05, dur * 0.4), "phase": _rng.randf()})
+	return s
+
+
+## Singers on one note, before _voice() gives them an "ah".
+func _choir(s: PackedFloat32Array, t: float, dur: float, m: int, amp: float) -> PackedFloat32Array:
+	var f := _hz(m)
+	for d: Array in [[-11.0, 4.7], [3.0, 5.3], [10.0, 5.9]]:
+		var g: float = f * pow(2.0, d[0] / 1200.0)
+		s = _tone(s, t, dur, g, g, W.SAW, amp, 0.12, 0.0, {"vib": [d[1], 0.25], "rel": 0.15, "phase": _rng.randf()})
+	return s
+
+
+func _voice(b: PackedFloat32Array) -> PackedFloat32Array:
+	var out := _filt(b.duplicate(), F.BP, 750.0, -1.0, 4.0)
+	out = _mix(out, _filt(b.duplicate(), F.BP, 1150.0, -1.0, 5.0), 0.7)
+	return _mix(out, _filt(b, F.BP, 2700.0, -1.0, 6.0), 0.3)
+
+
+## Hands clapping, not quite together.
+func _clap(s: PackedFloat32Array, t: float, v: float) -> PackedFloat32Array:
+	for k: Array in [[0.0, 0.7, 0.006], [0.011, 0.6, 0.006], [0.021, 1.0, 0.06]]:
+		s = _tone(s, t + k[0], k[2] * 4.0, 1.0, 1.0, W.NOISE, v * k[1], 0.0005, k[2])
+	return s
 
 
 func _pad(s: PackedFloat32Array, t: float, dur: float, m: int, amp: float) -> PackedFloat32Array:
