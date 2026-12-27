@@ -259,10 +259,9 @@ func _draw_score(x0: float, x1: float) -> void:
 func _vote_line() -> String:
 	var left := maxi(1, ceili((game.BACK_TO_LOBBY - game._win_ticks) / 60.0))
 	if game.phones != null:
-		return "Vote on your phone   ·   %d / %d want a rematch   ·   back to the seats in %d" % [
+		return "Vote on your phone   ·   %d / %d want a rematch   ·   back to the lobby in %d" % [
 				game.replay_votes.size(), game.voters().size(), left]
-	var where := "the lobby" if game.role != game.Role.OFFLINE else "the menu"
-	var back := "%s or %s: back to %s" % [_bound("kb1", "action"), _bound("pad", "action"), where]
+	var back := "%s or %s: back to the lobby" % [_bound("kb1", "action"), _bound("pad", "action")]
 	var parts := PackedStringArray()
 	if game.my_vote > 0:
 		parts.append("You want a rematch")
@@ -272,7 +271,7 @@ func _vote_line() -> String:
 	var voters: int = game.voters().size()
 	if voters > 1:
 		parts.append("%d / %d want a rematch" % [game.replay_votes.size(), voters])
-	parts.append("%s in %d" % ["lobby" if game.role != game.Role.OFFLINE else "menu", left])
+	parts.append("lobby in %d" % left)
 	return "   ·   ".join(parts)
 
 

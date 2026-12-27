@@ -23,8 +23,9 @@ extends Node2D
 ## over with the same seats, otherwise (or after BACK_TO_LOBBY) everyone comes
 ## back to the lobby. Offline the one machine's vote decides.
 ##
-## Playing with phones (scripts/phone/) is a local game with a lobby: each phone
-## is a player in `lobby`, picks a seat there, and votes for itself.
+## Local games have a lobby too, in the same `lobby` list: Player 1 (whatever
+## opened it), each other gamepad or half of the keyboard that joins, and each
+## phone, if phones are let in (scripts/phone/). See "Local games" below.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const E = preload("res://scripts/sim/entities.gd")
@@ -91,7 +92,8 @@ var replay_votes: Array = [] # peer ids that voted to play the decided match aga
 var my_vote := 0 # this machine's vote on the decided match: 1 play again, -1 back to the lobby, 0 not yet
 var paused := false
 var show_help := false # the controls overlay, toggled with F1
-var phones: Phones # set while playing with phones: they're the players in `lobby`, offline
+var local_lobby := false # offline: in the Play local lobby, or a match started from it
+var phones: Phones # set while phones can join a local game
 var updater: Updater
 var presence: Presence
 
@@ -137,14 +139,13 @@ var _local := {} # tick -> this machine's input packet for it
 var _lead_idle := true # this machine's own player hasn't touched anything this match
 var _next_input := 0 # next tick to sample local input for
 var _last_cframe := PackedByteArray() # newest confirmed frame: the basis of predictions
+var _solo := true # local: Player 1 is the only one playing at this machine, so every keyboard and gamepad is theirs
 var _my_seats: Array = [] # [unit id, device index] for players at this machine
 var _shown: Array = [] # [tick, type, team, pos] effects already shown, so replays don't repeat them
 
 # Host only
 var _peers := {} # peer id -> {"greeted", "from" (first tick it owes input for), "inputs" {tick: packet}, "lead", "leads"}
 var _prev_buttons := {} # "peer:device" -> button byte in the last frame
-var _player_no := {} # "peer:device" -> n, shown as "Pn"
-var _next_player := 1
 var _sums := {} # tick -> checksum, to check clients against
 
 # Client only
@@ -207,7 +208,7 @@ func _read_cmdline() -> void:
 ## Host through the relay; a room code arrives shortly. Returns "" or what
 ## went wrong.
 func host() -> String:
-	close_phones()
+	close_local()
 	if role != Role.OFFLINE:
 		leave()
 	_ensure_fingerprint()
@@ -228,7 +229,7 @@ func host() -> String:
 ## Host directly on this machine (LAN, or a forwarded port). Returns "" or
 ## what went wrong.
 func host_lan(port: int = NetPeer.PORT) -> String:
-	close_phones()
+	close_local()
 	if role != Role.OFFLINE:
 		leave()
 	_ensure_fingerprint()
@@ -249,7 +250,7 @@ func host_lan(port: int = NetPeer.PORT) -> String:
 ## Join by room code (through the relay), or by "address[:port]" for a
 ## direct host. Returns "" or what went wrong.
 func join(where: String) -> String:
-	close_phones()
+	close_local()
 	if role != Role.OFFLINE:
 		leave()
 	where = where.strip_edges()
@@ -346,25 +347,15 @@ func _host_address() -> String:
 
 # --- Matches -------------------------------------------------------------
 
-## Play on this machine against bots, as the Overlord or a Grey (the saved
-## choice when not given); with "extra_players" on, more local players join
-## with Enter or a gamepad's jump, up to a full match of eight.
+## Straight into a local match with just Player 1, as the Overlord or a Grey
+## (the saved choice when not given), without stopping in the lobby.
 func start_local(greys: int, as_role := -1) -> void:
-	close_phones()
-	if role != Role.OFFLINE:
-		leave()
+	close_local()
 	if as_role in [OVERLORD, GREY]:
 		Settings.set_value("role", as_role)
+	open_local(false)
 	greys_per_team = greys
-	_player_no.clear()
-	_next_player = 1
-	humans = {_key(LOCAL, "kb1"): {"team": 0, "idx": _local_idx()}}
-	_start_match()
-
-
-## The unit Player 1 starts on offline: the Overlord (0) or the first Grey.
-func _local_idx() -> int:
-	return 0 if Settings.value("role") == OVERLORD else 1
+	start_local_match()
 
 
 ## Host: everyone in the lobby takes the seat they picked.
@@ -405,7 +396,8 @@ func _stop_match() -> void:
 	humans.clear()
 	if phones != null:
 		phones.paused_by = ""
-		_fit_phones()
+	if local_lobby:
+		_fit_lobby()
 	map_wins = [0, 0]
 	map_results = []
 	match_winner = -1
@@ -414,92 +406,155 @@ func _stop_match() -> void:
 	_start_attract()
 
 
-# --- Phones --------------------------------------------------------------
+# --- Local games ---------------------------------------------------------
+# A local game's players are entries in `lobby`, as online, but each is a
+# device here: Player 1 is LOCAL, the others at this machine DEVICE_ID + their
+# place in an input packet, and phones Phones.FIRST_ID + theirs. "num" is the
+# n of "Player n".
 
-## Let phones join a local game (see scripts/phone/phones.gd). Returns "" or
-## what went wrong.
-func open_phones() -> String:
+const DEVICE_ID := 200
+
+
+## Open the Play local lobby, with Player 1 in the seat they had last time and
+## (if `with_phones`) phones let in if they were. Returns "" or what went wrong
+## with the phones; the lobby is open either way.
+func open_local(with_phones := true) -> String:
+	close_local()
 	if role != Role.OFFLINE:
 		leave()
-	close_phones()
 	_end_local_match()
-	var p := Phones.new()
-	p.game = self
-	var err := p.start()
-	if err != "":
-		return err
+	local_lobby = true
+	_input.lead_joins = true
+	var greys: int = Settings.value("team_size")
+	greys_per_team = greys if greys in TEAM_SIZES else 2
 	lobby.clear()
-	greys_per_team = 2
-	phones = p
-	return ""
+	var r: int = GREY if Settings.value("role") == GREY else OVERLORD
+	_add_player(LOCAL, "", clampi(Settings.value("team"), 0, 1), r)
+	return open_phones() if with_phones and Settings.value("phones") else ""
 
 
-func close_phones() -> void:
-	if phones == null:
+func close_local() -> void:
+	close_phones()
+	if not local_lobby:
 		return
-	phones.stop()
-	phones = null
+	local_lobby = false
 	_input.lead_joins = false
 	lobby.clear()
 	_end_local_match()
 
 
-## Start the match with every connected phone in the seat it picked. Anyone at
-## this machine can join in too, with "extra_players" on. Returns "" or why not.
-func start_phones() -> String:
-	if phones.count() == 0:
-		return "Nobody has joined yet: scan the code with a phone."
-	_player_no.clear()
-	_next_player = 1
-	_input.lead_joins = true
+## Let phones join (see scripts/phone/phones.gd). Returns "" or what went wrong.
+func open_phones() -> String:
+	if not local_lobby or phones != null:
+		return ""
+	var p := Phones.new()
+	p.game = self
+	var err := p.start()
+	if err == "":
+		phones = p
+	return err
+
+
+## Stop phones joining, and let go of any that have.
+func close_phones() -> void:
+	if phones == null:
+		return
+	for e: Dictionary in lobby.duplicate():
+		if is_phone(seat_key(e["id"])):
+			remove_player(e["id"])
+	phones.stop()
+	phones = null
+
+
+## Start the match with everyone in the lobby in the seat they picked. Returns
+## "" or why not.
+func start_local_match() -> String:
+	var playing := lobby.filter(func(e: Dictionary) -> bool: return here(e["id"]))
+	if playing.is_empty():
+		return "Nobody has a seat yet: take one to play."
 	humans.clear()
+	_solo = _entry(LOCAL).size() > 0
 	var next_grey := [1, 1]
 	for e: Dictionary in lobby:
 		var idx := 0
 		if e["role"] == GREY:
 			idx = next_grey[e["team"]]
 			next_grey[e["team"]] += 1
-		if phones.here(e["id"]):
-			humans[phones.key_of(e["id"])] = {"team": e["team"], "idx": idx}
+		if e in playing:
+			humans[seat_key(e["id"])] = {"team": e["team"], "idx": idx}
+		if e["id"] >= DEVICE_ID:
+			_solo = false
 		e["ready"] = false
 		e["wants"] = 0
 	_start_match()
 	return ""
 
 
+## The humans key of player `id` in a local game.
+func seat_key(id: int) -> String:
+	return _key(LOCAL, PLACES[0] if id == LOCAL else (LocalInput.DEVICES[id - DEVICE_ID] if id >= DEVICE_ID \
+			else Phones.DEVICES[id - Phones.FIRST_ID]))
+
+
+func _id_of(key: String) -> int:
+	var device := key.get_slice(":", 1)
+	if is_phone(key):
+		return Phones.FIRST_ID + Phones.DEVICES.find(device)
+	var place := LocalInput.DEVICES.find(device)
+	return LOCAL if place == 0 else DEVICE_ID + place
+
+
 static func is_phone(key: String) -> bool:
 	return key.contains(":phone")
 
 
-func _phone_id(key: String) -> int:
-	return Phones.FIRST_ID + Phones.DEVICES.find(key.get_slice(":", 1))
+## Whether a local player's device is there; only a phone's might not be.
+func here(id: int) -> bool:
+	return id < Phones.FIRST_ID or id >= DEVICE_ID or (phones != null and phones.here(id))
 
 
-## The TV shows the page phones join from, so a match may start.
-func phones_page_open() -> bool:
-	return _menu.page() == "phones"
+func _entry(id: int) -> Dictionary:
+	for e: Dictionary in lobby:
+		if e["id"] == id:
+			return e
+	return {}
 
 
-## A new phone: a seat in the lobby, on a bigger team size if every one is
-## taken. Mid-match it picks an open seat itself, so its team is -1 until then.
-func add_phone(id: int, name: String) -> void:
-	lobby.append({"id": id, "name": name, "team": -1, "role": GREY, "wants": 0, "ready": false})
+func _add_player(id: int, name: String, team := -1, r := GREY) -> Dictionary:
+	var num := 1 if id == LOCAL else 2
+	while lobby.any(func(e: Dictionary) -> bool: return e["num"] == num):
+		num += 1
+	var e := {"id": id, "name": name if name != "" else "Player %d" % num, "num": num, "team": team, "role": r, "wants": 0, "ready": false}
+	lobby.append(e)
+	return e
+
+
+## A phone or another device here joins: it gets a seat in the lobby, on a
+## bigger team size if every one is taken. Mid-match a phone picks an open seat
+## itself, so its team is -1 until then.
+func add_player(id: int, name := "") -> void:
+	var e := _add_player(id, name)
 	if not in_match:
-		_fit_phones()
-	_say("%s joined." % name)
+		_fit_lobby()
+	_say("%s joined." % e["name"])
 
 
-func remove_phone(id: int) -> void:
-	unsit_phone(id, false)
-	for i in range(lobby.size() - 1, -1, -1):
-		if lobby[i]["id"] == id:
-			lobby.remove_at(i)
+func remove_player(id: int) -> void:
+	unsit(id, false)
+	lobby.erase(_entry(id))
 	_drop_swaps(id)
 
 
-## Give every phone's player a seat of their own: the one they had if it's
-## still theirs, else one on the smaller team, its Overlord first.
-func _fit_phones() -> void:
+## Player 1 gives up their seat, to a bot or whoever wants it. Picking an open
+## seat gets them back in.
+func leave_seat() -> void:
+	if local_lobby and not in_match:
+		remove_player(LOCAL)
+
+
+## Give every player a seat of their own: the one they had if it's still
+## theirs, else one on the smaller team, its Overlord first.
+func _fit_lobby() -> void:
 	while lobby.size() > room_size() and greys_per_team < TEAM_SIZES.max():
 		greys_per_team += 1
 	var everyone := lobby
@@ -515,6 +570,103 @@ func _fit_phones() -> void:
 		e["role"] = _free_role(e["team"], OVERLORD)
 		lobby.append(e)
 	lobby.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return everyone.find(a) < everyone.find(b))
+
+
+## What the devices here do in the lobby, besides Player 1's, which works the
+## menus. Gamepads join, get ready and leave with buttons (see
+## pad_in_lobby()), and their sticks pick a seat. Player 1 may be using Enter and
+## the arrows, so half a keyboard makes do with its fire key, which joins and then
+## tries the next open seat, and its beam key, which leaves.
+func _step_lobby() -> void:
+	for device: String in LocalInput.DEVICES:
+		var id: int = DEVICE_ID + _input.place(device)
+		if device == _input.lead:
+			continue
+		var e := _entry(id)
+		if device.begins_with("kb"):
+			if _input.pressed(device, "action"):
+				if e.is_empty():
+					_join_lobby(id)
+				else:
+					_next_seat(e)
+			elif not e.is_empty() and _input.pressed(device, "beam"):
+				_leave_lobby(e)
+		elif not e.is_empty():
+			if not _input.plugged(device):
+				_leave_lobby(e)
+				continue
+			var way: Vector2i = _input.flicked(device)
+			if way.x != 0:
+				var team := 0 if way.x < 0 else 1
+				if team != e["team"] and _free_role(team, e["role"], id) >= 0:
+					_set_seat(id, team, _free_role(team, e["role"], id))
+			elif way.y != 0:
+				_set_seat(id, e["team"], OVERLORD if way.y < 0 else GREY)
+
+
+## A gamepad other than Player 1's pressed the button that accepts, or the one
+## that goes back.
+func pad_in_lobby(device: String, accept: bool) -> void:
+	var id: int = DEVICE_ID + _input.place(device)
+	var e := _entry(id)
+	if not accept:
+		if not e.is_empty():
+			_leave_lobby(e)
+	elif e.is_empty():
+		_join_lobby(id)
+	else:
+		_set_ready(id, not e["ready"])
+
+
+## Whether `device` is at this machine, in its lobby, and not Player 1's.
+func is_guest(device: String) -> bool:
+	return local_lobby and not in_match and device != "" and device != _input.lead
+
+
+func guest_place(device: String) -> int:
+	return _input.place(device)
+
+
+## What local player `id` plays with, for the lobby.
+func device_name(id: int) -> String:
+	if is_phone(seat_key(id)):
+		return "phone"
+	for d: String in LocalInput.DEVICES:
+		if _input.place(d) == (0 if id == LOCAL else id - DEVICE_ID):
+			return "gamepad" if d.begins_with("pad") else "keyboard"
+	return ""
+
+
+func pad_device(pad: int) -> String:
+	return _input.pad_device(pad)
+
+
+func _join_lobby(id: int) -> void:
+	if make_room():
+		add_player(id)
+	else:
+		_say("Every seat is taken.")
+
+
+func _leave_lobby(e: Dictionary) -> void:
+	remove_player(e["id"])
+	_say("%s left." % e["name"])
+
+
+func _next_seat(e: Dictionary) -> void:
+	var at: int = e["team"] * 2 + e["role"]
+	for k in range(1, 4):
+		var team := (at + k) % 4 / 2
+		var r := (at + k) % 2
+		if _role_count(team, r, e["id"]) < seats_for(r):
+			_set_seat(e["id"], team, r)
+			return
+
+
+## Whether one more player fits in a local game. If not, a phone that has
+## dropped out loses its place.
+func make_room() -> bool:
+	return lobby.size() < 2 * (1 + TEAM_SIZES.max()) or (phones != null and phones.forget_one())
 
 
 ## The units bots are playing, for a phone to pick from: [team, role] pairs.
@@ -546,17 +698,16 @@ func sit_phone(id: int, team: int, r: int, any := false) -> void:
 	var idx := _open_idx(team, r)
 	if not in_match or idx < 0:
 		return
-	for e: Dictionary in lobby:
-		if e["id"] == id:
-			e["team"] = team
-			e["role"] = r
-	humans[phones.key_of(id)] = {"team": team, "idx": idx}
+	var e := _entry(id)
+	e["team"] = team
+	e["role"] = r
+	humans[seat_key(id)] = {"team": team, "idx": idx}
 	_refresh_labels()
 
 
-## Mid-match: a phone has gone, so a bot takes over.
-func unsit_phone(id: int, say := true) -> void:
-	var key: String = phones.key_of(id)
+## Mid-match: a player has gone, so a bot takes over.
+func unsit(id: int, say := true) -> void:
+	var key := seat_key(id)
 	if not in_match or not humans.has(key):
 		return
 	humans.erase(key)
@@ -736,6 +887,8 @@ func _physics_process(_delta: float) -> void:
 		_net_events()
 	if not in_match:
 		_lead_idle = true
+		if local_lobby and _menu.page() == "local":
+			_step_lobby()
 		_step_attract()
 		if role == Role.HOST and in_lobby and everyone_ready():
 			start_match()
@@ -999,8 +1152,15 @@ func _check_win() -> void:
 		_advance_map()
 
 
+## Whether anyone besides Player 1 can play at this machine. In a local game
+## that's settled in the lobby, so a stray press can't add a player to a match
+## someone started alone; online, "extra_players" says.
+func _others_join() -> bool:
+	return not _solo if local_lobby else Settings.value("extra_players")
+
+
 func _local_packet() -> PackedByteArray:
-	var p: PackedByteArray = LocalInput.blank_packet() if _menu.is_open() else _input.packet(not Settings.value("extra_players"))
+	var p: PackedByteArray = LocalInput.blank_packet() if _menu.is_open() else _input.packet(not _others_join())
 	if phones != null:
 		p.append_array(phones.packet())
 	return p
@@ -1013,7 +1173,7 @@ func menu_used(event: InputEvent) -> void:
 	var pad := event as InputEventJoypadButton
 	if pad != null and pad.pressed:
 		Settings.Pads.last_kind = Settings.Pads.kind(pad.device)
-	if in_match:
+	if in_match or local_lobby: # (Player 1 stays whoever opened the local lobby)
 		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed:
@@ -1028,7 +1188,7 @@ func menu_used(event: InputEvent) -> void:
 ## holds one and nobody has touched it all match (it was only used to click
 ## Start), a gamepad takes that seat, so eight gamepads can fill a 4v4.
 func _check_full() -> void:
-	if paused or _menu.is_open() or sim.winner >= 0 or not Settings.value("extra_players"):
+	if paused or _menu.is_open() or sim.winner >= 0 or not _others_join():
 		return
 	if _input.touched(_input.lead):
 		_lead_idle = false
@@ -1118,14 +1278,12 @@ func _replay_if_agreed() -> bool:
 ## per phone.
 func voters() -> Array:
 	if phones != null:
-		var here := []
-		for e: Dictionary in lobby:
-			if humans.has(phones.key_of(e["id"])):
-				here.append(e["id"])
+		var voting := []
 		for key: String in humans:
-			if not is_phone(key) and not LOCAL in here:
-				here.append(LOCAL) # keyboards and gamepads vote as one
-		return here if not here.is_empty() else [LOCAL]
+			var id := _id_of(key) if is_phone(key) else LOCAL # keyboards and gamepads vote as one
+			if not id in voting:
+				voting.append(id)
+		return voting if not voting.is_empty() else [LOCAL]
 	if role == Role.OFFLINE:
 		return [LOCAL]
 	var ids := []
@@ -1474,7 +1632,7 @@ func pick_team(team: int) -> String:
 
 ## Ask for a seat: `team`'s Overlord or one of its Greys. Returns "" or why not.
 func pick_seat(team: int, r: int) -> String:
-	if not in_lobby or in_match or not team in [0, 1] or not r in [OVERLORD, GREY]:
+	if not (in_lobby or local_lobby) or in_match or not team in [0, 1] or not r in [OVERLORD, GREY]:
 		return ""
 	if _role_count(team, r, my_id()) >= seats_for(r):
 		return "%s's %s seat%s taken." % [Cfg.TEAM_NAMES[team], ROLE_NAMES[r],
@@ -1482,6 +1640,11 @@ func pick_seat(team: int, r: int) -> String:
 	if role == Role.CLIENT:
 		net.send(LOCAL, [Msg.TEAM, team, r])
 	else:
+		if local_lobby:
+			Settings.set_value("team", team)
+			Settings.set_value("role", r)
+			if _entry(LOCAL).is_empty():
+				_add_player(LOCAL, "", team, r)
 		_set_seat(LOCAL, team, r)
 	return ""
 
@@ -1501,7 +1664,7 @@ func _set_seat(id: int, team: int, r: int) -> void:
 ## every seat is taken this is the only way to move: two players who each ask
 ## for the other's seat swap. Returns "" or why not.
 func ask_swap(other: int) -> String:
-	if not in_lobby or in_match:
+	if not (in_lobby or local_lobby) or in_match:
 		return ""
 	if other != 0 and _name_of(other) == "":
 		return "They've left."
@@ -1562,6 +1725,8 @@ func set_team_size(greys: int) -> String:
 	if greys != greys_per_team:
 		_unready_all()
 	greys_per_team = greys
+	if local_lobby:
+		Settings.set_value("team_size", greys)
 	for e: Dictionary in lobby:
 		e["wants"] = 0
 	# Greys over the new size move, newest first: to their own team's Overlord
@@ -1786,10 +1951,18 @@ func _unit_of(key: String) -> E.Unit:
 
 
 func _join(key: String) -> void:
+	if local_lobby and _entry(_id_of(key)).is_empty() and not make_room():
+		return
 	var count := [0, 0]
 	for k: String in humans:
 		count[humans[k]["team"]] += 1
 	_seat(key, 0 if count[0] < count[1] else 1, 0)
+	if local_lobby and humans.has(key):
+		var e := _entry(_id_of(key))
+		if e.is_empty():
+			e = _add_player(_id_of(key), "")
+		e["team"] = humans[key]["team"]
+		e["role"] = OVERLORD if humans[key]["idx"] == 0 else GREY
 
 
 ## Give `key` the first free unit on `team`, starting the search at `want`.
@@ -1816,17 +1989,13 @@ func _refresh_labels() -> void:
 	var entries := []
 	var per_peer := {}
 	for key: String in humans:
-		if is_phone(key):
-			entries.append([_unit_of(key).id, _name_of(_phone_id(key)), LOCAL, key.get_slice(":", 1)])
+		if local_lobby:
+			var e := _entry(_id_of(key))
+			entries.append([_unit_of(key).id, e["name"] if is_phone(key) else "P%d" % e["num"], LOCAL, key.get_slice(":", 1)])
 			continue
-		if not _player_no.has(key):
-			_player_no[key] = _next_player
-			_next_player += 1
 		var peer := int(key.get_slice(":", 0))
-		var label := "P%d" % _player_no[key]
-		if role != Role.OFFLINE:
-			per_peer[peer] = per_peer.get(peer, 0) + 1
-			label = _name_of(peer) if per_peer[peer] == 1 else "%s %d" % [_name_of(peer), per_peer[peer]]
+		per_peer[peer] = per_peer.get(peer, 0) + 1
+		var label := _name_of(peer) if per_peer[peer] == 1 else "%s %d" % [_name_of(peer), per_peer[peer]]
 		entries.append([_unit_of(key).id, label, peer, key.get_slice(":", 1)])
 	_apply_seats(entries)
 	if net != null:
@@ -1854,7 +2023,7 @@ func _labels_of(peer: int) -> String:
 	var out := PackedStringArray()
 	for key: String in humans:
 		if key.begins_with("%d:" % peer):
-			out.append(_view.labels.get(_unit_of(key).id, "P%d" % _player_no.get(key, 0)))
+			out.append(_view.labels.get(_unit_of(key).id, ""))
 	return ", ".join(out)
 
 
@@ -1899,13 +2068,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if role != Role.OFFLINE:
 				_say("Spectating is for local games.")
 				return
-			if phones != null:
+			if not _entry(LOCAL).size():
 				return
 			var k1 := _key(LOCAL, "kb1")
 			if humans.has(k1):
 				humans.erase(k1)
 			else:
-				_seat(k1, 0, _local_idx())
+				_seat(k1, _entry(LOCAL)["team"], _entry(LOCAL)["role"])
 			_refresh_labels()
 
 

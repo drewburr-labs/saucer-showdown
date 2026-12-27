@@ -1,7 +1,6 @@
 extends RefCounted
-## Phones as controllers. While this exists the game is in "play with phones"
-## mode: a local game whose players are in main.gd's lobby list like an online
-## room's, each on a phone's browser instead of a machine of their own. This
+## Phones as controllers. While this exists, phones can join the local game:
+## each is a player in main.gd's lobby list, through its browser. This
 ## keeps track of which phone is which player, passes on what they press as
 ## input packets, and tells every phone what to show.
 ##
@@ -20,18 +19,16 @@ const PhoneServer = preload("res://scripts/phone/phone_server.gd")
 
 ## Phones' places in an input packet, after LocalInput's own devices.
 const DEVICES := ["phone0", "phone1", "phone2", "phone3", "phone4", "phone5", "phone6", "phone7"]
-const FIRST_ID := 100 # phone n is player FIRST_ID + n in the lobby; peers never get there offline
+const FIRST_ID := 100 # phone n is player FIRST_ID + n in the lobby
 const QUIET_MSEC := 1000 # with nothing heard for this long, a phone's player stands still
 const LOST_MSEC := 4000 # and after this it has dropped out
 const KEPT_MSEC := 20000 # a dropped phone keeps its place in the lobby this long
 const HELLO_MSEC := 5000 # a phone that doesn't say who it is by then is hung up on
-const COUNTDOWN := 300 # ticks from everyone being ready to the match
 const TELL_EVERY := 3 # ticks between looks at what has changed for the phones
 const MAX_QUEUE := 8 # input messages waiting; more than this means they came in a burst
 
 var game # Main
 var server := PhoneServer.new()
-var countdown := -1 # ticks until the match starts, or -1
 var paused_by := "" # who paused the match from their phone
 var address := 0 # which of this machine's addresses to show
 
@@ -76,18 +73,8 @@ func next_address() -> void:
 	address = (address + 1) % _addresses.size()
 
 
-## Phones connected now.
-func count() -> int:
-	return _slots.filter(func(s) -> bool: return s != null and s["client"] != 0).size()
-
-
 static func id_of(slot: int) -> int:
 	return FIRST_ID + slot
-
-
-## The humans key of player `id`.
-func key_of(id: int) -> String:
-	return game._key(game.LOCAL, DEVICES[id - FIRST_ID])
 
 
 ## Whether the player `id`'s phone is connected.
@@ -117,7 +104,6 @@ func poll() -> void:
 					if json.parse(ev[2]) == OK and json.data is Dictionary and json.data.get("t") is String:
 						_heard(ev[1], c, json.data)
 	_check_times()
-	_count_down()
 	_ticks += 1
 	if _ticks % TELL_EVERY == 0:
 		tell()
@@ -132,30 +118,12 @@ func _check_times() -> void:
 			_lost(id)
 		elif c["slot"] >= 0 and now - c["heard"] > QUIET_MSEC:
 			_still(_slots[c["slot"]])
-		if c["full"] and _clients.has(id) and _slots.has(null):
+		if c["full"] and _clients.has(id):
 			_hello(id, c, c["token"], c["name"])
 	if not game.in_match:
 		for i in _slots.size():
 			if _slots[i] != null and _slots[i]["client"] == 0 and now - _slots[i]["lost"] > KEPT_MSEC:
 				_forget(i)
-
-
-## Once every phone is ready the match is moments away: long enough for someone
-## still scanning the code to get in, which calls it off until they're ready.
-func _count_down() -> void:
-	var ready: bool = not game.in_match and count() > 0 and game.phones_page_open()
-	for e: Dictionary in game.lobby:
-		if here(e["id"]) and not e["ready"]:
-			ready = false
-	if not ready:
-		countdown = -1
-	elif countdown < 0:
-		countdown = COUNTDOWN
-	else:
-		countdown -= 1
-		if countdown <= 0:
-			countdown = -1
-			game.start_phones()
 
 
 ## This tick's input from every phone, laid out like LocalInput's packets.
@@ -229,25 +197,25 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 			if team in [0, 1] and role in [game.OVERLORD, game.GREY]:
 				if not game.in_match:
 					game._set_seat(id, team, role)
-				elif not game.humans.has(key_of(id)):
+				elif not game.humans.has(game.seat_key(id)):
 					game.sit_phone(id, team, role)
 		"swap":
 			var other := _int(m.get("id"))
-			if other == 0 or (other != id and _entry(other).size() > 0 and here(other)):
+			if other == 0 or (other != id and _swaps(other)):
 				game._ask_swap(id, other)
 		"ready":
 			if m.get("on") is bool:
 				game._set_ready(id, m["on"])
 		"pause":
 			if m.get("on") is bool:
-				game.pause_from_phone(_entry(id).get("name", ""), m["on"])
+				game.pause_from_phone(game._entry(id).get("name", ""), m["on"])
 		"next":
 			game.next_from_phone()
 		"vote":
 			if m.get("again") is bool and id in game.voters():
 				game.vote_from_phone(id, m["again"])
 		"leave":
-			var name: String = _entry(id).get("name", "")
+			var name: String = game._entry(id).get("name", "")
 			_clients.erase(client)
 			server.send(client, JSON.stringify({"phase": "left"}))
 			server.drop(client)
@@ -255,16 +223,15 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 			game._say("%s left." % name)
 
 
+## Whether player `id` can be asked to swap seats: a phone, or Player 1 at the TV.
+## Other gamepads have no way to answer.
+func _swaps(id: int) -> bool:
+	return not game._entry(id).is_empty() and (id == game.LOCAL or (id < game.DEVICE_ID and here(id)))
+
+
 ## JSON's numbers are all floats. -1 if it isn't one.
 static func _int(v) -> int:
 	return int(v) if v is float and absf(v) < 1e6 else -1
-
-
-func _entry(id: int) -> Dictionary:
-	for e: Dictionary in game.lobby:
-		if e["id"] == id:
-			return e
-	return {}
 
 
 ## A phone says who it is. One we know gets its place back; a new one gets a
@@ -281,27 +248,21 @@ func _hello(client: int, c: Dictionary, token: String, name: String) -> void:
 			s["client"] = client
 			_still(s)
 			c["slot"] = i
-			var e := _entry(id_of(i))
-			if game.in_match and not game.humans.has(key_of(id_of(i))) and e["team"] >= 0:
+			var e: Dictionary = game._entry(id_of(i))
+			if game.in_match and not game.humans.has(game.seat_key(id_of(i))) and e["team"] >= 0:
 				game.sit_phone(id_of(i), e["team"], e["role"], true)
 				game._say("%s is back." % e["name"])
 			return
-	var at := _slots.find(null)
-	if at < 0: # someone who dropped out gives up their place first
-		for i in _slots.size():
-			if at < 0 and _slots[i]["client"] == 0:
-				_forget(i)
-				at = i
-	if at < 0:
+	if not game.make_room() or not _slots.has(null):
 		c["full"] = true # told so, and let in when there's room
 		c["token"] = token
 		c["name"] = name
 		return
+	var at := _slots.find(null)
 	c["full"] = false
 	c["slot"] = at
 	_slots[at] = {"token": token, "client": client, "lost": 0, "queue": [], "cur": [0, 0, 0]}
-	name = Settings.clean_name(name)
-	game.add_phone(id_of(at), name if name != "" else "Player %d" % (at + 1))
+	game.add_player(id_of(at), Settings.clean_name(name))
 
 
 ## A phone's connection is gone. Its player keeps their place for a while, and
@@ -316,14 +277,23 @@ func _lost(client: int) -> void:
 	s["lost"] = Time.get_ticks_msec()
 	_still(s)
 	var id := id_of(c["slot"])
-	_entry(id)["ready"] = false
-	game.unsit_phone(id)
+	game._entry(id)["ready"] = false
+	game.unsit(id)
+
+
+## Give up the place of a phone that has dropped out. False if there isn't one.
+func forget_one() -> bool:
+	for i in _slots.size():
+		if _slots[i] != null and _slots[i]["client"] == 0:
+			_forget(i)
+			return true
+	return false
 
 
 ## Player `i` is gone for good.
 func _forget(i: int) -> void:
 	_slots[i] = null
-	game.remove_phone(id_of(i))
+	game.remove_player(id_of(i))
 
 
 # --- What phones are told ------------------------------------------------
@@ -347,10 +317,10 @@ func _shared_state() -> Dictionary:
 	var players := []
 	for e: Dictionary in game.lobby:
 		players.append({"id": e["id"], "name": e["name"], "team": e["team"], "role": e["role"],
-				"ready": e["ready"], "wants": e["wants"], "here": here(e["id"])})
+				"ready": e["ready"], "wants": e["wants"], "here": game.here(e["id"]), "swaps": _swaps(e["id"])})
 	var out := {
 		"build": server.build, "phase": "lobby", "teams": Cfg.TEAM_NAMES, "greys": game.greys_per_team,
-		"players": players, "count": ceili(countdown / 60.0) if countdown >= 0 else -1,
+		"players": players,
 	}
 	if not game.in_match:
 		return out
@@ -372,7 +342,7 @@ func _state(shared: Dictionary, id: int) -> Dictionary:
 	out["me"] = id
 	if not game.in_match:
 		return out
-	var key := key_of(id)
+	var key: String = game.seat_key(id)
 	out["kind"] = ""
 	if game.humans.has(key):
 		var u: E.Unit = game._unit_of(key)

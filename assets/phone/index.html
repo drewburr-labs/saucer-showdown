@@ -98,7 +98,7 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 </div>
 
 <div id="over" class="screen page"><div class="in"><h1 id="overTitle"></h1><p id="overText"></p>
-  <button id="again" class="gold"></button><button id="back">Back to the seats</button></div></div>
+  <button id="again" class="gold"></button><button id="back">Back to the lobby</button></div></div>
 
 <div id="shade" class="screen"><div id="sheet" role="dialog" aria-modal="true"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div class="rows" id="sheetRows"></div></div></div>
 
@@ -186,8 +186,7 @@ function drawLobby() {
   $("ready").hidden = playing;
   $("ready").textContent = m.ready ? "Cancel ready" : "Ready";
   $("hint").textContent = playing ? (open.length ? "The match is on. Take over from a bot:" : "The match is on and every seat is taken. You're in the next one.")
-    : state.count >= 0 ? "Starting in " + state.count + "…"
-    : m.ready ? "Waiting for the others…" : "Pick a seat, or tap a player to ask to swap.";
+    : m.ready ? "You're set. The match is started on the TV." : "Pick a seat, or tap a player to ask to swap.";
   const sig = JSON.stringify([state.players, open, playing, state.greys]);
   if (sig === lobbySig) return;
   lobbySig = sig;
@@ -215,6 +214,7 @@ function seat(team, role, p) {
   b.append(img, text);
   if (mine) b.classList.add("me");
   if (asked || wants) b.classList.add("ask");
+  b.disabled = !!p && !mine && !p.swaps;
   b.onclick = () => {
     if (!p) say({ t: "seat", team, role });
     else if (!mine) say({ t: "swap", id: asked ? 0 : p.id });

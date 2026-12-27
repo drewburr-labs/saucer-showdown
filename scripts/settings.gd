@@ -28,7 +28,10 @@ const DEFAULTS := {
 	"max_fps": 0,
 	"show_fps": false,
 	"discord": true, # show what we're playing on Discord, when it's running
-	"extra_players": false, # more players at this machine can join (Enter, or a gamepad's jump)
+	"extra_players": false, # online: more players at this machine can join (Enter, or a gamepad's jump)
+	"phones": false, # phones can join local games
+	"team_size": 2, # greys per team in local games: 1 is 2v2, 2 3v3, 3 4v4
+	"team": 0, # Player 1's team in local games
 	"role": 0, # what Player 1 plays in local games: 0 the Overlord, 1 a Grey (Main.OVERLORD / GREY)
 	"bot_skill": 1, # how well bots play in games we start: Bot.Skill (0 Easy, 1 Normal, 2 Hard)
 	"maps_to_win": 2, # map wins that take a match we start: 1 a single map, 2 best of 3, 3 best of 5

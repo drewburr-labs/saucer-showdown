@@ -19,14 +19,19 @@ func _initialize() -> void:
 	var m = _main
 	_steps = [
 		["home", func() -> void: pass],
-		["local", func() -> void: m._menu.show_page("local")],
-		["phones", func() -> void:
+		["local", func() -> void:
+			m.open_local(false)
+			m._menu.show_page("local")],
+		["local_friends", func() -> void:
 			m.open_phones()
-			for n in ["Drew", "Priya", "Sam", "Jo", "Marcus", "Lee", "Ana", "Kit"]:
-				m.add_phone(100 + m.lobby.size(), n)
-			m._menu.show_page("phones")],
+			for n in ["Priya", "Sam", "Marcus"]:
+				m.add_player(100 + m.lobby.size(), n)
+			m.add_player(203)
+			m.add_player(201)
+			for e in m.lobby.slice(1):
+				e["ready"] = e["id"] % 3 != 0],
 		["online", func() -> void:
-			m.close_phones()
+			m.close_local()
 			m._menu.show_page("online")],
 		["howto_0", func() -> void: m._menu._open_howto("home")],
 		["settings_sound", func() -> void:

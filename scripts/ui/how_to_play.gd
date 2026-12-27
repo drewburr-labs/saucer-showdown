@@ -281,7 +281,7 @@ func _fill_control_lines() -> void:
 		"Fire and use are one button: Overlords and warriors shoot, Greys pick up cows or ride the tractor.",
 		"Shots go where you're moving, or where a gamepad's right stick aims (an arrow shows it).",
 		"Esc or " + pad.call(JOY_BUTTON_START) + " opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
-		"To play with friends at the same machine, turn on More players on the setup screen or in the lobby. Gamepads and a second keyboard can then join at any time, up to 8 players in a 4v4.",
+		"To play with friends at the same machine, open Play local: gamepads, a second keyboard and phones all join there, up to 8 players in a 4v4. Online, turn on More players in the lobby.",
 		"In the menus: the d-pad or stick moves, %s presses, %s goes back, and %s / %s switch tabs and sections." % [
 				pad.call(JOY_BUTTON_A), pad.call(JOY_BUTTON_B), pad.call(JOY_BUTTON_LEFT_SHOULDER), pad.call(JOY_BUTTON_RIGHT_SHOULDER)],
 	]:

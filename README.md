@@ -30,13 +30,11 @@ Or open the folder in the Godot editor and press F5.
 The game opens on the home screen, with bots playing behind it:
 
 - **Play online** hosts a room or joins one by its code (see [Play online](#play-online)).
-- **Play local** picks a team size (2v2, 3v3 or 4v4), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5), tractor or bull rounds (see [How to win a round](#how-to-win-a-round)) and whether you play the Overlord or a Grey (all but the team size are saved), and starts a match on this machine.
-- **Play with phones** turns phones into controllers for a game on this screen (see [Play with phones](#play-with-phones)).
-- **More players** (on the local setup screen and in the online lobby) lets more players at this machine join, up to eight in a 4v4 (see [Gamepads](#gamepads)). It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
+- **Play local** opens a lobby for a game on this machine (see [Play local](#play-local)).
 - **How to play** explains the game one section at a time, down the left: the goal, the controls (read from the current bindings), a labelled map of the farm, the Overlord and Greys, then cows, the tractor, the bull, Probe Stations, wormholes and combat, where every rule has its own animated picture. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
 - **Settings** has sound (master, music and effects volume, mute), songs (turn any battle song off, or listen to it), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
 
-When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) to play again, fire (J or B) to go back to the lobby (online) or the local setup screen. If everyone votes to play again, the match starts over with the same seats; one vote to go back, or 10 seconds without everyone's vote, takes everyone back.
+When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) to play again, fire (J or B) to go back to the lobby (online or local). If everyone votes to play again, the match starts over with the same seats; one vote to go back, or 10 seconds without everyone's vote, takes everyone back.
 
 ## How to win a round
 
@@ -47,7 +45,7 @@ When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) t
 | Tractor | Ride the farmer's tractor into your crop circle |
 | Bull | Herd the bull into your crop circle |
 
-A round has the tractor or the bull, never both. By default rounds take turns between them, starting with either at random, and the turns carry on from one match to the next. **Tractor or bull** in the local setup and the lobby's match settings can make every round a tractor round or every round a bull round instead. Each round's opening note says which it is.
+A round has the tractor or the bull, never both. By default rounds take turns between them, starting with either at random, and the turns carry on from one match to the next. **Tractor or bull** in the match settings can make every round a tractor round or every round a bull round instead. Each round's opening note says which it is.
 
 **The bull** stands in the middle of the farm and walks away from Greys on the ground near it: stand on the far side of it and it heads for your crop circle. One Grey is enough. More on the same side move it faster, and Greys on the other side cancel yours one for one. Warriors, Greys still shielded from a respawn and Greys carrying a cow don't count. In a 2v2, where each team has one Grey, the bull walks twice as fast and its temper rises twice as fast. Every Grey near it past the first raises its temper (the ring over its back); a lone Grey lets it cool. Shooting the bull doesn't hurt it, but every shot that hits, from either team, raises its temper too. An Overlord's tractor beam can't lift the bull, but holds it where it stands; its temper still rises, and a charge breaks free. When the ring fills, the bull snorts, paws the ground, then charges the side with more Greys (the nearest Grey if they're even, or the way the last shot came from if no Grey is near), flattening any Grey it hits and keeping the ground it covered. Jump to clear a charge. Whichever crop circle the bull ends up in, that team wins the round.
 
@@ -60,8 +58,8 @@ When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to
 | | Move | Jump | Fire / use | Tractor beam | Join |
 | --- | --- | --- | --- | --- | --- |
 | Player 1 | WASD | Space | J | K | always in |
-| Player 2 | Arrows | Up | . | / | Enter (with More players on) |
-| Gamepad | Stick / D-pad | A | B | X | A (with More players on) |
+| Player 2 | Arrows | Up | . | / | `.` in the Play local lobby; Enter online (with More players on) |
+| Gamepad | Stick / D-pad | A | B | X | A in the Play local lobby, or online with More players on |
 
 Everyone keeps the unit they start the match with.
 
@@ -80,7 +78,7 @@ Every menu works with a gamepad alone: the d-pad or left stick moves between con
 
 ### Gamepads
 
-Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: turn on **More players**, pick 4v4, and everyone presses jump to join. Whatever starts the match is Player 1. If that was the mouse or keyboard and nobody has touched the keyboard since, the last gamepad to join takes that seat, so eight gamepads fill all eight.
+Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: each presses A in the [Play local](#play-local) lobby to join. If the mouse or keyboard opened the lobby and nobody uses the keyboard, press Player 1's row to give up that seat, or leave it: the last gamepad to press A in the match takes it over.
 
 - Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox and Cross on PlayStation. The exception is a Switch Pro Controller or a pair of Joy-Cons, where jump and accept are A and fire and back are B, as they're labelled. A single Joy-Con held sideways goes by position.
 - The right stick aims an Overlord's or a warrior's shots; without it they go where you're moving. An arrow shows the aim, which stays for half a second after the stick is let go, so the same thumb can press fire.
@@ -88,22 +86,35 @@ Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 
 - **Windows** reads at most four Xbox gamepads by default (a limit of its XInput); the others don't count towards it. To use more, run `setx SDL_JOYSTICK_RAWINPUT 1` once and start the game again, which switches Godot's gamepad library to another driver. This comes from that library's source and hasn't been tried with real pads.
 - **PS3** gamepads work without extra software on macOS and Linux. Windows needs a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini).
 
-## Play with phones
+## Play local
 
-Everyone plays on one shared screen, say a TV, with their phone as the controller. There's nothing to install: pick **Play with phones** and scan the code (or type the address under it into the phone's browser). Phones have to be on the same network as the computer running the game; it needs no internet.
+One lobby for every game on this machine. It shows both teams' seats: press an open one to take it, or your own to give it up. Bots play the seats nobody takes. Whatever opened the lobby is Player 1, and only Player 1 can work the menus and press **Start match**; everyone else joins from their own device:
 
-- **Seats:** each phone gets a free seat, and can take another open one or ask someone to swap. A new game starts as 3v3 and grows to 4v4 when a seventh phone joins. Bots play the rest. The match starts a few seconds after everyone is **Ready**, or when **Start match** is pressed on the TV. Someone who joins mid-match takes over a bot.
-- **Controls:** a stick under one thumb (it starts wherever the thumb lands) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
+| | Join | Pick a seat | Ready | Leave |
+| --- | --- | --- | --- | --- |
+| Gamepad | A | Stick or d-pad: left and right for the team, up for the Overlord, down for a Grey | A | B |
+| Second keyboard player | `.` (their fire key) | `.` again tries the next one | | `/` (their beam key) |
+| Phone | Scan the code | Tap it | Tap **Ready** | In its menu |
+
+- **Ready** only shows who's set: the match starts when Player 1 says so.
+- **Match settings** has the team size (2v2, 3v3 or 4v4, growing by itself when more people join than fit), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5) and tractor or bull rounds (see [How to win a round](#how-to-win-a-round)). They're all saved, and so is Player 1's seat.
+- **Alone**, every keyboard and gamepad here controls Player 1, and a stray press can't add a player.
+
+### Phones as controllers
+
+Press **Let phones join** and scan the code, or type the address under it into the phone's browser. There's nothing to install. Phones have to be on the same network as this machine; it needs no internet. The choice is saved, and phones can only reach the game while the lobby, or a match from it, is open.
+
+- **Seats:** a phone gets a free seat, and can take another open one or ask Player 1 or another phone to swap. Someone who joins mid-match takes over a bot.
+- **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
 - **The phone's menu:** pause for everyone (any phone can resume), change name, move the stick to the other side, or leave.
 - **Dropping out:** if a phone locks or loses its connection, a bot takes over, and the player gets their seat back when it returns.
 - **After a round:** any phone can start the next one. After the match each phone votes on a rematch.
-- **Keyboard and gamepads** can play alongside: turn them on on the phones page, and they join once the match starts.
 
 If the page won't load on a phone:
 
 - Check it's on the same Wi-Fi. Guest networks often stop devices from reaching each other.
 - On Windows, allow the game through the firewall when it asks. It uses TCP ports 24680 and 24681, or the next free pair.
-- If the TV offers another address, try that: a computer with a VPN or virtual machines has several.
+- If there's a button to try another address, press it: a computer with a VPN or virtual machines has several.
 
 ## Play online
 
@@ -137,7 +148,7 @@ scripts/
     fmath.gd           sin/cos that give the same bits on every platform
   input/pads.gd        which gamepads are plugged in, their kind, and what each calls its buttons
   input/local_input.gd keyboards and gamepads, packed into one packet per tick
-  phone/phones.gd      playing with phones: which phone is which player, their input, what each shows
+  phone/phones.gd      phones as controllers: which phone is which player, their input, what each shows
   phone/phone_server.gd  serves the phones their page, and talks to it over WebSockets
   phone/qr.gd          draws the QR code to join with
   net/net_peer.gd      game message protocol, and the direct ENet transport
@@ -151,7 +162,7 @@ scripts/
     win_screen.gd      the win pop-up and the match board after it
     art.gd             loads and team-colours the sprites, and the fonts
   ui/
-    menus.gd           home, local setup, play online, the lobby, the in-game menu, how to play
+    menus.gd           home, the local lobby, play online, the lobby, the in-game menu, how to play
     settings_page.gd   the sound / songs / display / controls tabs
     how_to_play.gd     the how to play page: a section per element, with its rules
     how_to_pic.gd      its looping pictures, acted out with the game's sprites

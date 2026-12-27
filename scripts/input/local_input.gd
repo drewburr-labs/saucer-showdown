@@ -25,8 +25,8 @@ const AIM_AGAIN := 0.7
 ## first place, "kb1" to the host whatever is in it: when a gamepad leads, it
 ## and the first keyboard trade places in the packet.
 var lead := "kb1"
-## Whether `lead` has to ask for a seat like every other device: in a game
-## with phones nobody is seated at this machine to start with.
+## Whether `lead` can ask for a seat like every other device: in a local game
+## Player 1 may have started without one.
 var lead_joins := false
 
 var _pad_ids: Array = [] # Godot's id for the gamepad in each of our places, or -1
@@ -94,6 +94,23 @@ func pad_device(id: int) -> String:
 	_place_pads()
 	var at := _pad_ids.find(id)
 	return "pad%d" % at if at >= 0 else ""
+
+
+func plugged(device: String) -> bool:
+	return device.begins_with("kb") or _pad_ids[int(device.substr(3))] >= 0
+
+
+## The way `device`'s stick or d-pad was pushed this tick, if it wasn't already
+## that way: (-1, 0) for left and so on.
+func flicked(device: String) -> Vector2i:
+	var way := _way(_cur[device]["move"])
+	return way if way != _way(_prev[device]["move"]) else Vector2i.ZERO
+
+
+static func _way(move: Vector2) -> Vector2i:
+	if move.length() < 0.6:
+		return Vector2i.ZERO
+	return Vector2i(int(signf(move.x)), 0) if absf(move.x) > absf(move.y) else Vector2i(0, int(signf(move.y)))
 
 
 ## Where `device` goes in the packet; see `lead`.

@@ -68,29 +68,57 @@ func _run() -> void:
 	_check(m.page() == "local", "A on Play local opens it")
 	_check(_focus_text() == "Start match", "focus starts on Start match")
 	_reachable("local")
-	_check(m._role_btns[0].button_pressed and not m._role_btns[1].button_pressed, "the Overlord is picked to start with")
-	m._role_btns[1].grab_focus()
+	_check(g.my_entry()["role"] == g.OVERLORD and g.my_entry()["team"] == 0, "you start with Zeta's Overlord")
+	var grey: Button = _open_seats(0)[0]
+	grey.grab_focus()
 	await _pad(JOY_BUTTON_A)
-	_check(Settings.value("role") == g.GREY and m._role_btns[1].button_pressed and not m._role_btns[0].button_pressed,
-			"A on Grey picks it, and only it")
-	_check(m._local_blurb.text.contains("a Grey"), "the page says you'll play a Grey")
+	_check(g.my_entry()["role"] == g.GREY and Settings.value("role") == g.GREY, "A on an open Grey takes it, and saves it")
+	_reachable("local", "as a Grey")
+	_row(0, "Player 1").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(g.lobby.is_empty(), "A on your own seat gives it up")
+	m._first["local"].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(not g.in_match and g.notice.begins_with("Nobody has a seat"), "and then there's nobody to start a match")
+	_open_seats(0)[1].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(g.my_entry()["role"] == g.GREY, "until you take one again")
+	m._local_match_btn.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(m.page() == "match", "match settings open from it")
+	_reachable("match", "for a local game")
+	m._size_btns[0].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(g.greys_per_team == 1 and Settings.value("team_size") == 1, "A on 2v2 picks it, and saves it")
 	_check(m._skill_btns[1].button_pressed and g.bot_skill == 1, "bots start on Normal")
 	m._skill_btns[2].grab_focus()
 	await _pad(JOY_BUTTON_A)
 	_check(Settings.value("bot_skill") == 2 and g.bot_skill == 2 and m._skill_btns[2].button_pressed
 			and not m._skill_btns[1].button_pressed, "A on Hard picks it, and saves it")
-	_check(m._local_blurb.text.contains("Hard bots"), "the page says the bots are Hard")
 	_check(m._length_btns[1].button_pressed and g.maps_to_win == 2, "matches start as best of 3")
 	m._length_btns[2].grab_focus()
 	await _pad(JOY_BUTTON_A)
 	_check(Settings.value("maps_to_win") == 3 and g.maps_to_win == 3 and m._length_btns[2].button_pressed
 			and not m._length_btns[1].button_pressed, "A on Best of 5 picks it, and saves it")
-	_check(m._local_blurb.text.contains("first to win 3 rounds"), "the page says what best of 5 means")
 	_check(m._objectives_btns[0].button_pressed and g.objectives == g.Objectives.TAKE_TURNS, "rounds start out taking turns between the tractor and the bull")
 	m._objectives_btns[2].grab_focus()
 	await _pad(JOY_BUTTON_A)
 	_check(Settings.value("objectives") == g.Objectives.BULL and g.objectives == g.Objectives.BULL and m._objectives_btns[2].button_pressed
 			and not m._objectives_btns[0].button_pressed, "A on Bull picks it, and saves it")
+	await _pad(JOY_BUTTON_B)
+	_check(m.page() == "local" and m._local_summary.text == "2v2  ·  Hard bots  ·  Best of 5", "B goes back, and the lobby shows them (%s)" % m._local_summary.text)
+	m._phones_btn.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(g.phones != null and m._phones_on.is_visible_in_tree() and Settings.value("phones"), "A on Let phones join shows the code")
+	_reachable("local", "with phones let in")
+	await _pad(JOY_BUTTON_B)
+	_check(g.phones == null and not g.local_lobby, "leaving closes the door to phones")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	_check(g.phones != null and g.my_entry()["role"] == g.GREY and g.greys_per_team == 1, "coming back finds it all as it was")
+	m._phones_stop.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(g.phones == null and not Settings.value("phones"), "phones can be stopped again")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
 
@@ -134,29 +162,10 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home", "a second B goes home")
 
-	print("play with phones")
-	await _pad(JOY_BUTTON_DPAD_DOWN)
-	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check(_focus_text() == "Play with phones", "Play with phones is after Play local")
-	await _pad(JOY_BUTTON_A)
-	_check(m.page() == "phones" and g.phones != null, "A opens it, and phones can join")
-	_check(_focus_text() == "Start match", "focus starts on Start match")
-	_reachable("phones")
-	await _pad(JOY_BUTTON_A)
-	_check(not g.in_match and g.notice.begins_with("Nobody has joined"), "with no phones it doesn't start")
-	m.show_page("match")
-	await _frames(3)
-	_check(m.page() == "match", "match settings open from it")
-	_reachable("match", "for phones")
-	await _pad(JOY_BUTTON_B)
-	_check(m.page() == "phones", "B goes back to it")
-	await _pad(JOY_BUTTON_B)
-	_check(m.page() == "home" and g.phones == null, "B goes home, and phones can't join any more")
-
 	print("how to play")
-	for i in 3:
+	for i in 2:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check(_focus_text() == "How to play", "How to play is after Play with phones")
+	_check(_focus_text() == "How to play", "How to play is after Play local")
 	await _pad(JOY_BUTTON_A)
 	_check(m.page() == "howto", "A on How to play opens it")
 	var h = m._howto
@@ -178,7 +187,7 @@ func _run() -> void:
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
 
 	print("settings")
-	for i in 4:
+	for i in 3:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_A)
 	_check(m.page() == "settings", "A on Settings opens it")
@@ -315,6 +324,19 @@ func _first_seat(team: int) -> Button:
 	return null
 
 
+## The open seats' buttons on a local team.
+func _open_seats(team: int) -> Array:
+	return m._local_lists[team].get_children().filter(func(c: Node) -> bool: return c is Button and c.text.contains("open"))
+
+
+## The row of the player called `name` on a local team.
+func _row(team: int, name: String) -> Control:
+	for c in m._local_lists[team].get_children():
+		if c.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == name):
+			return c
+	return null
+
+
 ## Every enabled, focusable control on the page can be reached from the
 ## focused one by moving up, down, left and right.
 func _reachable(page: String, what := "") -> void:
@@ -406,59 +428,96 @@ func _eight_players() -> void:
 	var Pads = Settings.Pads
 	for i in 8:
 		Pads.fake[i] = [["Xbox 360 Controller", "PS3 Controller", "PS4 Controller", "Nintendo Switch Pro Controller"][i % 4], {}]
-	Settings.set_value("extra_players", true)
 	Settings.set_value("role", g.OVERLORD)
-	m.show_page("local")
-	m._local_greys = 3
+	Settings.set_value("team_size", 1)
+	g.close_local()
+	m.show_page("home")
 	await _frames(2)
-	_check(m._local_blurb.text.contains("Up to 8 can play: gamepads join with A / Cross"), "the page says how to join (%s)" % m._local_blurb.text)
-	_reachable("local", "with more players on")
-	await _press_on(3, JOY_BUTTON_A) # Godot's A is the bottom button: B on a Switch pad
-	_check(m.page() == "home", "a Switch pad's B goes back")
-	m.show_page("local")
-	await _frames(2)
+	m.get_viewport().gui_get_focus_owner().find_next_valid_focus().grab_focus()
+	await _press_on(3, JOY_BUTTON_B) # Godot's B is the right button: A on a Switch pad
+	_check(m.page() == "local" and g.get("_input").lead == "pad3", "a Switch pad's A opens the lobby, and it leads")
+	_check(m._local_note.text.contains("Press A / Cross"), "the page says how to join (%s)" % m._local_note.text)
+	await _press_on(5, JOY_BUTTON_A)
+	_check(not g.in_match and g.lobby.size() == 2 and g.lobby[1]["name"] == "Player 2", "another pad's A joins, and doesn't press Start match (%s)" % [g.lobby])
+	var id: int = g.lobby[1]["id"]
+	_reachable("local", "with a gamepad in")
+	var was := m.get_viewport().gui_get_focus_owner()
+	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
+	_check(g._entry(id)["role"] == g.GREY and g._entry(id)["team"] == 1, "its stick down takes a Grey")
+	await _flick(5, JOY_AXIS_LEFT_X, -1.0)
+	_check(g._entry(id)["team"] == 0, "left changes team")
+	await _flick(5, JOY_AXIS_LEFT_Y, -1.0)
+	_check(g._entry(id)["role"] == g.GREY, "up can't take Player 1's saucer")
+	_check(m.get_viewport().gui_get_focus_owner() == was, "and none of it moves Player 1's focus")
+	await _press_on(5, JOY_BUTTON_A)
+	_check(g._entry(id)["ready"] and not g.in_match and m._local_ready.text == "1 / 1 ready", "A again says it's ready (%s)" % m._local_ready.text)
+	await _press_on(5, JOY_BUTTON_B)
+	_check(g.lobby.size() == 1 and m.page() == "local", "B leaves its seat, not the page")
+	await _key_press(KEY_PERIOD)
+	_check(g.lobby.size() == 2 and g.device_name(g.lobby[1]["id"]) == "keyboard", "half the keyboard joins with its fire key")
+	var before: Dictionary = g.lobby[1].duplicate()
+	await _key_press(KEY_PERIOD)
+	_check(g.lobby[1]["team"] != before["team"] or g.lobby[1]["role"] != before["role"], "which then tries the next seat")
+	await _key_press(KEY_SLASH)
+	_check(g.lobby.size() == 1, "and its beam key leaves")
+
+	# Alone, everything here is Player 1's.
 	m._first["local"].grab_focus()
 	await _press_on(3, JOY_BUTTON_B)
-	_check(g.in_match and g.get("_input").lead == "pad3", "and its A accepts")
+	_check(g.in_match and g.humans.size() == 1, "Player 1 can start alone")
+	await _press_on(5, JOY_BUTTON_A)
+	_check(g.humans.size() == 1, "a stray press on another pad adds nobody")
+	await _stick(5, JOY_AXIS_LEFT_X, 1.0)
+	_check(g._unit_of("1:kb1").in_move.x > 0.9, "it plays as Player 1")
+	await _stick(5, JOY_AXIS_LEFT_X, 0.0)
 	g.end_match()
 	await _frames(3)
-	m.show_page("local")
-	await _frames(2)
-	m._first["local"].grab_focus()
-	await _press_on(5, JOY_BUTTON_A)
-	_check(g.in_match and g.get("_input").lead == "pad5", "the gamepad that starts the match leads (%s)" % g.get("_input").lead)
-	_check(g.humans.size() == 1, "as Player 1, not as an extra player (%s)" % [g.humans])
+	_check(m.page() == "local" and g.lobby.size() == 1, "the match ends back in the lobby")
+
 	for i in 8:
-		if i != 5:
+		if i != 3:
 			await _press_on(i, JOY_BUTTON_B if i % 4 == 3 else JOY_BUTTON_A)
-	_check(g.humans.size() == 8 and g._view.labels.size() == 8, "the other seven join (%s)" % [g.humans])
+	_check(g.lobby.size() == 8 and g.greys_per_team == 3, "eight pads make it a 4v4 (%d)" % g.lobby.size())
+	await _key_press(KEY_PERIOD)
+	_check(g.lobby.size() == 8 and g.notice == "Every seat is taken.", "with no room for a ninth player")
+	m._first["local"].grab_focus()
+	await _press_on(3, JOY_BUTTON_B)
+	_check(g.humans.size() == 8 and g._view.labels.size() == 8, "all eight are in the match (%s)" % [g.humans])
 	var names: Array = g._view.labels.values()
 	names.sort()
 	_check(names == ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"], "as P1 to P8 (%s)" % [names])
 	await _drives_own_unit()
 	g.end_match()
 	await _frames(3)
+	_check(g.lobby.size() == 8, "and all back in the lobby after")
+	Pads.fake.erase(5)
+	await _frames(3)
+	_check(g.lobby.size() == 7, "an unplugged pad loses its place")
+	Pads.fake[5] = ["PS3 Controller", {}]
+	g.close_local()
 
-	m.show_page("local")
-	await _frames(2)
+	# Opened with the mouse: the keyboard is Player 1, though nobody may play it.
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	g.menu_used(click)
-	g.start_local(3)
+	g.open_local()
+	m.show_page("local")
 	await _frames(3)
 	_check(g.get("_input").lead == "kb1", "after a click the keyboard leads")
-	for i in 8:
+	for i in 7:
 		await _press_on(i, JOY_BUTTON_B if i % 4 == 3 else JOY_BUTTON_A)
-	_check(g.humans.size() == 8 and g.get("_input").lead == "pad7", "the eighth gamepad takes the untouched keyboard's seat (%s)" % g.get("_input").lead)
+	g.start_local_match()
+	await _frames(3)
+	await _press_on(7, JOY_BUTTON_B)
+	_check(g.humans.size() == 8 and g.get("_input").lead == "pad7", "an eighth gamepad takes the untouched keyboard's seat (%s)" % g.get("_input").lead)
 	await _drives_own_unit()
 	g.notice = ""
 	await _key_press(KEY_SPACE)
 	_check(g.notice.begins_with("Every seat is taken"), "after that the keyboard is told it's full (%s)" % g.notice)
-	g.end_match()
+	g.close_local()
 	await _frames(3)
 	Pads.fake.clear()
-	Settings.set_value("extra_players", false)
 	g.get("_input").lead = "kb1"
 	m.show_page("home")
 	await _frames(2)
@@ -485,6 +544,20 @@ func _drives_own_unit() -> void:
 		Input.parse_input_event(e)
 		await _frames(3)
 	_check(moved.size() == 8, "each gamepad drives a unit of its own (%d)" % moved.size())
+
+
+func _stick(id: int, axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = id
+	e.axis = axis
+	e.axis_value = value
+	Input.parse_input_event(e)
+	await _frames(3)
+
+
+func _flick(id: int, axis: JoyAxis, value: float) -> void:
+	await _stick(id, axis, value)
+	await _stick(id, axis, 0.0)
 
 
 func _press_on(id: int, b: JoyButton) -> void:

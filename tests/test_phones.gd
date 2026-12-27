@@ -16,7 +16,7 @@ const SCRATCH := "user://test_phones_settings.cfg"
 const JUMP := 1
 const ACTION := 2
 ## Fails the run, saying where it was, if it takes longer than this; a normal
-## run takes about 25 s, most of it the countdown and the win pop-ups.
+## run takes about 25 s, most of it the win pop-ups.
 const TIME_LIMIT := 60
 
 
@@ -100,7 +100,10 @@ func _run() -> void:
 	_check(Qr.matrix("x".repeat(43)).is_empty(), "and one too long gives none")
 
 	print("the page")
-	_check(g.open_phones() == "", "phones can join")
+	g._menu.show_page("local")
+	_check(g.open_local() == "" and g.phones == null, "Play local doesn't let phones in by itself")
+	_check(g.open_phones() == "" and g.phones != null, "phones can be let in")
+	g.leave_seat() # (Player 1 comes back later)
 	var port: int = g.phones.server.port
 	var page := await _fetch(port, "GET / HTTP/1.1\r\nHost: x\r\n\r\n")
 	_check(page.begins_with("HTTP/1.1 200 OK") and page.contains("Saucer Showdown"), "is served")
@@ -150,19 +153,24 @@ func _run() -> void:
 	for p: Phone in [ann, bo]:
 		p.say({"t": "ready", "on": true})
 	await _frames(8)
-	_check(g.phones.countdown < 0, "it waits for everyone")
-	g._menu.show_page("phones")
 	cy.say({"t": "ready", "on": true})
-	await _frames(12)
-	_check(g.phones.countdown > 0 and ann.state["count"] == 5, "then counts down")
-	cy.say({"t": "ready", "on": false})
+	await _frames(20)
+	_check(not g.in_match and g._menu._local_ready.text == "3 / 3 ready", "ready only says so (%s)" % g._menu._local_ready.text)
+	g.pick_seat(1, 1)
 	await _frames(8)
-	_check(g.phones.countdown < 0, "unless someone takes it back")
-	cy.say({"t": "ready", "on": true})
-	for i in 400:
-		await _frames(1)
-		if g.in_match:
-			break
+	var tv: Dictionary = g._entry(1)
+	_check(g.lobby.size() == 4 and tv["team"] == 1, "Player 1 takes a seat at the TV")
+	bo.say({"t": "swap", "id": 1})
+	await _frames(8)
+	_check(tv["role"] == 1 and g._entry(int(bo.state["me"]))["wants"] == 1, "a phone can ask Player 1 to swap")
+	g.ask_swap(int(bo.state["me"]))
+	await _frames(8)
+	_check(tv["role"] == 0 and bo.me()["role"] == 1, "and they do when Player 1 agrees")
+	g.leave_seat()
+	await _frames(4)
+	bo.say({"t": "seat", "team": 1, "role": 0})
+	await _frames(8)
+	_check(g.start_local_match() == "", "Player 1 starts it, playing or not")
 	await _frames(8)
 	_check(g.in_match and g.humans.size() == 3 and g._menu.page() == "", "the match starts with three players")
 	var names: Array = g._view.labels.values()
@@ -210,13 +218,13 @@ func _run() -> void:
 	_check(not g.paused and g._menu.page() == "" and not bo.state["paused"], "another phone carries on")
 
 	print("dropping out")
-	var seat: Dictionary = g.humans[g.phones.key_of(int(bo.state["me"]))]
+	var seat: Dictionary = g.humans[g.seat_key(int(bo.state["me"]))]
 	bo.ws.close()
 	await _frames(12)
 	_check(g.humans.size() == 2 and g.notice.contains("Bo"), "a bot takes over (%s)" % g.notice)
 	bo.connect_to(port)
 	await _until(func() -> bool: return bo.state.has("me"))
-	_check(g.humans.get(g.phones.key_of(int(bo.state["me"]))) == seat and g.humans.size() == 3, "coming back gets the same seat")
+	_check(g.humans.get(g.seat_key(int(bo.state["me"]))) == seat and g.humans.size() == 3, "coming back gets the same seat")
 	bo.input = [127, 0, 0]
 	await _frames(8)
 	bo.quiet = true
@@ -242,14 +250,9 @@ func _run() -> void:
 
 	print("a keyboard beside the phones")
 	await _press(KEY_SPACE)
-	_check(g.humans.size() == 3, "can't join while that's off")
-	Settings.set_value("extra_players", true)
-	await _press(KEY_SPACE)
-	_check(g.humans.size() == 4 and "P1" in g._view.labels.values(), "joins with jump once it's on (%s)" % [g._view.labels.values()])
+	_check(g.humans.size() == 4 and "P1" in g._view.labels.values(), "joins with jump, since nobody started alone (%s)" % [g._view.labels.values()])
 	_check(g.voters().size() == 4, "and gets a vote")
-	g.humans.erase("1:kb1")
-	g._refresh_labels()
-	Settings.set_value("extra_players", false)
+	g.remove_player(1)
 
 	print("winning")
 	g.sim.winner = 0
@@ -273,7 +276,7 @@ func _run() -> void:
 	_check(g.in_match and g.map_wins == [0, 0] and g.humans.size() == 3, "all three get one")
 	g.end_match()
 	await _frames(8)
-	_check(ann.state["phase"] == "lobby" and g.phones != null and g._menu.page() == "phones", "ending it goes back to the seats")
+	_check(ann.state["phase"] == "lobby" and g.phones != null and g._menu.page() == "local", "ending it goes back to the lobby")
 	_check(g.lobby.size() == 3 and not ann.me()["ready"], "with everyone still there")
 
 	print("a full house")
@@ -297,7 +300,7 @@ func _run() -> void:
 	print("closing")
 	g.start_local(1)
 	await _frames(8)
-	_check(g.phones == null and g.humans.size() == 1 and g.lobby.is_empty(), "another kind of game sends the phones home")
+	_check(g.phones == null and g.humans.size() == 1 and g.lobby.size() == 1, "a new game sends the phones home")
 	_check(ann.ws.get_ready_state() != WebSocketPeer.STATE_OPEN, "and hangs up on them")
 	_check((await _fetch(port, "GET / HTTP/1.1\r\n\r\n")) == "", "nothing is listening any more")
 
@@ -313,7 +316,7 @@ const QR_MD5 := "982b2ea1a4737e54de03d617aeec2b6c"
 
 
 func _unit(p: Phone):
-	return g._unit_of(g.phones.key_of(int(p.state["me"])))
+	return g._unit_of(g.seat_key(int(p.state["me"])))
 
 
 func _join(name: String) -> Phone:

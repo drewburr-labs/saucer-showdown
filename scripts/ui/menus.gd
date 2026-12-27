@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Every screen outside the arena: home, local setup, playing with phones, play
-## online, the online lobby, the in-game menu, settings and how to play. Main decides what the game is
+## Every screen outside the arena: home, the local lobby, play online, the
+## online lobby, the in-game menu, settings and how to play. Main decides what the game is
 ## doing and this follows along: during a match the menus stay hidden until
 ## Esc or Start, while in a room they show the lobby, and otherwise the home screen.
 ## Bots play a match behind them.
@@ -22,11 +22,6 @@ const Qr = preload("res://scripts/phone/qr.gd")
 ## these puts it back on the page instead.
 const NAV_ACTIONS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept", "ui_focus_next", "ui_focus_prev"]
 
-## What each role does, by Main.OVERLORD / GREY.
-const ROLE_BLURBS := [
-	"Fly your team's saucer: shoot, beam up cows and teammates, claim Probe Stations.",
-	"Run and jump: carry cows to your silo, become a warrior, ride the tractor or herd the bull.",
-]
 ## What each bot difficulty means, by Bot.Skill.
 ## Each match length's name and what it means, by maps to win (Main.MATCH_LENGTHS).
 const LENGTH_NAMES := {1: "Single round", 2: "Best of 3", 3: "Best of 5"}
@@ -64,27 +59,26 @@ var _fps: Label
 
 var _version: Label
 var _update_btn: Button
-var _local_btns: Array[Button] = []
-var _local_greys := 1
-var _local_blurb: Label
-var _role_btns: Array[Button] = [] # local setup: play the Overlord or a Grey
-var _role_blurb: Label
-var _skill_btns: Array[Button] = [] # bot difficulty, on the local and lobby pages
-var _length_btns: Array[Button] = [] # match length, on the local and lobby pages
-var _objectives_btns: Array[Button] = [] # tractor, bull or both, on the local and lobby pages
-var _p2_btns: Array[Button] = [] # the "More players" toggles, on the local and lobby pages
+var _skill_btns: Array[Button] = [] # bot difficulty, on the match settings page
+var _length_btns: Array[Button] = [] # match length, there too
+var _objectives_btns: Array[Button] = [] # tractor, bull or both, there too
 var _qr: TextureRect
 var _qr_for := "" # the address _qr shows
 var _phone_url: Label
 var _phone_net_btn: Button # shows another of this machine's addresses
-var _phone_heads: Array[Label] = []
-var _phone_lists: Array[VBoxContainer] = []
-var _phone_summary: Label
-var _phone_note: Label
-var _phone_count: Label
-var _phone_extra: Button # whether keyboards and gamepads can join too
-var _phone_start: Button
-var _phone_sig := ""
+var _phones_off: Control # beside the local seats: the button that lets phones join
+var _phones_on: Control # or the code to scan
+var _phones_btn: Button
+var _phones_stop: Button
+var _local_heads: Array[Label] = []
+var _local_lists: Array[VBoxContainer] = []
+var _local_summary: Label
+var _local_note: Label
+var _local_ready: Label
+var _local_start: Button
+var _local_match_btn: Button
+var _local_back: Button
+var _local_sig := ""
 var _online_name: LineEdit
 var _code: LineEdit
 var _host_btn: Button
@@ -135,7 +129,6 @@ func _ready() -> void:
 
 	_build_home()
 	_build_local()
-	_build_phones()
 	_build_online()
 	_build_lobby()
 	_build_match()
@@ -226,8 +219,8 @@ func show_page(name: String) -> void:
 		"lobby":
 			_lobby_name.text = game.player_name
 			_lobby_sig = ""
-		"phones":
-			_phone_sig = ""
+		"local":
+			_local_sig = ""
 		"settings":
 			_settings.open()
 		"howto":
@@ -292,16 +285,16 @@ func _follow() -> void:
 	if game.in_match:
 		if _page not in ["", "pause"] and from_settings != "pause":
 			show_page("")
-		_after_room = "phones" if game.phones != null else ("local" if game.role == game.Role.OFFLINE else "online")
-	elif game.phones != null:
-		if _page not in ["phones", "match"]:
-			show_page("phones")
+		_after_room = "local" if game.role == game.Role.OFFLINE else "online"
+	elif game.local_lobby:
+		if _page not in ["local", "match"]:
+			show_page("local")
 	elif game.in_lobby:
 		if _page not in ["lobby", "match"] and from_settings != "lobby" \
 				or _page == "match" and game.role != game.Role.HOST:
 			show_page("lobby")
 		_after_room = "online"
-	elif _page in ["", "pause", "lobby", "match"] or from_settings in ["pause", "lobby"]:
+	elif _page in ["", "pause", "lobby", "match", "local"] or from_settings in ["pause", "lobby"]:
 		show_page("online" if game.role != game.Role.OFFLINE else _after_room)
 
 
@@ -313,9 +306,25 @@ func _name_button(event: InputEvent) -> void:
 		pad.button_index = Settings.Pads.button_at(pad.device, pad.button_index) as JoyButton
 
 
+## In the local lobby only Player 1 works the menus. Any other gamepad gets
+## itself a seat instead: true if this came from one.
+func _guest_pad(event: InputEvent) -> bool:
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return false
+	var device: String = game.pad_device(event.device)
+	if not game.is_guest(device):
+		return false
+	if _page == "local" and (_pad_pressed(event, JOY_BUTTON_A) or _pad_pressed(event, JOY_BUTTON_B)):
+		game.pad_in_lobby(device, _pad_pressed(event, JOY_BUTTON_A))
+	return true
+
+
 ## Gamepad extras that must come before the controls see the event.
 func _input(event: InputEvent) -> void:
 	if not is_open() and not _keyboard.is_open():
+		return
+	if _guest_pad(event):
+		get_viewport().set_input_as_handled()
 		return
 	game.menu_used(event)
 	if _keyboard.is_open():
@@ -383,19 +392,19 @@ func _escape() -> void:
 			_close_settings()
 		"howto":
 			_close_howto()
-		"local", "online", "phones":
+		"local", "online":
 			_back_home()
 		"match":
 			show_page(_match_from())
 
 
-## The page match settings belong to: the online lobby, or the phones' one.
+## The page match settings belong to: the online lobby, or the local one.
 func _match_from() -> String:
-	return "phones" if game.phones != null else "lobby"
+	return "local" if game.local_lobby else "lobby"
 
 
 func _back_home() -> void:
-	game.close_phones()
+	game.close_local()
 	if game.role != game.Role.OFFLINE:
 		game.leave()
 	_after_room = "home"
@@ -410,21 +419,9 @@ func _refresh() -> void:
 			_version.text = (up.version if up != null else "") + ("   ·   " + status if status != "" else "")
 			_refresh_update(up)
 		"local":
-			var who := "Up to %d can play: gamepads join with %s, keyboard 2 with %s." % [2 * (1 + _local_greys), _pad_join(), _p2_key()] \
-					if Settings.value("extra_players") else "Any keyboard or gamepad plays as you."
-			var r: int = Settings.value("role")
-			_local_blurb.text = "You're Player 1 on %s, as %s. %s %s %s" % [
-					Cfg.TEAM_NAMES[0], "the Overlord" if r == game.OVERLORD else "a Grey", who,
-					SKILL_BLURBS[game.bot_skill], LENGTH_BLURBS[game.maps_to_win]]
-			for i in _local_btns.size():
-				_local_btns[i].set_pressed_no_signal(game.TEAM_SIZES[i] == _local_greys)
-			for i in _role_btns.size():
-				_role_btns[i].set_pressed_no_signal(i == r)
-			_role_blurb.text = ROLE_BLURBS[r]
+			_refresh_local()
 		"online":
 			_refresh_online()
-		"phones":
-			_refresh_phones()
 		"lobby":
 			_refresh_lobby()
 		"match":
@@ -448,11 +445,10 @@ func _refresh() -> void:
 		b.disabled = not host
 		b.tooltip_text = OBJECTIVES_BLURBS[n] if host else "The host picks between the tractor and the bull."
 	var on: bool = Settings.value("extra_players")
-	for b in _p2_btns:
-		b.set_pressed_no_signal(on)
-		b.text = "More players: On" if on else "More players: Off"
-		b.tooltip_text = ("Gamepads join with %s, a second keyboard with %s. Click to turn off." % [_pad_join(), _p2_key()]) if on \
-				else "Only you play at this machine; every keyboard and gamepad controls you. Click to let friends here join, up to 8 players in a 4v4."
+	_lobby_p2.set_pressed_no_signal(on)
+	_lobby_p2.text = "More players: On" if on else "More players: Off"
+	_lobby_p2.tooltip_text = ("Gamepads join with %s, a second keyboard with %s. Click to turn off." % [_pad_join(), _p2_key()]) if on \
+			else "Only you play at this machine; every keyboard and gamepad controls you. Click to let friends here join, up to 8 players in a 4v4."
 	var show_toast: bool = game.notice_t > 0.0 and game.notice != ""
 	_toast.visible = show_toast
 	if show_toast:
@@ -494,13 +490,11 @@ func _build_home() -> void:
 	box.add_child(buttons)
 	var online := UI.big_button("Play online", func() -> void: show_page("online"))
 	buttons.add_child(online)
-	buttons.add_child(UI.big_button("Play local", func() -> void: show_page("local")))
-	buttons.add_child(UI.big_button("Play with phones", func() -> void:
-		var err: String = game.open_phones()
+	buttons.add_child(UI.big_button("Play local", func() -> void:
+		var err: String = game.open_local()
 		if err != "":
 			game._say(err)
-		else:
-			show_page("phones")))
+		show_page("local")))
 	buttons.add_child(UI.big_button("How to play", func() -> void: _open_howto("home")))
 	buttons.add_child(UI.big_button("Settings", func() -> void: _open_settings("home")))
 	buttons.add_child(UI.big_button("Quit", func() -> void: get_tree().quit()))
@@ -595,58 +589,257 @@ func _objectives_row() -> HBoxContainer:
 	return r
 
 
+## The local lobby: everyone's seats, with the code phones join by beside them.
+## Player 1 works this page; the rest pick seats on their own devices.
 func _build_local() -> void:
-	var box := _add_page("local", 560)
-	box.add_child(UI.title("PLAY LOCAL"))
-	box.add_child(UI.label("Team size", 15, UI.DIM))
-	var sizes := UI.row()
-	box.add_child(sizes)
-	for greys: int in [1, 2, 3]:
-		var b := UI.button(game.size_name(greys) if game != null else "%dv%d" % [greys + 1, greys + 1])
-		b.toggle_mode = true
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void: _local_greys = greys)
-		sizes.add_child(b)
-		_local_btns.append(b)
-	box.add_child(UI.label("Bot difficulty", 15, UI.DIM))
-	var skills := _skill_row()
-	for b in skills.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(skills)
-	box.add_child(UI.label("Match", 15, UI.DIM))
-	var lengths := _length_row()
-	for b in lengths.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(lengths)
-	box.add_child(UI.label("Tractor or bull", 15, UI.DIM))
-	var objectives := _objectives_row()
-	for b in objectives.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(objectives)
-	box.add_child(UI.label("You play", 15, UI.DIM))
-	var roles := UI.row()
-	box.add_child(roles)
-	for r in 2:
-		var b := _role_button(r, 0)
-		b.toggle_mode = true
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 52
-		b.pressed.connect(func() -> void: Settings.set_value("role", r))
-		roles.add_child(b)
-		_role_btns.append(b)
-	_role_blurb = UI.label("", 15, UI.DIM, true)
-	box.add_child(_role_blurb)
-	_local_blurb = UI.label("", 16, UI.DIM, true)
-	box.add_child(_local_blurb)
+	var box := _add_page("local", 1080)
+	var top := UI.row(24)
+	box.add_child(top)
+	var title := UI.title("PLAY LOCAL")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top.add_child(title)
+	_local_summary = UI.title("", 22, Color.WHITE)
+	_local_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(_local_summary)
+	_local_match_btn = UI.button("Match settings", func() -> void: show_page("match"))
+	top.add_child(_local_match_btn)
+
+	var middle := UI.row(20)
+	box.add_child(middle)
+	var side := UI.column(0)
+	side.custom_minimum_size = Vector2(230, 330)
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	middle.add_child(side)
+	var off := UI.column(10)
+	_phones_off = off
+	side.add_child(off)
+	_phones_btn = UI.button("Let phones join", _let_phones.bind(true))
+	_phones_btn.custom_minimum_size.y = 54
+	off.add_child(_phones_btn)
+	var why := UI.label("Friends scan a code and play with their phone as the controller.", 15, UI.DIM, true)
+	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	off.add_child(why)
+	var on := UI.column(5)
+	_phones_on = on
+	side.add_child(on)
+	_qr = TextureRect.new()
+	_qr.custom_minimum_size = Vector2(212, 212)
+	_qr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_qr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_qr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	on.add_child(_qr)
+	for l: Array in [["Scan to join, or open", 14, UI.DIM], ["", 19, UI.GOLD]]:
+		var label := UI.label(l[0], l[1], l[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		on.add_child(label)
+		_phone_url = label
+	_phone_net_btn = UI.button("", func() -> void: game.phones.next_address())
+	_phones_stop = UI.button("Stop phones joining", _let_phones.bind(false))
+	for b: Button in [_phone_net_btn, _phones_stop]:
+		b.add_theme_font_size_override("font_size", 14)
+		on.add_child(b)
+	var teams := UI.row(16)
+	teams.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.add_child(teams)
+	for team in 2:
+		_add_team(teams, team, _local_heads, _local_lists)
+
+	_local_note = UI.label("", 15, UI.GOLD, true)
+	_local_note.custom_minimum_size.y = 42 # two lines, so the page doesn't jump
+	box.add_child(_local_note)
+
 	var bottom := UI.row()
 	box.add_child(bottom)
-	var back := UI.button("Back", _back_home)
-	bottom.add_child(back)
-	bottom.add_child(_p2_toggle())
-	var start := UI.big_button("Start match", func() -> void: game.start_local(_local_greys))
-	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(start)
-	_first["local"] = start
+	_local_back = UI.button("Back", _back_home)
+	bottom.add_child(_local_back)
+	_local_ready = UI.label("", 16, UI.DIM)
+	_local_ready.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_local_ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_local_ready.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bottom.add_child(_local_ready)
+	_local_start = UI.big_button("Start match", func() -> void:
+		var err: String = game.start_local_match()
+		if err != "":
+			game._say(err))
+	_local_start.custom_minimum_size = Vector2(240, 54)
+	bottom.add_child(_local_start)
+	_first["local"] = _local_start
+
+
+## Let phones into local games or stop them, now and next time.
+func _let_phones(on: bool) -> void:
+	var err := ""
+	if on:
+		err = game.open_phones()
+	else:
+		game.close_phones()
+	if err != "":
+		game._say(err)
+		return
+	Settings.set_value("phones", on)
+	_refresh_local()
+	(_phones_stop if on else _phones_btn).grab_focus()
+
+
+func _refresh_local() -> void:
+	if not game.local_lobby:
+		return
+	var p = game.phones
+	_phones_off.visible = p == null
+	_phones_on.visible = p != null
+	if p != null:
+		if _qr_for != p.url():
+			_qr_for = p.url()
+			_qr.texture = Qr.texture(_qr_for)
+			_phone_url.text = p.host()
+		_phone_net_btn.visible = p.address_count() > 1
+		_phone_net_btn.text = "Won't load? Try address %d of %d" % [(p.address + 1) % p.address_count() + 1, p.address_count()]
+	_local_summary.text = "%s  ·  %s bots  ·  %s" % [game.size_name(game.greys_per_team),
+			Bot.SKILL_NAMES[game.bot_skill], LENGTH_NAMES[game.maps_to_win]]
+	_local_note.text = _join_note()
+
+	var others := 0
+	var ready := 0
+	var here := []
+	for e: Dictionary in game.lobby:
+		here.append(game.here(e["id"]))
+		if e["id"] != game.LOCAL and game.device_name(e["id"]) != "keyboard": # (which has no key to say so)
+			others += 1
+			ready += int(e["ready"])
+	_local_ready.text = "" if others == 0 else "%d / %d ready" % [ready, others]
+
+	var sig := "%s|%s|%d" % [str(game.lobby), str(here), game.greys_per_team]
+	if sig == _local_sig:
+		return
+	_local_sig = sig
+	# Players come and go while Player 1 is on a seat button, and rebuilding
+	# frees it: put focus back on the same row, or failing that, nearby.
+	var at := Vector2i(-1, -1)
+	var owner := get_viewport().gui_get_focus_owner()
+	for team in 2:
+		if owner != null and owner.get_parent() == _local_lists[team]:
+			at = Vector2i(team, owner.get_index())
+	for team in 2:
+		var per_team: int = 1 + game.greys_per_team
+		_local_heads[team].text = "%d / %d" % [game.team_count(team), per_team]
+		var list := _local_lists[team]
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		for r: int in [game.OVERLORD, game.GREY]:
+			var shown := 0
+			for e: Dictionary in game.lobby:
+				if e["team"] == team and e["role"] == r:
+					list.add_child(_local_row(e))
+					shown += 1
+			for k in range(shown, game.seats_for(r)):
+				list.add_child(_open_seat(team, r))
+	_link_local()
+	if at.x >= 0:
+		var c: Control = _local_lists[at.x].get_child(mini(at.y, _local_lists[at.x].get_child_count() - 1))
+		(c if _usable(c) else _local_start).grab_focus()
+
+
+## How the others join and, once some have, how they pick seats.
+func _join_note() -> String:
+	var halves := PackedStringArray()
+	for d: String in ["kb1", "kb2"]:
+		if game.is_guest(d):
+			halves.append(d)
+	var pads := false
+	var keys := false
+	for e: Dictionary in game.lobby:
+		if e["id"] >= game.DEVICE_ID:
+			var kb: bool = e["id"] - game.DEVICE_ID == 1 or halves.size() == 2 and e["id"] - game.DEVICE_ID == game.guest_place("kb1")
+			keys = keys or kb
+			pads = pads or not kb
+	var pad: String = Settings.Pads.all_names(JOY_BUTTON_A)
+	var key := func(d: String, action: String) -> String: return Settings.key_names(d, [Settings.keys(d, action)[0]])
+	var parts := PackedStringArray()
+	parts.append("Gamepads: the stick picks a seat, %s is ready, %s leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
+			else "Press %s on another gamepad to join." % pad)
+	for d in halves:
+		var which := "Second keyboard player" if halves.size() == 1 else ("Keyboard, left side" if d == "kb1" else "Right side")
+		parts.append(("%s: %s tries the next seat, %s leaves." if keys else "%s: %s to join, %s to leave.") % [
+				which, key.call(d, "action"), key.call(d, "beam")])
+	if game.my_entry().is_empty():
+		parts.insert(0, "You're not playing: take a seat to join in.")
+	return "  ".join(parts)
+
+
+## Player 1's row gives up the seat; a phone's asks to swap. Other gamepads and
+## keyboards have no way to answer, so theirs isn't a button.
+func _local_row(e: Dictionary) -> Control:
+	var team: int = e["team"]
+	var mine: bool = e["id"] == game.LOCAL
+	var phone: bool = game.is_phone(game.seat_key(e["id"]))
+	var asked: bool = game.my_entry().get("wants", 0) == e["id"]
+	var wants_mine: bool = e["wants"] == game.LOCAL
+	var can_swap: bool = phone and not game.my_entry().is_empty() and game.here(e["id"])
+	var r: Control = Button.new() if mine or can_swap else PanelContainer.new()
+	for state: String in (["normal", "hover", "pressed"] if r is Button else ["panel"]):
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.28 if mine or state == "hover" else 0.18)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		if wants_mine or asked:
+			sb.border_color = Color(UI.GOLD, 0.6)
+			sb.set_border_width_all(2)
+		r.add_theme_stylebox_override(state, sb)
+	r.custom_minimum_size = Vector2(0, SEAT_H)
+	var h := UI.row(8)
+	r.add_child(h)
+	var hint := ""
+	if r is Button:
+		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 12
+		h.offset_right = -12
+		hint = "Leave ›" if mine else ("asked · Cancel ›" if asked else "Swap ›")
+		if mine:
+			r.tooltip_text = "Give up your seat; a bot plays it unless someone takes it"
+			r.pressed.connect(func() -> void: game.leave_seat())
+		else:
+			r.tooltip_text = "%s wants your seat" % e["name"] if wants_mine else "Ask %s to swap seats with you" % e["name"]
+			r.pressed.connect(func() -> void:
+				var err: String = game.ask_swap(0 if asked else e["id"])
+				if err != "":
+					game._say(err))
+	h.add_child(_role_icon(e["role"], team))
+	var n := UI.label(e["name"], 18, UI.GOLD if mine else Color.WHITE)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.clip_text = true
+	h.add_child(n)
+	if e["ready"]:
+		h.add_child(UI.label("READY", 14, READY_GREEN))
+	else:
+		h.add_child(UI.label("reconnecting…" if not game.here(e["id"]) else ("wants your seat" if wants_mine else game.device_name(e["id"])), 14, UI.DIM))
+	if hint != "":
+		h.add_child(UI.label(hint, 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
+	for c in [h] + h.get_children():
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## As _link_seats() does for the online lobby: rows that aren't buttons would
+## throw off Godot's guess at what's next to what.
+func _link_local() -> void:
+	for team in 2:
+		var seats := _local_lists[team].get_children().filter(func(c: Node) -> bool: return c is Button)
+		for i in seats.size():
+			var b: Button = seats[i]
+			var up: Control = seats[i - 1] if i > 0 else _local_match_btn
+			var down: Control = seats[i + 1] if i + 1 < seats.size() else ([_local_back, _local_start][team] as Control)
+			b.focus_neighbor_top = b.get_path_to(up)
+			b.focus_neighbor_bottom = b.get_path_to(down)
+		if not seats.is_empty():
+			if team == 1:
+				_local_start.focus_neighbor_top = _local_start.get_path_to(seats.back())
+				_local_match_btn.focus_neighbor_bottom = _local_match_btn.get_path_to(seats.front())
+			else:
+				for b: Button in [_phones_btn, _phone_net_btn, _phones_stop]:
+					b.focus_neighbor_right = b.get_path_to(seats.front())
 
 
 func _build_online() -> void:
@@ -814,147 +1007,6 @@ func _add_team(teams: HBoxContainer, team: int, heads: Array[Label], lists: Arra
 	list.custom_minimum_size = Vector2(0, 4 * SEAT_H + 3 * 6)
 	col.add_child(list)
 	lists.append(list)
-
-
-## Where phones join: the code to scan, and who has which seat. Seats are
-## picked on the phones; nothing in the lists here takes focus.
-func _build_phones() -> void:
-	var box := _add_page("phones", 1080)
-	var top := UI.row(24)
-	box.add_child(top)
-	var title := UI.title("PLAY WITH PHONES")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	top.add_child(title)
-	_phone_summary = UI.title("", 22, Color.WHITE)
-	_phone_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	top.add_child(_phone_summary)
-
-	var middle := UI.row(20)
-	box.add_child(middle)
-	var scan := UI.column(6)
-	scan.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	middle.add_child(scan)
-	_qr = TextureRect.new()
-	_qr.custom_minimum_size = Vector2(230, 230)
-	_qr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_qr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_qr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	scan.add_child(_qr)
-	for l: Array in [["Scan to join, or open", 15, UI.DIM], ["", 20, UI.GOLD]]:
-		var label := UI.label(l[0], l[1], l[2])
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		scan.add_child(label)
-		_phone_url = label
-	_phone_net_btn = UI.button("", func() -> void: game.phones.next_address())
-	_phone_net_btn.add_theme_font_size_override("font_size", 14)
-	scan.add_child(_phone_net_btn)
-	var teams := UI.row(16)
-	teams.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle.add_child(teams)
-	for team in 2:
-		_add_team(teams, team, _phone_heads, _phone_lists)
-
-	_phone_note = UI.label("", 15, UI.GOLD, true)
-	box.add_child(_phone_note)
-
-	var bottom := UI.row()
-	box.add_child(bottom)
-	bottom.add_child(UI.button("Back", _back_home))
-	bottom.add_child(UI.button("Match settings", func() -> void: show_page("match")))
-	_phone_extra = UI.button("")
-	_phone_extra.toggle_mode = true
-	_phone_extra.custom_minimum_size.x = 260
-	_phone_extra.toggled.connect(func(on: bool) -> void: Settings.set_value("extra_players", on))
-	bottom.add_child(_phone_extra)
-	_phone_count = UI.label("", 16, UI.DIM)
-	_phone_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_phone_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_phone_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(_phone_count)
-	_phone_start = UI.big_button("Start match", func() -> void:
-		var err: String = game.start_phones()
-		if err != "":
-			game._say(err))
-	_phone_start.custom_minimum_size = Vector2(240, 54)
-	bottom.add_child(_phone_start)
-	_first["phones"] = _phone_start
-
-
-func _refresh_phones() -> void:
-	var p = game.phones
-	if p == null:
-		return
-	if _qr_for != p.url():
-		_qr_for = p.url()
-		_qr.texture = Qr.texture(_qr_for)
-		_phone_url.text = p.host()
-	_phone_net_btn.visible = p.address_count() > 1
-	_phone_net_btn.text = "Won't load? Try address %d of %d" % [(p.address + 1) % p.address_count() + 1, p.address_count()]
-	_phone_summary.text = "%s  ·  %s bots  ·  %s" % [game.size_name(game.greys_per_team),
-			Bot.SKILL_NAMES[game.bot_skill], LENGTH_NAMES[game.maps_to_win]]
-	var on: bool = Settings.value("extra_players")
-	_phone_extra.set_pressed_no_signal(on)
-	_phone_extra.text = "Keyboard and gamepads: %s" % ("On" if on else "Off")
-	_phone_note.text = "Phones need to be on the same Wi-Fi as this screen. Everyone picks a seat on their phone, and bots play the rest."
-	if on:
-		_phone_note.text += " Once the match starts, gamepads join with %s, keyboards with %s or %s." % [
-				_pad_join(), Settings.key_names("kb1", [Settings.keys("kb1", "jump")[0]]), _p2_key()]
-	var n: int = p.count()
-	var ready := 0
-	for e: Dictionary in game.lobby:
-		if e["ready"]:
-			ready += 1
-	if p.countdown >= 0:
-		_phone_count.text = "Starting in %d…" % maxi(1, ceili(p.countdown / 60.0))
-	else:
-		_phone_count.text = "Waiting for phones" if n == 0 else "%d / %d ready" % [ready, n]
-
-	var here := []
-	for e: Dictionary in game.lobby:
-		here.append(p.here(e["id"]))
-	var sig := "%s|%s|%d" % [str(game.lobby), str(here), game.greys_per_team]
-	if sig == _phone_sig:
-		return
-	_phone_sig = sig
-	for team in 2:
-		var per_team: int = 1 + game.greys_per_team
-		_phone_heads[team].text = "%d / %d" % [game.team_count(team), per_team]
-		var list := _phone_lists[team]
-		for child in list.get_children():
-			list.remove_child(child)
-			child.queue_free()
-		for r: int in [game.OVERLORD, game.GREY]:
-			var shown := 0
-			for e: Dictionary in game.lobby:
-				if e["team"] == team and e["role"] == r:
-					list.add_child(_phone_row(team, r, e["name"], "READY" if e["ready"] else ("" if p.here(e["id"]) else "reconnecting…")))
-					shown += 1
-			for k in range(shown, game.seats_for(r)):
-				list.add_child(_phone_row(team, r, "", "bot"))
-
-
-func _phone_row(team: int, r: int, name: String, state: String) -> Control:
-	var row := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.2) if name != "" else Color(1, 1, 1, 0.03)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	row.add_theme_stylebox_override("panel", sb)
-	row.custom_minimum_size = Vector2(0, SEAT_H)
-	var h := UI.row(8)
-	row.add_child(h)
-	h.add_child(_role_icon(r, team))
-	var tag := UI.label(game.ROLE_NAMES[r].to_upper(), 13, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
-	tag.custom_minimum_size.x = 74
-	h.add_child(tag)
-	var n := UI.label(name, 18)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.clip_text = true
-	h.add_child(n)
-	h.add_child(UI.label(state, 14, READY_GREEN if state == "READY" else UI.DIM))
-	return row
 
 
 func _copy_room_code() -> void:
@@ -1148,7 +1200,6 @@ func _p2_toggle() -> Button:
 	b.toggle_mode = true
 	b.custom_minimum_size.x = 190
 	b.toggled.connect(func(on: bool) -> void: Settings.set_value("extra_players", on))
-	_p2_btns.append(b)
 	return b
 
 
@@ -1288,11 +1339,7 @@ func _build_pause() -> void:
 		_pause_btns[key] = b
 	add.call("resume", "Resume", _resume)
 	add.call("restart", "Restart match", func() -> void:
-		if game.phones == null:
-			game.start_local(game.greys_per_team)
-			show_page("")
-			return
-		var err: String = game.start_phones()
+		var err: String = game.start_local_match()
 		if err != "":
 			game._say(err)
 		else:
@@ -1303,12 +1350,12 @@ func _build_pause() -> void:
 	add.call("howto", "How to play", func() -> void: _open_howto("pause"))
 	add.call("settings", "Settings", func() -> void: _open_settings("pause"))
 	add.call("lobby", "End match · back to lobby", func() -> void: game.end_match())
-	add.call("setup", "Back to setup", func() -> void: game.end_match())
+	add.call("setup", "End match · back to lobby", func() -> void: game.end_match())
 	add.call("leave", "Leave room", func() -> void:
 		_after_room = "online"
 		game.leave())
 	add.call("home", "Quit to home screen", func() -> void:
-		game.close_phones()
+		game.close_local()
 		_after_room = "home"
 		if game.role == game.Role.OFFLINE:
 			game.end_match()
