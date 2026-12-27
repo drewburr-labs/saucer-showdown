@@ -38,7 +38,7 @@ func _run() -> void:
 
 	print("defaults")
 	_check(Settings.key_names("pad", Settings.keys("pad", "action")) == "B / RT", "fire is B / RT")
-	_check(Settings.key_names("pad", Settings.keys("pad", "beam")) == "X / RB", "beam is X / RB")
+	_check(Settings.key_names("pad", Settings.keys("pad", "beam")) == "X / LT", "beam is X / LT")
 	_check(Settings.key_names("kb1", Settings.keys("kb1", "jump")) == "Space / W", "keyboard names unchanged")
 
 	print("a gamepad reads through its bindings")
@@ -222,6 +222,16 @@ func _eight_pads() -> void:
 	Pads.fake[2] = ["Nintendo Switch Joy-Con (L)", {"vendor_id": "1406", "product_id": "8198"}]
 	_check(Pads.kind(2) == Pads.Kind.JOYCON_L and Pads.button_at(2, JOY_BUTTON_B) == JOY_BUTTON_B, "a left one goes by position")
 	_check(Pads.button_at(1, JOY_BUTTON_A) == JOY_BUTTON_A, "an SNES pad's A isn't swapped twice")
+	input = LocalInput.new()
+	for id: int in [0, 2]:
+		var on: String = Pads.KIND_NAMES[Pads.kind(id)]
+		_check(_does(input, id, JOY_BUTTON_RIGHT_SHOULDER) == ["action"], "SR fires, and only that, on a " + on)
+		_check(_does(input, id, JOY_BUTTON_LEFT_SHOULDER) == ["beam"], "SL beams, and only that, on a " + on)
+		_check(Pads.button_name(Pads.RT, Pads.kind(id)) == "SR" and Pads.button_name(Pads.LT, Pads.kind(id)) == "SL", "and they're named so")
+	_check(_does(input, 1, JOY_BUTTON_RIGHT_SHOULDER) == [], "a pad with triggers keeps its shoulders out of it")
+	Settings.set_keys("pad", "jump", [JOY_BUTTON_RIGHT_SHOULDER])
+	_check(_does(input, 0, JOY_BUTTON_RIGHT_SHOULDER) == ["jump"], "SR bound to jump only jumps")
+	Settings.reset_keys()
 	Pads.fake.clear()
 
 	print("the right stick aims, and holds while the thumb moves to fire")
@@ -247,6 +257,15 @@ func _eight_pads() -> void:
 		input.poll()
 	_check(input.state("pad0")["aim"] == Vector2.ZERO, "and the aim lets go in the end")
 	Pads.fake.clear()
+
+
+## Which of jump, action and beam holding button `b` on pad `id` does.
+func _does(input: LocalInput, id: int, b: JoyButton) -> Array:
+	_button_on(id, b, true)
+	input.poll()
+	var s := input.state(input.pad_device(id))
+	_button_on(id, b, false)
+	return ["jump", "action", "beam"].filter(func(k: String) -> bool: return s[k])
 
 
 func _button_on(id: int, b: JoyButton, down: bool) -> void:

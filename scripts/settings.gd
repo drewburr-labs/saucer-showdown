@@ -68,7 +68,7 @@ const DEFAULT_KEYS := {
 		"left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN],
 		"jump": [JOY_BUTTON_A], "action": [JOY_BUTTON_B, PAD_RT],
-		"beam": [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER],
+		"beam": [JOY_BUTTON_X, PAD_LT],
 	},
 }
 

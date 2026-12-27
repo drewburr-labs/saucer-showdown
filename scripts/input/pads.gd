@@ -43,12 +43,12 @@ const SWITCH_NAMES := {
 ## they are.
 const JOYCON_L_NAMES := {
 	JOY_BUTTON_A: "Bottom", JOY_BUTTON_B: "Right", JOY_BUTTON_X: "Left", JOY_BUTTON_Y: "Top",
-	JOY_BUTTON_START: "Minus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR",
+	JOY_BUTTON_START: "Minus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR", LT: "SL", RT: "SR",
 }
 ## The right one's have letters. Sideways, A is at the bottom, X on the right,
 ## B on the left and Y at the top, so button_at() trades B and X.
 const JOYCON_R_NAMES := {
-	JOY_BUTTON_START: "Plus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR",
+	JOY_BUTTON_START: "Plus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR", LT: "SL", RT: "SR",
 }
 
 ## The kind of the pad last used in the menus, whose names the menus show.
@@ -82,6 +82,15 @@ static func button_at(id: int, code: int) -> int:
 	if int(about.get("vendor_id", 0)) == VENDOR_NINTENDO and not int(about.get("product_id", 0)) in AB_BY_POSITION:
 		return code
 	return JOY_BUTTON_B if code == JOY_BUTTON_A else JOY_BUTTON_A
+
+
+## The button that stands in for trigger `code` (LT or RT) on pad `id`, or -1.
+## A single Joy-Con has no triggers: its SL and SR, which Godot reports as the
+## shoulders, are all there is up there.
+static func trigger_button(id: int, code: int) -> int:
+	if not kind(id) in [Kind.JOYCON_L, Kind.JOYCON_R]:
+		return -1
+	return JOY_BUTTON_LEFT_SHOULDER if code == LT else JOY_BUTTON_RIGHT_SHOULDER
 
 
 static func kind(id: int) -> int:

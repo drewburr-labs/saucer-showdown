@@ -272,8 +272,19 @@ func _held(id: int, action: String) -> bool:
 
 func _button_held(id: int, b: int) -> bool:
 	if b == Settings.PAD_LT or b == Settings.PAD_RT:
+		var instead := Pads.trigger_button(id, b)
+		if instead >= 0: # unless the player gave that button a job of its own
+			return not _bound(instead) and Input.is_joy_button_pressed(id, instead)
 		return Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT if b == Settings.PAD_LT else JOY_AXIS_TRIGGER_RIGHT) > 0.5
 	return Input.is_joy_button_pressed(id, Pads.button_at(id, b))
+
+
+## Whether any action is bound to gamepad button `b` in Settings.
+func _bound(b: int) -> bool:
+	for action: String in Settings.DEFAULT_KEYS["pad"]:
+		if Settings.keys("pad", action).has(b):
+			return true
+	return false
 
 
 func _any(keys: Array) -> bool:
