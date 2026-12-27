@@ -51,10 +51,13 @@ func _init() -> void:
 	var lin := Updater.pick_asset(assets, "linux")
 	_check(lin.get("url") == "https://example.test/l.zip" and lin.get("sha256") == "", "linux asset without a digest")
 	_check(Updater.pick_asset(assets, "macos").is_empty(), "no macOS asset")
+	assets.append({"name": "saucer-showdown-v0.2.0-macos.zip", "browser_download_url": "https://example.test/m.zip", "size": 30})
+	_check(Updater.pick_asset(assets, "macos").get("url") == "https://example.test/m.zip", "macOS asset")
 	_check(Updater.pick_asset([], "linux").is_empty(), "empty release")
 
 	_test_retry()
 	_test_pending()
+	_test_bundle()
 
 	_check(Updater.quote_cmd_args(PackedStringArray(["--headless", "--", "--relay=1.2.3.4"])) \
 			== " \"--headless\" \"--\" \"--relay=1.2.3.4\"", "relaunch arguments are quoted for cmd")
@@ -128,6 +131,49 @@ func _test_pending() -> void:
 	up._on_checked(HTTPRequest.RESULT_SUCCESS, 200, feed)
 	_check(up.state == Updater.State.AVAILABLE, "without a mark the update is just offered")
 	up.free()
+
+
+## A Mac app is swapped whole: nothing of the old one is left, the player's name
+## for it stays, and a bad download leaves the old one alone.
+func _test_bundle() -> void:
+	_check(Updater.bundle_of("/Applications/My Game.app/Contents/MacOS/Saucer Showdown") == "/Applications/My Game.app", "the .app an executable is in")
+	_check(Updater.bundle_of("/usr/games/saucer-showdown") == "", "an executable outside an .app")
+
+	var root := ProjectSettings.globalize_path("user://test_bundle_%d" % OS.get_process_id())
+	var app := root.path_join("My Game.app")
+	var exe := app.path_join("Contents/MacOS/Saucer Showdown")
+	var stale := app.path_join("Contents/Resources/stale.txt")
+	for file: String in [exe, stale]:
+		DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+		_write(file, "old")
+
+	var zip := root.path_join("bad.zip")
+	_zip(zip, {"readme.txt": "no app"})
+	_check(Updater.swap_bundle(zip, app) != "", "a zip with no app in it is refused")
+	_check(FileAccess.get_file_as_string(exe) == "old", "and the old app stays")
+
+	zip = root.path_join("good.zip")
+	_zip(zip, {
+		"Saucer Showdown.app/Contents/MacOS/Saucer Showdown": "new",
+		"Saucer Showdown.app/Contents/Resources/Saucer Showdown.pck": "data",
+	})
+	_check(Updater.swap_bundle(zip, app) == "", "a good zip installs")
+	_check(FileAccess.get_file_as_string(exe) == "new", "the new app is in place, under the old name")
+	_check(not FileAccess.file_exists(stale), "nothing of the old app is left inside it")
+	if OS.get_name() != "Windows":
+		_check(FileAccess.get_unix_permissions(exe) == Updater.EXEC_PERMISSIONS, "it can be run")
+	_check(not DirAccess.dir_exists_absolute(root.path_join(Updater.BUNDLE_STAGING)), "the scratch folder is gone")
+	Updater._remove_tree(root)
+
+
+func _zip(path: String, files: Dictionary) -> void:
+	var z := ZIPPacker.new()
+	z.open(path)
+	for file: String in files:
+		z.start_file(file)
+		z.write_file(str(files[file]).to_utf8_buffer())
+		z.close_file()
+	z.close()
 
 
 func _write(path: String, text: String) -> void:

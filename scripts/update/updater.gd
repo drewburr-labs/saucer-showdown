@@ -16,6 +16,8 @@ const NOTE_MS := 5000
 ## Pressing the update button within this long of a failure leaves the failure
 ## up rather than asking again.
 const RETRY_MS := 1000
+## macOS: the scratch folder beside the game's .app that a new one is unpacked in.
+const BUNDLE_STAGING := ".saucer-showdown-update"
 ## Windows: how many times the swap script tries to copy the new build over
 ## the old one, a second apart. The old .exe can stay locked for a while after
 ## the game quits (antivirus scans it, especially in Downloads).
@@ -101,6 +103,10 @@ func install() -> void:
 		return
 	if _asset.is_empty():
 		_fail("no %s build in release %s" % [platform(), latest])
+		return
+	if platform() == "macos" and OS.get_executable_path().contains("/AppTranslocation/"):
+		# macOS runs a downloaded app from a read-only copy until it's moved.
+		_fail("move the game to your Applications folder first")
 		return
 	if not _can_write(_install_dir()):
 		_fail("can't write to the game folder")
@@ -192,7 +198,15 @@ static func platform() -> String:
 			return "windows"
 		"Linux":
 			return "linux"
+		"macOS":
+			return "macos"
 	return ""
+
+
+## The .app folder that `exe` runs from; empty if it isn't inside one.
+static func bundle_of(exe: String) -> String:
+	var bundle := exe.get_base_dir().get_base_dir().get_base_dir()
+	return bundle if bundle.ends_with(".app") and exe.get_base_dir() == bundle + "/Contents/MacOS" else ""
 
 
 ## [major, minor, patch, pre-release] for tags like "v1.2.3" or "1.2.3-beta1";
@@ -306,15 +320,25 @@ func _on_downloaded(result: int, code: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var exe := OS.get_executable_path()
-	var err := _install_windows(exe) if platform() == "windows" else _install_in_place(exe)
-	DirAccess.remove_absolute(_zip_path())
-	if err != "":
-		_fail(err)
-		return
+	# Written first: on macOS the new build is up, and has looked for this,
+	# before the call that starts it returns.
 	var f := FileAccess.open(_pending_path(), FileAccess.WRITE)
 	if f != null:
 		f.store_string(latest)
 		f.close()
+	var err := ""
+	match platform():
+		"windows":
+			err = _install_windows(exe)
+		"macos":
+			err = _install_macos(exe)
+		_:
+			err = _install_in_place(exe)
+	DirAccess.remove_absolute(_zip_path())
+	if err != "":
+		DirAccess.remove_absolute(_pending_path())
+		_fail(err)
+		return
 	get_tree().quit()
 
 
@@ -336,12 +360,56 @@ func _fail(why: String) -> void:
 ## Linux lets a running program's file be replaced, so unpack straight over
 ## the install and start the new build.
 func _install_in_place(exe: String) -> String:
-	var err := _unpack(_zip_path(), exe.get_base_dir(), exe.get_file())
+	var err := _unpack(_zip_path(), exe.get_base_dir(), exe.get_file(), platform())
 	if err != "":
 		return err
 	if OS.create_process(exe, relaunch_args()) < 0:
 		return "installed, but couldn't restart; start the game again"
 	return ""
+
+
+## A Mac app is a folder, signed as a whole, so the new one takes its place
+## whole. macOS lets a running app's folder be moved.
+func _install_macos(exe: String) -> String:
+	var bundle := bundle_of(exe)
+	if bundle == "":
+		return "the game isn't running from its .app"
+	var err := swap_bundle(_zip_path(), bundle)
+	if err != "":
+		return err
+	# Opened as an app, the way Finder does. A headless run never tells macOS
+	# that it finished launching, so that one has to be started directly.
+	var target := exe if DisplayServer.get_name() == "headless" else bundle
+	if not FileAccess.file_exists(exe):
+		target = bundle # the new build's executable has another name
+	if OS.create_process(target, relaunch_args()) < 0:
+		return "installed, but couldn't restart; start the game again"
+	return ""
+
+
+## Replace the `bundle` folder with the .app in `zip_path`, keeping the name
+## the player gave it. The old one is put back if the new one can't take over.
+static func swap_bundle(zip_path: String, bundle: String) -> String:
+	var staging := bundle.get_base_dir().path_join(BUNDLE_STAGING)
+	_remove_tree(staging)
+	var err := _unpack(zip_path, staging, "", "macos")
+	var fresh := ""
+	if err == "":
+		for dir in DirAccess.get_directories_at(staging):
+			if dir.ends_with(".app"):
+				fresh = staging.path_join(dir)
+		if fresh == "":
+			err = "the download has no app in it"
+	if err == "":
+		var old := staging.path_join("old")
+		if DirAccess.rename_absolute(bundle, old) != OK:
+			err = "couldn't replace %s" % bundle.get_file()
+		elif DirAccess.rename_absolute(fresh, bundle) != OK:
+			DirAccess.rename_absolute(old, bundle)
+			err = "couldn't replace %s" % bundle.get_file()
+	if DirAccess.dir_exists_absolute(bundle): # else the old one is still in there
+		_remove_tree(staging)
+	return err
 
 
 ## Windows locks a running .exe, so unpack next to the save data and leave a
@@ -356,7 +424,7 @@ func _install_windows(exe: String) -> String:
 		if path.contains("%"):
 			return "the game is in a folder with % in its name"
 	_remove_tree(staged)
-	var err := _unpack(_zip_path(), staged, exe.get_file())
+	var err := _unpack(_zip_path(), staged, exe.get_file(), platform())
 	if err != "":
 		return err
 	var lines := [
@@ -395,8 +463,9 @@ func _install_windows(exe: String) -> String:
 
 
 ## Unpack `zip_path` into `dest`. The game's executable is written under
-## `exe_name`, so an install whose .exe was renamed keeps its name.
-func _unpack(zip_path: String, dest: String, exe_name: String) -> String:
+## `exe_name`, so an install whose .exe was renamed keeps its name (except on
+## macOS, where the name inside the .app has to stay as it is).
+static func _unpack(zip_path: String, dest: String, exe_name: String, plat: String) -> String:
 	var zip := ZIPReader.new()
 	if zip.open(zip_path) != OK:
 		return "couldn't open the download"
@@ -405,8 +474,9 @@ func _unpack(zip_path: String, dest: String, exe_name: String) -> String:
 			continue
 		if entry.is_absolute_path() or entry.contains("..") or entry.contains("\\"):
 			return "the download has an unsafe path"
-		var is_exe: bool = entry == EXE_NAMES[platform()]
-		var target := dest.path_join(exe_name if is_exe else entry)
+		var is_exe: bool = entry.get_base_dir().ends_with(".app/Contents/MacOS") if plat == "macos" \
+				else entry == EXE_NAMES[plat]
+		var target := dest.path_join(exe_name if is_exe and plat != "macos" else entry)
 		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 		var tmp := target + ".new"
 		var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -414,7 +484,7 @@ func _unpack(zip_path: String, dest: String, exe_name: String) -> String:
 			return "couldn't write %s" % target.get_file()
 		f.store_buffer(zip.read_file(entry))
 		f.close()
-		if is_exe and platform() == "linux":
+		if is_exe and plat != "windows":
 			FileAccess.set_unix_permissions(tmp, EXEC_PERMISSIONS)
 		if DirAccess.rename_absolute(tmp, target) != OK:
 			DirAccess.remove_absolute(tmp)
@@ -423,8 +493,11 @@ func _unpack(zip_path: String, dest: String, exe_name: String) -> String:
 	return ""
 
 
+## The folder the new build is written into: the one holding the .app on macOS.
 func _install_dir() -> String:
-	return OS.get_executable_path().get_base_dir()
+	var exe := OS.get_executable_path()
+	var bundle := bundle_of(exe) if platform() == "macos" else ""
+	return bundle.get_base_dir() if bundle != "" else exe.get_base_dir()
 
 
 func _work_dir() -> String:
@@ -449,10 +522,11 @@ func _can_write(dir: String) -> bool:
 	return true
 
 
-func _remove_tree(dir: String) -> void:
+static func _remove_tree(dir: String) -> void:
 	var d := DirAccess.open(dir)
 	if d == null:
 		return
+	d.include_hidden = true
 	for sub in d.get_directories():
 		_remove_tree(dir.path_join(sub))
 	for file in d.get_files():
