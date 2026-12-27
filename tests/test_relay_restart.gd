@@ -80,10 +80,14 @@ func _run() -> void:
 	for g: Node in [host, friend]:
 		g.net._relay._server.set_timeout(32, 1000, 2000)
 	tick = friend.sim.tick
+	# Still "Reconnected." from the last section, which mustn't count as this one's.
+	host.notice = ""
+	friend.notice = ""
 	_node.relay.conn.destroy() # not a word to anyone
 	_node.relay.conn = null
 	_start_relay()
-	_check(await _until(func() -> bool: return host.notice == "Reconnected." and friend.notice == "Reconnected.", 10.0), "both get back in (%s / %s)" % [host.notice, friend.notice])
+	var back := ["Reconnected.", "Back in step with the host."] # the second can follow at once
+	_check(await _until(func() -> bool: return host.notice in back and friend.notice in back, 10.0), "both get back in (%s / %s)" % [host.notice, friend.notice])
 	_check(await _until(func() -> bool: return host.resyncs > 0, 3.0), "the friend asks for the match again")
 	_check(await _until(func() -> bool: return friend.sim.tick > tick + 240, 8.0), "and plays on")
 	_check(host.waiting_t < 30, "the host isn't stuck waiting for lost input")
