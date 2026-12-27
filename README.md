@@ -31,6 +31,7 @@ The game opens on the home screen, with bots playing behind it:
 
 - **Play online** hosts a room or joins one by its code (see [Play online](#play-online)).
 - **Play local** picks a team size (2v2, 3v3 or 4v4), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5), tractor or bull rounds (see [How to win a round](#how-to-win-a-round)) and whether you play the Overlord or a Grey (all but the team size are saved), and starts a match on this machine.
+- **Play with phones** turns phones into controllers for a game on this screen (see [Play with phones](#play-with-phones)).
 - **More players** (on the local setup screen and in the online lobby) lets more players at this machine join, up to eight in a 4v4 (see [Gamepads](#gamepads)). It's off by default, so a stray Enter or gamepad press can't add a player: while it's off, every keyboard and gamepad controls Player 1. The choice is saved.
 - **How to play** explains the game one section at a time, down the left: the goal, the controls (read from the current bindings), a labelled map of the farm, the Overlord and Greys, then cows, the tractor, the bull, Probe Stations, wormholes and combat, where every rule has its own animated picture. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
 - **Settings** has sound (master, music and effects volume, mute), display (windowed or fullscreen, resolution, frame rate limit, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
@@ -87,6 +88,23 @@ Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 
 - **Windows** reads at most four Xbox gamepads by default (a limit of its XInput); the others don't count towards it. To use more, run `setx SDL_JOYSTICK_RAWINPUT 1` once and start the game again, which switches Godot's gamepad library to another driver. This comes from that library's source and hasn't been tried with real pads.
 - **PS3** gamepads work without extra software on macOS and Linux. Windows needs a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini).
 
+## Play with phones
+
+Everyone plays on one shared screen, say a TV, with their phone as the controller. There's nothing to install: pick **Play with phones** and scan the code (or type the address under it into the phone's browser). Phones have to be on the same network as the computer running the game; it needs no internet.
+
+- **Seats:** each phone gets a free seat, and can take another open one or ask someone to swap. A new game starts as 3v3 and grows to 4v4 when a seventh phone joins. Bots play the rest. The match starts a few seconds after everyone is **Ready**, or when **Start match** is pressed on the TV. Someone who joins mid-match takes over a bot.
+- **Controls:** a stick under one thumb (it starts wherever the thumb lands) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
+- **The phone's menu:** pause for everyone (any phone can resume), change name, move the stick to the other side, or leave.
+- **Dropping out:** if a phone locks or loses its connection, a bot takes over, and the player gets their seat back when it returns.
+- **After a round:** any phone can start the next one. After the match each phone votes on a rematch.
+- **Keyboard and gamepads** can play alongside: turn them on on the phones page, and they join once the match starts.
+
+If the page won't load on a phone:
+
+- Check it's on the same Wi-Fi. Guest networks often stop devices from reaching each other.
+- On Windows, allow the game through the firewall when it asks. It uses TCP ports 24680 and 24681, or the next free pair.
+- If the TV offers another address, try that: a computer with a VPN or virtual machines has several.
+
 ## Play online
 
 Pick **Play online** and type your name. One player picks **Host a game** and gets a five-letter room code; friends type it in and press **Join**. Games go through the Saucer Showdown relay server (`relay.drewburr.com`), so nobody has to forward ports.
@@ -119,6 +137,9 @@ scripts/
     fmath.gd           sin/cos that give the same bits on every platform
   input/pads.gd        which gamepads are plugged in, their kind, and what each calls its buttons
   input/local_input.gd keyboards and gamepads, packed into one packet per tick
+  phone/phones.gd      playing with phones: which phone is which player, their input, what each shows
+  phone/phone_server.gd  serves the phones their page, and talks to it over WebSockets
+  phone/qr.gd          draws the QR code to join with
   net/net_peer.gd      game message protocol, and the direct ENet transport
   net/relay_link.gd    the same, through the relay server
   update/updater.gd    update check and self-install from GitHub Releases
@@ -137,6 +158,7 @@ scripts/
     ui_kit.gd          the menus' theme and widget builders
 assets/
   sprites/             SVG art, one file per sprite
+  phone/index.html     the controller page phones open
   fonts/               Lilita One and Fredoka (SIL Open Font License)
   sounds/              every effect (WAV) and music track (Ogg), made by tools/make_sounds.gd
 default_bus_layout.tres  the Master, Music and Effects buses (a limiter on Master)
@@ -157,6 +179,7 @@ tests/
   test_relay_restart.gd  a match carries on when the relay restarts or crashes under it
   test_input.gd        jump presses, gamepad bindings, read and rebound on the settings page; F1 help naming them
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
+  test_phones.gd       phones over real sockets: joining, playing, dropping out, pausing, voting
   test_discord.gd      the Discord status for each state, and its IPC against a fake Discord
   bot_stats.gd         balance probe: how bot-only matches end
 relay/                 a copy of the relay's client scripts from drewburr-labs/game-relay (see relay/README.md)
@@ -263,6 +286,10 @@ godot --headless --path . --script tests/test_menus.gd
 ```
 
 ```bash
+godot --headless --path . --script tests/test_phones.gd
+```
+
+```bash
 godot --headless --path . --script tests/test_discord.gd
 ```
 
@@ -304,6 +331,7 @@ To rehearse an update against a local feed, debug exports accept `-- --update-fe
 
 - Bot balance: since saucers take 3 hits, bot-only matches mostly end in Economic wins after roughly 2–3 minutes, still short of the 3–5 minute target.
 - The Windows and macOS halves of the updater are only rehearsed in CI (a debug build on a GitHub runner), not yet on a player's machine.
+- Phones as controllers have only been tried with emulated phones in Chromium, not yet with real ones or in Safari.
 - The art and sound are a first pass, not final.
 - Online: all games go through the one relay, so players far from it get a longer ping. There's no matchmaking: you share a room code.
 - Online: a rollback correction moves remote players instantly instead of smoothing them into place, and an effect from a wrong prediction (say, a hit that didn't happen) stays on screen.

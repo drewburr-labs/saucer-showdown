@@ -31,16 +31,9 @@ static func tex(name: String, team: int = -1) -> Texture2D:
 	var key := "%s:%d" % [name, team]
 	if _cache.has(key):
 		return _cache[key]
-	var svg := FileAccess.get_file_as_string(DIR + name + ".svg")
-	if svg == "":
-		push_error("Art: can't read %s%s.svg" % [DIR, name])
-	if team >= 0:
-		var c: Color = Cfg.TEAM_COLORS[team]
-		svg = svg.replace(BASE, "#" + c.to_html(false))
-		svg = svg.replace(SHADE, "#" + c.darkened(0.45).to_html(false))
-		svg = svg.replace(LIGHT, "#" + c.lightened(0.5).to_html(false))
+	var src := svg(name, team)
 	var img := Image.new()
-	img.load_svg_from_string(svg, RS)
+	img.load_svg_from_string(src, RS)
 	img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
@@ -77,6 +70,19 @@ static func disc() -> Texture2D:
 static func disc_radius(radius: float) -> float:
 	var solid := maxf(0.0, radius - FEATHER * 0.25)
 	return solid + FEATHER * 0.5 * (solid if solid < 0.5 else 1.0)
+
+
+## The sprite's SVG source, recoloured the same way.
+static func svg(name: String, team: int = -1) -> String:
+	var out := FileAccess.get_file_as_string(DIR + name + ".svg")
+	if out == "":
+		push_error("Art: can't read %s%s.svg" % [DIR, name])
+	if team >= 0:
+		var c: Color = Cfg.TEAM_COLORS[team]
+		out = out.replace(BASE, "#" + c.to_html(false))
+		out = out.replace(SHADE, "#" + c.darkened(0.45).to_html(false))
+		out = out.replace(LIGHT, "#" + c.lightened(0.5).to_html(false))
+	return out
 
 
 ## Chunky display face for names, scores and banners.

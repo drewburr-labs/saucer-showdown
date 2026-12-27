@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c0920">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Saucer Showdown</title>
+<link rel="icon" href="/saucer0.svg">
+<style>
+@font-face { font-family: Title; src: url(/title.ttf); }
+@font-face { font-family: Body; src: url(/body.ttf); font-weight: 300 700; }
+:root { --gold: #ffd84a; --ink: #140f26; --dim: #b9b5c9; --team: #a66bff; --bg: #0c0920; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: #fff; font: 560 17px Body, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { font: inherit; color: #fff; background: #252138; border: 2px solid transparent; border-radius: 12px; padding: 12px 16px; touch-action: manipulation; }
+button:active { filter: brightness(1.4); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.gold { background: #b39734; color: var(--ink); font: 24px Title, sans-serif; }
+.screen { position: fixed; inset: 0; display: none; }
+.screen.on { display: flex; }
+.page { overflow-y: auto; touch-action: pan-y; flex-direction: column; align-items: center;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+.page > .in { width: 100%; max-width: 640px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+h1 { font: 30px Title, sans-serif; color: var(--gold); text-align: center; }
+p { color: var(--dim); text-align: center; line-height: 1.35; }
+label { color: var(--dim); display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a4560; border-radius: 10px; padding: 10px 14px; width: 100%; min-width: 0;
+  -webkit-user-select: text; user-select: text; }
+.teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.team { border: 2px solid var(--c); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.team h2 { font: 17px Title, sans-serif; color: var(--l); }
+.seat { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 50px; text-align: left; line-height: 1.15; background: var(--d); width: 100%; }
+.seat img { width: 34px; height: 30px; object-fit: contain; flex: none; }
+.seat span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seat small { display: block; color: var(--dim); font-size: 13px; }
+.seat.me { background: #b39734; color: var(--ink); }
+.seat.me small { color: var(--ink); }
+.seat.ask { border-color: var(--gold); }
+#ready { position: sticky; bottom: 0; box-shadow: 0 0 0 8px var(--bg), 0 16px 0 8px var(--bg); }
+.ok { color: #7dff9a !important; }
+
+#pad { touch-action: none; background: #1b1233; }
+#pad.t1 { background: #10261c; }
+#pad.warrior { background: #35111a; }
+#bar { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; justify-content: space-between; pointer-events: none;
+  top: calc(8px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); }
+#who { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 18px; }
+#who img { height: 34px; }
+#who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gun { height: 32px; display: none; }
+.warrior #gun { display: block; }
+#menuBtn { pointer-events: auto; width: 52px; height: 52px; padding: 0; background: #ffffff1c; flex: none; }
+#menuBtn svg { display: block; margin: auto; }
+.half { position: absolute; top: 0; bottom: 0; width: 50%; touch-action: none; }
+#stick { left: 0; } #btns { right: 0; }
+.swap #stick { left: 50%; } .swap #btns { right: 50%; }
+#base { position: absolute; width: 150px; height: 150px; border-radius: 50%; border: 3px solid #ffffff40; background: #ffffff12; transform: translate(-50%, -50%); pointer-events: none; }
+#knob { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px; border-radius: 50%; background: var(--team); }
+.k { position: absolute; border-radius: 50%; border: 4px solid; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font: 24px Title, sans-serif; pointer-events: none; transform: translate(-50%, -50%); text-align: center; }
+.k small { font: 560 12px Body, sans-serif; }
+.k.on { filter: brightness(1.8); }
+.jump { border-color: var(--gold); background: #574a1c; }
+.use { border-color: #59d7ff; background: #173a52; }
+.fire { border-color: #ff7a5a; background: #7a2a1c; }
+#down { position: absolute; left: 0; right: 0; top: 74px; text-align: center; color: var(--dim); pointer-events: none; }
+#shade { background: #05031299; z-index: 5; align-items: center; justify-content: center; }
+#sheet { background: #15112b; border: 2px solid #4a4560; border-radius: 18px; padding: 16px; width: min(92vw, 560px); max-height: 94%; overflow-y: auto; touch-action: pan-y; }
+#sheet .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#sheet .wide { grid-column: 1 / -1; }
+#sheet h2 { font: 24px Title, sans-serif; color: var(--gold); text-align: center; margin-bottom: 12px; }
+#sheet p { margin-bottom: 12px; }
+#sheet button { min-height: 50px; }
+.bad { background: #7a2a1c; }
+#link { z-index: 9; background: var(--bg); }
+</style>
+</head>
+<body>
+<div id="link" class="screen page on"><div class="in"><h1>Saucer Showdown</h1><p id="linkText">Connecting to the TV…</p><button id="linkBtn" class="gold" hidden></button></div></div>
+
+<div id="lobby" class="screen page"><div class="in">
+  <h1>Saucer Showdown</h1>
+  <label>Your name <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+  <p id="hint"></p>
+  <div class="teams" id="teams"></div>
+  <button id="ready" class="gold">Ready</button>
+</div></div>
+
+<div id="pad" class="screen">
+  <div id="stick" class="half"><div id="base"><div id="knob"></div></div></div>
+  <div id="btns" class="half"><div class="k" id="k1"></div><div class="k" id="k2"></div></div>
+  <div id="bar"><div id="who"><img id="face" alt=""><span id="whoText"></span><img id="gun" alt="Ray gun"></div>
+    <button id="menuBtn" aria-label="Menu"><svg width="26" height="22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 3h22M2 11h22M2 19h22"/></svg></button></div>
+  <div id="down"></div>
+</div>
+
+<div id="over" class="screen page"><div class="in"><h1 id="overTitle"></h1><p id="overText"></p>
+  <button id="again" class="gold"></button><button id="back">Back to the seats</button></div></div>
+
+<div id="shade" class="screen"><div id="sheet" role="dialog" aria-modal="true"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div class="rows" id="sheetRows"></div></div></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const JUMP = 1, ACTION = 2, BEAM = 4; // InputFrame's button bits
+const BUILD = "{{BUILD}}", WS_PORT = "{{WS_PORT}}";
+const COLORS = [["#a66bff", "#c9a5ff", "#33235a"], ["#5fd35f", "#98eb98", "#1c3a29"]];
+
+// ---- Remembered on this phone ----
+const mem = {};
+function load(k) { try { return localStorage.getItem("saucer." + k); } catch (e) { return mem[k] || null; } }
+function save(k, v) { mem[k] = v; try { localStorage.setItem("saucer." + k, v); } catch (e) { /* private browsing */ } }
+let token = load("token");
+if (!token) {
+  token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  save("token", token);
+}
+let swapped = load("swap") === "1";
+
+// ---- The connection ----
+let ws = null, state = null, retry = 0, gone = false, sheet = "";
+function connect() {
+  clearTimeout(retry);
+  if (gone || (ws && ws.readyState < 2)) return;
+  const mine = ws = new WebSocket("ws://" + location.hostname + ":" + WS_PORT);
+  const giveUp = setTimeout(() => mine.close(), 4000);
+  mine.onopen = () => { clearTimeout(giveUp); say({ t: "hello", token, name: load("name") || "" }); };
+  mine.onmessage = e => { if (mine === ws) hear(JSON.parse(e.data)); };
+  mine.onclose = () => {
+    clearTimeout(giveUp);
+    if (mine !== ws || gone) return;
+    letGo();
+    state = null;
+    showLink("Lost the TV. Reconnecting…");
+    retry = setTimeout(connect, 1000);
+  };
+}
+function say(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+function showLink(text, button) {
+  $("linkText").textContent = text;
+  $("linkBtn").hidden = !button;
+  $("linkBtn").textContent = button || "";
+  $("link").classList.add("on");
+}
+$("linkBtn").onclick = () => { gone = false; showLink("Connecting to the TV…"); connect(); };
+
+function hear(s) {
+  if (s.phase === "left" || s.phase === "elsewhere") {
+    gone = true; state = null; closeSheet(); letGo(); ws.close();
+    showLink(s.phase === "left" ? "You've left the game." : "You're playing in another tab.", s.phase === "left" ? "Join again" : "Play here");
+    return;
+  }
+  if (s.build && s.build !== BUILD) { location.reload(); return; }
+  if (s.phase === "full") { showLink("All 8 places are taken. You'll get in when somebody leaves."); return; }
+  const before = state;
+  state = s;
+  $("link").classList.remove("on");
+  draw(before);
+}
+
+// ---- Screens ----
+const me = () => state.players.find(p => p.id === state.me);
+function draw(before) {
+  const seated = state.phase === "match" && state.kind;
+  const show = state.phase === "over" ? "over" : seated ? "pad" : "lobby";
+  for (const id of ["lobby", "pad", "over"]) $(id).classList.toggle("on", id === show);
+  if (show !== "pad") letGo();
+  if (document.activeElement !== $("name")) $("name").value = me().name;
+  if (show === "lobby") drawLobby();
+  if (show === "pad") drawPad(before);
+  if (show === "over") drawOver();
+  // Someone paused, or carried on: that comes before whatever menu is open here.
+  if (state.paused && sheet !== "paused") openSheet("paused");
+  else if (!state.paused && sheet === "paused") closeSheet();
+  else if (sheet === "paused") openSheet("paused");
+  else if (sheet && show !== "pad") closeSheet();
+}
+
+let lobbySig = "";
+function drawLobby() {
+  const m = me(), playing = state.phase === "match";
+  const open = state.open || [];
+  $("ready").hidden = playing;
+  $("ready").textContent = m.ready ? "Cancel ready" : "Ready";
+  $("hint").textContent = playing ? (open.length ? "The match is on. Take over from a bot:" : "The match is on and every seat is taken. You're in the next one.")
+    : state.count >= 0 ? "Starting in " + state.count + "…"
+    : m.ready ? "Waiting for the others…" : "Pick a seat, or tap a player to ask to swap.";
+  const sig = JSON.stringify([state.players, open, playing, state.greys]);
+  if (sig === lobbySig) return;
+  lobbySig = sig;
+  $("teams").replaceChildren(...[0, 1].map(team => {
+    const box = make("div", "team");
+    ["--c", "--l", "--d"].forEach((v, i) => box.style.setProperty(v, COLORS[team][i]));
+    box.append(make("h2", "", state.teams[team]));
+    for (const role of [0, 1]) {
+      const here = playing ? [] : state.players.filter(p => p.team === team && p.role === role);
+      const free = playing ? (open.some(o => o[0] === team && o[1] === role) ? 1 : 0) : (role ? state.greys : 1) - here.length;
+      for (const p of here) box.append(seat(team, role, p));
+      for (let i = 0; i < free; i++) box.append(seat(team, role, null));
+    }
+    return box;
+  }));
+}
+function seat(team, role, p) {
+  const b = make("button", "seat"), text = make("span"), m = me();
+  const img = make("img"); img.src = "/" + (role ? "grey" : "saucer") + team + ".svg"; img.alt = "";
+  const mine = p && p.id === m.id, asked = p && m.wants === p.id, wants = p && p.wants === m.id;
+  text.append(p ? p.name : role ? "Grey" : "Overlord");
+  const note = make("small", p && p.ready ? "ok" : "", !p ? "Open" : asked ? "Asked to swap" : wants ? "Wants your seat: tap to swap"
+    : (role ? "Grey" : "Overlord") + (!p.here ? ", reconnecting" : p.ready ? ", ready" : ""));
+  text.append(note);
+  b.append(img, text);
+  if (mine) b.classList.add("me");
+  if (asked || wants) b.classList.add("ask");
+  b.onclick = () => {
+    if (!p) say({ t: "seat", team, role });
+    else if (!mine) say({ t: "swap", id: asked ? 0 : p.id });
+  };
+  return b;
+}
+function make(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+let nameTimer = 0;
+$("name").oninput = () => {
+  save("name", $("name").value);
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => say({ t: "name", name: $("name").value }), 250);
+};
+$("name").onkeydown = e => { if (e.key === "Enter") $("name").blur(); };
+$("name").onblur = () => { if (state) $("name").value = $("name").value.trim() || me().name; };
+$("ready").onclick = () => { const on = !me().ready; say({ t: "ready", on }); if (on) goFull(); };
+
+// Full screen, sideways, where the browser lets us (iPhones don't).
+function goFull() {
+  const r = document.documentElement;
+  if (!r.requestFullscreen || document.fullscreenElement || !matchMedia("(pointer: coarse)").matches) return;
+  r.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation.lock("landscape")).catch(() => {});
+}
+
+function drawOver() {
+  const won = state.winner === me().team, name = state.teams[state.winner];
+  $("overTitle").textContent = name + (state.decided ? " wins the match!" : " wins the round");
+  $("overTitle").style.color = COLORS[state.winner][1];
+  const score = state.score[0] + " – " + state.score[1];
+  $("again").disabled = false;
+  $("back").hidden = !state.decided || !state.kind;
+  $("again").hidden = state.decided && !state.kind;
+  if (state.decided) {
+    $("overText").textContent = score + "  ·  " + state.votes + " of " + state.voters + " want a rematch";
+    $("again").textContent = state.voted ? "Waiting for the others…" : "Play again";
+    $("again").disabled = state.voted;
+  } else {
+    $("overText").textContent = (state.kind ? (won ? "Your team won it. " : "Get them next time. ") : "") + score;
+    $("again").textContent = "Next round";
+  }
+}
+$("again").onclick = () => say(state.decided ? { t: "vote", again: true } : { t: "next" });
+$("back").onclick = () => say({ t: "vote", again: false });
+
+// ---- The controller ----
+const LAYOUT = { // left button, right button: [bit, name, hint, look]. Fire is always the right one.
+  grey: [[JUMP, "Jump", "", "jump"], [ACTION, "Use", "", "use"]],
+  warrior: [[JUMP, "Jump", "hold to hover", "jump"], [ACTION, "Fire", "stick aims", "fire"]],
+  overlord: [[BEAM, "Beam", "hold", "use"], [ACTION, "Fire", "stick aims", "fire"]],
+};
+const KEYS = ["k1", "k2"];
+function drawPad(before) {
+  const m = me(), warrior = state.kind === "warrior";
+  $("pad").classList.toggle("t1", m.team === 1);
+  $("pad").classList.toggle("warrior", warrior);
+  $("pad").classList.toggle("swap", swapped);
+  $("pad").style.setProperty("--team", COLORS[m.team][0]);
+  setSrc("face", "/" + (state.kind === "overlord" ? "saucer" : "grey") + m.team + ".svg");
+  setSrc("gun", "/raygun" + m.team + ".svg");
+  $("whoText").textContent = m.name + ", " + { grey: "Grey", warrior: "warrior", overlord: "Overlord" }[state.kind];
+  $("down").textContent = state.alive ? "" : "You're down. Back in a moment…";
+  LAYOUT[state.kind].forEach(([, name, hint, look], i) => {
+    const k = $(KEYS[i]);
+    if (k.dataset.is !== name + hint) {
+      k.dataset.is = name + hint;
+      k.replaceChildren(name, ...(hint ? [make("small", "", hint)] : []));
+      k.classList.remove("jump", "use", "fire");
+      k.classList.add(look);
+    }
+  });
+  if (!before || !before.kind || before.phase !== "match") place();
+  if (before && navigator.vibrate && ((before.alive && !state.alive) || (before.kind === "grey" && warrior))) navigator.vibrate(state.alive ? 40 : 120);
+}
+function setSrc(id, src) { if ($(id).getAttribute("src") !== src) $(id).src = src; }
+
+// Where the stick rests and the buttons sit: down by the thumbs, whatever the
+// size and whichever way up the phone is. Right is the bigger, higher one.
+let spots = [[0, 0, 0], [0, 0, 0]], rest = [0, 0];
+function place() {
+  const box = $("btns").getBoundingClientRect(), w = box.width, h = box.height;
+  if (!w) return;
+  const foot = Math.max(14, h * 0.05) + parseFloat(getComputedStyle($("bar")).top) - 8;
+  const r2 = Math.min(62, w * 0.24), r1 = Math.min(56, w * 0.22);
+  // Close enough for one thumb, by the outer edge. Never mirrored: Fire is the
+  // right-hand button in either hand.
+  const edge = Math.max(12, w * 0.07), apart = Math.min(r1 + r2 + 16, w - edge - r2 - r1 - 6);
+  const x1 = swapped ? edge + r1 : w - edge - r2 - apart;
+  spots = [[x1, h - foot - r1, r1], [x1 + apart, h - foot - r1 * 0.9 - r2, r2]];
+  KEYS.forEach((id, i) => {
+    const [x, y, r] = spots[i];
+    Object.assign($(id).style, { left: x + "px", top: y + "px", width: 2 * r + "px", height: 2 * r + "px" });
+  });
+  rest = [w * 0.45, h - foot - 85];
+  restStick();
+}
+function restStick() {
+  $("base").style.left = rest[0] + "px"; $("base").style.top = rest[1] + "px";
+  $("knob").style.transform = "";
+}
+addEventListener("resize", () => { letGo(); place(); });
+
+const REACH = 58, DEAD = 0.18; // px from the middle to full tilt; the part of that which does nothing
+let stick = null, move = [0, 0], held = new Map(), sent = "", sentAt = 0;
+function buttons() {
+  if (!state || !LAYOUT[state.kind]) return 0;
+  let b = 0;
+  for (const i of held.values()) if (i >= 0) b |= LAYOUT[state.kind][i][0];
+  return b;
+}
+function push(force) {
+  if (!ws || ws.readyState !== 1 || !state) return;
+  const m = [Math.round(move[0] * 127), Math.round(move[1] * 127), buttons()], text = m.join();
+  if (text === sent && !force) return;
+  sent = text; sentAt = performance.now();
+  ws.send(new Int8Array(m));
+}
+setInterval(() => { if (performance.now() - sentAt > 250) push(true); }, 100); // so the game knows we're here
+function letGo() {
+  stick = null; move = [0, 0]; held.clear();
+  KEYS.forEach(id => $(id).classList.remove("on"));
+  restStick(); push(false);
+}
+
+// The stick starts wherever the thumb lands, so nobody has to look down for it.
+const half = $("stick");
+half.addEventListener("pointerdown", e => {
+  if (stick) return;
+  const r = half.getBoundingClientRect();
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  half.setPointerCapture(e.pointerId);
+  $("base").style.left = e.clientX - r.left + "px"; $("base").style.top = e.clientY - r.top + "px";
+});
+half.addEventListener("pointermove", e => {
+  if (!stick || e.pointerId !== stick.id) return;
+  let x = e.clientX - stick.x, y = e.clientY - stick.y;
+  const d = Math.hypot(x, y);
+  if (d > REACH) { // the middle trails behind a thumb that goes too far, so turning back is quick
+    const over = (d - REACH) / d, r = half.getBoundingClientRect();
+    stick.x += x * over; stick.y += y * over;
+    x -= x * over; y -= y * over;
+    $("base").style.left = stick.x - r.left + "px"; $("base").style.top = stick.y - r.top + "px";
+  }
+  $("knob").style.transform = `translate(${x}px, ${y}px)`;
+  const tilt = Math.min(1, d / REACH), out = tilt < DEAD ? 0 : (tilt - DEAD) / (1 - DEAD), len = Math.hypot(x, y) || 1;
+  move = [x / len * out, y / len * out];
+  push(false);
+});
+function stickUp(e) {
+  if (!stick || e.pointerId !== stick.id) return;
+  stick = null; move = [0, 0]; restStick(); push(false);
+}
+half.addEventListener("pointerup", stickUp);
+half.addEventListener("pointercancel", stickUp);
+
+// A press anywhere on this side counts for the nearest button, and a thumb can slide between them.
+const side = $("btns");
+function nearest(e) {
+  const r = side.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const d = spots.map(s => Math.hypot(x - s[0], y - s[1]) - s[2]);
+  const i = d[0] < d[1] ? 0 : 1;
+  return d[i] < 70 ? i : -1;
+}
+function press(e) {
+  const i = nearest(e);
+  if (held.get(e.pointerId) === i) return;
+  held.set(e.pointerId, i);
+  lightUp();
+}
+function lightUp() {
+  const on = [...held.values()];
+  KEYS.forEach((id, i) => $(id).classList.toggle("on", on.includes(i)));
+  push(false);
+}
+side.addEventListener("pointerdown", e => { side.setPointerCapture(e.pointerId); press(e); });
+side.addEventListener("pointermove", e => { if (held.has(e.pointerId)) press(e); });
+for (const t of ["pointerup", "pointercancel"]) side.addEventListener(t, e => { if (held.delete(e.pointerId)) lightUp(); });
+// iPhones still zoom and select on a double tap or long press unless touches are refused outright.
+for (const el of [half, side]) el.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+addEventListener("contextmenu", e => { if (e.target !== $("name")) e.preventDefault(); });
+addEventListener("gesturestart", e => e.preventDefault());
+
+// ---- This phone's menu ----
+$("menuBtn").onclick = () => openSheet("menu");
+function openSheet(which) {
+  sheet = which;
+  letGo();
+  const rows = $("sheetRows"), text = $("sheetText");
+  const button = (label, f, cls) => { const b = make("button", cls, label); b.onclick = f; return b; };
+  let title = "Menu", note = "", items = [];
+  if (which === "menu") {
+    note = "The match carries on while this is open.";
+    items = [button("Resume", closeSheet, "gold wide"),
+      button("Pause for everyone", () => say({ t: "pause", on: true })),
+      button("Change name", () => openSheet("name")),
+      button(swapped ? "Stick on the left" : "Stick on the right", () => { swapped = !swapped; save("swap", swapped ? "1" : "0"); closeSheet(); drawPad(state); place(); }),
+      button("Leave the game", () => openSheet("leave"))];
+  } else if (which === "paused") {
+    title = "Paused";
+    note = state.by ? (state.by === me().name ? "You paused the match." : state.by + " paused the match.") : "Paused on the TV.";
+    items = [button("Resume for everyone", () => say({ t: "pause", on: false }), "gold wide")];
+  } else if (which === "leave") {
+    title = "Leave the game?"; note = "A bot takes over your seat.";
+    items = [button("Leave", () => say({ t: "leave" }), "bad"), button("Stay", closeSheet)];
+  } else if (which === "name") {
+    title = "Your name";
+    const field = make("input", "wide"); field.maxLength = 16; field.value = me().name; field.setAttribute("aria-label", "Your name");
+    const done = () => { const n = field.value.trim(); if (n) { save("name", n); say({ t: "name", name: n }); } closeSheet(); };
+    field.onkeydown = e => { if (e.key === "Enter") done(); };
+    items = [field, button("Save", done, "gold"), button("Cancel", closeSheet)];
+  }
+  $("sheetTitle").textContent = title; text.textContent = note; text.hidden = !note;
+  if (rows.dataset.is !== which || which !== "paused") rows.replaceChildren(...items);
+  rows.dataset.is = which;
+  $("shade").classList.add("on");
+}
+function closeSheet() { sheet = ""; $("sheetRows").dataset.is = ""; $("shade").classList.remove("on"); }
+
+// A locked or hidden phone lets go of everything, and gets back in as soon as it's looked at.
+document.addEventListener("visibilitychange", () => { if (document.hidden) letGo(); else { connect(); push(true); } });
+addEventListener("online", connect);
+connect();
+</script>
+</body>
+</html>

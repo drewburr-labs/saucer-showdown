@@ -134,10 +134,29 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "home", "a second B goes home")
 
+	print("play with phones")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(_focus_text() == "Play with phones", "Play with phones is after Play local")
+	await _pad(JOY_BUTTON_A)
+	_check(m.page() == "phones" and g.phones != null, "A opens it, and phones can join")
+	_check(_focus_text() == "Start match", "focus starts on Start match")
+	_reachable("phones")
+	await _pad(JOY_BUTTON_A)
+	_check(not g.in_match and g.notice.begins_with("Nobody has joined"), "with no phones it doesn't start")
+	m.show_page("match")
+	await _frames(3)
+	_check(m.page() == "match", "match settings open from it")
+	_reachable("match", "for phones")
+	await _pad(JOY_BUTTON_B)
+	_check(m.page() == "phones", "B goes back to it")
+	await _pad(JOY_BUTTON_B)
+	_check(m.page() == "home" and g.phones == null, "B goes home, and phones can't join any more")
+
 	print("how to play")
-	await _pad(JOY_BUTTON_DPAD_DOWN)
-	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check(_focus_text() == "How to play", "How to play is after Play local")
+	for i in 3:
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(_focus_text() == "How to play", "How to play is after Play with phones")
 	await _pad(JOY_BUTTON_A)
 	_check(m.page() == "howto", "A on How to play opens it")
 	var h = m._howto
@@ -159,7 +178,7 @@ func _run() -> void:
 	_check(m.page() == "home" and _focus_text() == "Play online", "B goes home")
 
 	print("settings")
-	for i in 3:
+	for i in 4:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_A)
 	_check(m.page() == "settings", "A on Settings opens it")

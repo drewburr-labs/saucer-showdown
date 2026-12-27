@@ -20,7 +20,14 @@ func _initialize() -> void:
 	_steps = [
 		["home", func() -> void: pass],
 		["local", func() -> void: m._menu.show_page("local")],
-		["online", func() -> void: m._menu.show_page("online")],
+		["phones", func() -> void:
+			m.open_phones()
+			for n in ["Drew", "Priya", "Sam", "Jo", "Marcus", "Lee", "Ana", "Kit"]:
+				m.add_phone(100 + m.lobby.size(), n)
+			m._menu.show_page("phones")],
+		["online", func() -> void:
+			m.close_phones()
+			m._menu.show_page("online")],
 		["howto_0", func() -> void: m._menu._open_howto("home")],
 		["settings_sound", func() -> void:
 			m._menu._close_howto()
@@ -48,7 +55,7 @@ func _initialize() -> void:
 		["pause", func() -> void: m._menu._open_pause()],
 	]
 	# One shot per How to play section after the first.
-	var at := 4
+	var at := 5
 	for i in range(1, 11):
 		_steps.insert(at, ["howto_%d" % i, func() -> void: m._menu._howto.select(i)])
 		at += 1

@@ -115,7 +115,7 @@ static func _draw_board(hud, game, sim: Sim, t: float, ox: float) -> void:
 
 	var blink := 0.55 + 0.35 * sin(t * 3.0)
 	var secs := maxi(1, ceili((game.NEXT_ROUND - game._win_ticks) / 60.0))
-	var next := "Round %d starts in %d   ·   Enter to start now" % [results.size() + 1, secs]
+	var next := "Round %d starts in %d   ·   %s to start now" % [results.size() + 1, secs, "Enter" if game.phones == null else "tap Next round"]
 	if match_over:
 		next = hud._vote_line()
 	hud._text(hud._font, Vector2(x0, sy + 64), next, 18, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER, w)

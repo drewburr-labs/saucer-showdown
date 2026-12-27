@@ -25,6 +25,9 @@ const AIM_AGAIN := 0.7
 ## first place, "kb1" to the host whatever is in it: when a gamepad leads, it
 ## and the first keyboard trade places in the packet.
 var lead := "kb1"
+## Whether `lead` has to ask for a seat like every other device: in a game
+## with phones nobody is seated at this machine to start with.
+var lead_joins := false
 
 var _pad_ids: Array = [] # Godot's id for the gamepad in each of our places, or -1
 var _pad_serials: Array = [] # and its serial number, "" if it has none; kept while it's unplugged
@@ -103,7 +106,7 @@ func place(device: String) -> int:
 ## True on the tick `device` asks for a seat. The first keyboard has no join
 ## key, so when it doesn't lead it joins with jump, like a gamepad.
 func wants_seat(device: String) -> bool:
-	return device != lead and pressed(device, "jump" if device == DEVICES[0] else "join")
+	return (device != lead or lead_joins) and pressed(device, "jump" if device == DEVICES[0] else "join")
 
 
 ## True on the tick `device` goes from untouched to touched.
@@ -130,7 +133,7 @@ func packet(solo := false) -> PackedByteArray:
 		return p
 	for d: String in DEVICES:
 		var s: Dictionary = _cur[d]
-		_put(p, place(d), s, d != lead and s["jump" if d == DEVICES[0] else "join"])
+		_put(p, place(d), s, (d != lead or lead_joins) and s["jump" if d == DEVICES[0] else "join"])
 	return p
 
 

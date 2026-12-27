@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Every screen outside the arena: home, local setup, play online, the online
-## lobby, the in-game menu, settings and how to play. Main decides what the game is
+## Every screen outside the arena: home, local setup, playing with phones, play
+## online, the online lobby, the in-game menu, settings and how to play. Main decides what the game is
 ## doing and this follows along: during a match the menus stay hidden until
 ## Esc or Start, while in a room they show the lobby, and otherwise the home screen.
 ## Bots play a match behind them.
@@ -16,6 +16,7 @@ const SettingsPage = preload("res://scripts/ui/settings_page.gd")
 const HowToPlay = preload("res://scripts/ui/how_to_play.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const PadKeyboard = preload("res://scripts/ui/pad_keyboard.gd")
+const Qr = preload("res://scripts/phone/qr.gd")
 
 ## Actions that move or use focus; if focus has gone missing, the first of
 ## these puts it back on the page instead.
@@ -72,6 +73,18 @@ var _skill_btns: Array[Button] = [] # bot difficulty, on the local and lobby pag
 var _length_btns: Array[Button] = [] # match length, on the local and lobby pages
 var _objectives_btns: Array[Button] = [] # tractor, bull or both, on the local and lobby pages
 var _p2_btns: Array[Button] = [] # the "More players" toggles, on the local and lobby pages
+var _qr: TextureRect
+var _qr_for := "" # the address _qr shows
+var _phone_url: Label
+var _phone_net_btn: Button # shows another of this machine's addresses
+var _phone_heads: Array[Label] = []
+var _phone_lists: Array[VBoxContainer] = []
+var _phone_summary: Label
+var _phone_note: Label
+var _phone_count: Label
+var _phone_extra: Button # whether keyboards and gamepads can join too
+var _phone_start: Button
+var _phone_sig := ""
 var _online_name: LineEdit
 var _code: LineEdit
 var _host_btn: Button
@@ -122,6 +135,7 @@ func _ready() -> void:
 
 	_build_home()
 	_build_local()
+	_build_phones()
 	_build_online()
 	_build_lobby()
 	_build_match()
@@ -209,6 +223,8 @@ func show_page(name: String) -> void:
 		"lobby":
 			_lobby_name.text = game.player_name
 			_lobby_sig = ""
+		"phones":
+			_phone_sig = ""
 		"settings":
 			_settings.open()
 		"howto":
@@ -273,7 +289,10 @@ func _follow() -> void:
 	if game.in_match:
 		if _page not in ["", "pause"] and from_settings != "pause":
 			show_page("")
-		_after_room = "local" if game.role == game.Role.OFFLINE else "online"
+		_after_room = "phones" if game.phones != null else ("local" if game.role == game.Role.OFFLINE else "online")
+	elif game.phones != null:
+		if _page not in ["phones", "match"]:
+			show_page("phones")
 	elif game.in_lobby:
 		if _page not in ["lobby", "match"] and from_settings != "lobby" \
 				or _page == "match" and game.role != game.Role.HOST:
@@ -361,13 +380,19 @@ func _escape() -> void:
 			_close_settings()
 		"howto":
 			_close_howto()
-		"local", "online":
+		"local", "online", "phones":
 			_back_home()
 		"match":
-			show_page("lobby")
+			show_page(_match_from())
+
+
+## The page match settings belong to: the online lobby, or the phones' one.
+func _match_from() -> String:
+	return "phones" if game.phones != null else "lobby"
 
 
 func _back_home() -> void:
+	game.close_phones()
 	if game.role != game.Role.OFFLINE:
 		game.leave()
 	_after_room = "home"
@@ -395,6 +420,8 @@ func _refresh() -> void:
 			_role_blurb.text = ROLE_BLURBS[r]
 		"online":
 			_refresh_online()
+		"phones":
+			_refresh_phones()
 		"lobby":
 			_refresh_lobby()
 		"match":
@@ -465,6 +492,12 @@ func _build_home() -> void:
 	var online := UI.big_button("Play online", func() -> void: show_page("online"))
 	buttons.add_child(online)
 	buttons.add_child(UI.big_button("Play local", func() -> void: show_page("local")))
+	buttons.add_child(UI.big_button("Play with phones", func() -> void:
+		var err: String = game.open_phones()
+		if err != "":
+			game._say(err)
+		else:
+			show_page("phones")))
 	buttons.add_child(UI.big_button("How to play", func() -> void: _open_howto("home")))
 	buttons.add_child(UI.big_button("Settings", func() -> void: _open_settings("home")))
 	buttons.add_child(UI.big_button("Quit", func() -> void: get_tree().quit()))
@@ -704,34 +737,7 @@ func _build_lobby() -> void:
 	var teams := UI.row(18)
 	box.add_child(teams)
 	for team in 2:
-		var c: Color = Cfg.TEAM_COLORS[team]
-		var panel := PanelContainer.new()
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(c, 0.08)
-		sb.border_color = Color(c, 0.8)
-		sb.set_border_width_all(2)
-		sb.border_width_top = 5
-		sb.set_corner_radius_all(12)
-		sb.set_content_margin_all(16)
-		panel.add_theme_stylebox_override("panel", sb)
-		teams.add_child(panel)
-		var col := UI.column(8)
-		panel.add_child(col)
-		var head := UI.row()
-		col.add_child(head)
-		var tname := UI.title(Cfg.TEAM_NAMES[team], 26, c.lightened(0.2))
-		tname.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		tname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(tname)
-		var count := UI.label("", 16, UI.DIM)
-		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		head.add_child(count)
-		_team_heads.append(count)
-		var list := UI.column(6)
-		list.custom_minimum_size = Vector2(0, 4 * SEAT_H + 3 * 6)
-		col.add_child(list)
-		_team_lists.append(list)
+		_add_team(teams, team, _team_heads, _team_lists)
 
 	var name_row := UI.row()
 	box.add_child(name_row)
@@ -772,6 +778,180 @@ func _build_lobby() -> void:
 	_ready_btn.custom_minimum_size = Vector2(240, 54)
 	bottom.add_child(_ready_btn)
 	_first["lobby"] = _ready_btn
+
+
+## A team's panel for a lobby: its name, how many are on it, and a list of
+## seats. The count's label and the list go on the end of `heads` and `lists`.
+func _add_team(teams: HBoxContainer, team: int, heads: Array[Label], lists: Array[VBoxContainer]) -> void:
+	var c: Color = Cfg.TEAM_COLORS[team]
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(c, 0.08)
+	sb.border_color = Color(c, 0.8)
+	sb.set_border_width_all(2)
+	sb.border_width_top = 5
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(16)
+	panel.add_theme_stylebox_override("panel", sb)
+	teams.add_child(panel)
+	var col := UI.column(8)
+	panel.add_child(col)
+	var head := UI.row()
+	col.add_child(head)
+	var tname := UI.title(Cfg.TEAM_NAMES[team], 26, c.lightened(0.2))
+	tname.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(tname)
+	var count := UI.label("", 16, UI.DIM)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(count)
+	heads.append(count)
+	var list := UI.column(6)
+	list.custom_minimum_size = Vector2(0, 4 * SEAT_H + 3 * 6)
+	col.add_child(list)
+	lists.append(list)
+
+
+## Where phones join: the code to scan, and who has which seat. Seats are
+## picked on the phones; nothing in the lists here takes focus.
+func _build_phones() -> void:
+	var box := _add_page("phones", 1080)
+	var top := UI.row(24)
+	box.add_child(top)
+	var title := UI.title("PLAY WITH PHONES")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top.add_child(title)
+	_phone_summary = UI.title("", 22, Color.WHITE)
+	_phone_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(_phone_summary)
+
+	var middle := UI.row(20)
+	box.add_child(middle)
+	var scan := UI.column(6)
+	scan.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	middle.add_child(scan)
+	_qr = TextureRect.new()
+	_qr.custom_minimum_size = Vector2(230, 230)
+	_qr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_qr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_qr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	scan.add_child(_qr)
+	for l: Array in [["Scan to join, or open", 15, UI.DIM], ["", 20, UI.GOLD]]:
+		var label := UI.label(l[0], l[1], l[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		scan.add_child(label)
+		_phone_url = label
+	_phone_net_btn = UI.button("", func() -> void: game.phones.next_address())
+	_phone_net_btn.add_theme_font_size_override("font_size", 14)
+	scan.add_child(_phone_net_btn)
+	var teams := UI.row(16)
+	teams.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.add_child(teams)
+	for team in 2:
+		_add_team(teams, team, _phone_heads, _phone_lists)
+
+	_phone_note = UI.label("", 15, UI.GOLD, true)
+	box.add_child(_phone_note)
+
+	var bottom := UI.row()
+	box.add_child(bottom)
+	bottom.add_child(UI.button("Back", _back_home))
+	bottom.add_child(UI.button("Match settings", func() -> void: show_page("match")))
+	_phone_extra = UI.button("")
+	_phone_extra.toggle_mode = true
+	_phone_extra.custom_minimum_size.x = 260
+	_phone_extra.toggled.connect(func(on: bool) -> void: Settings.set_value("extra_players", on))
+	bottom.add_child(_phone_extra)
+	_phone_count = UI.label("", 16, UI.DIM)
+	_phone_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_phone_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_phone_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bottom.add_child(_phone_count)
+	_phone_start = UI.big_button("Start match", func() -> void:
+		var err: String = game.start_phones()
+		if err != "":
+			game._say(err))
+	_phone_start.custom_minimum_size = Vector2(240, 54)
+	bottom.add_child(_phone_start)
+	_first["phones"] = _phone_start
+
+
+func _refresh_phones() -> void:
+	var p = game.phones
+	if p == null:
+		return
+	if _qr_for != p.url():
+		_qr_for = p.url()
+		_qr.texture = Qr.texture(_qr_for)
+		_phone_url.text = p.host()
+	_phone_net_btn.visible = p.address_count() > 1
+	_phone_net_btn.text = "Won't load? Try address %d of %d" % [(p.address + 1) % p.address_count() + 1, p.address_count()]
+	_phone_summary.text = "%s  ·  %s bots  ·  %s" % [game.size_name(game.greys_per_team),
+			Bot.SKILL_NAMES[game.bot_skill], LENGTH_NAMES[game.maps_to_win]]
+	var on: bool = Settings.value("extra_players")
+	_phone_extra.set_pressed_no_signal(on)
+	_phone_extra.text = "Keyboard and gamepads: %s" % ("On" if on else "Off")
+	_phone_note.text = "Phones need to be on the same Wi-Fi as this screen. Everyone picks a seat on their phone, and bots play the rest."
+	if on:
+		_phone_note.text += " Once the match starts, gamepads join with %s, keyboards with %s or %s." % [
+				_pad_join(), Settings.key_names("kb1", [Settings.keys("kb1", "jump")[0]]), _p2_key()]
+	var n: int = p.count()
+	var ready := 0
+	for e: Dictionary in game.lobby:
+		if e["ready"]:
+			ready += 1
+	if p.countdown >= 0:
+		_phone_count.text = "Starting in %d…" % maxi(1, ceili(p.countdown / 60.0))
+	else:
+		_phone_count.text = "Waiting for phones" if n == 0 else "%d / %d ready" % [ready, n]
+
+	var here := []
+	for e: Dictionary in game.lobby:
+		here.append(p.here(e["id"]))
+	var sig := "%s|%s|%d" % [str(game.lobby), str(here), game.greys_per_team]
+	if sig == _phone_sig:
+		return
+	_phone_sig = sig
+	for team in 2:
+		var per_team: int = 1 + game.greys_per_team
+		_phone_heads[team].text = "%d / %d" % [game.team_count(team), per_team]
+		var list := _phone_lists[team]
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		for r: int in [game.OVERLORD, game.GREY]:
+			var shown := 0
+			for e: Dictionary in game.lobby:
+				if e["team"] == team and e["role"] == r:
+					list.add_child(_phone_row(team, r, e["name"], "READY" if e["ready"] else ("" if p.here(e["id"]) else "reconnecting…")))
+					shown += 1
+			for k in range(shown, game.seats_for(r)):
+				list.add_child(_phone_row(team, r, "", "bot"))
+
+
+func _phone_row(team: int, r: int, name: String, state: String) -> Control:
+	var row := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.2) if name != "" else Color(1, 1, 1, 0.03)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	row.add_theme_stylebox_override("panel", sb)
+	row.custom_minimum_size = Vector2(0, SEAT_H)
+	var h := UI.row(8)
+	row.add_child(h)
+	h.add_child(_role_icon(r, team))
+	var tag := UI.label(game.ROLE_NAMES[r].to_upper(), 13, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
+	tag.custom_minimum_size.x = 74
+	h.add_child(tag)
+	var n := UI.label(name, 18)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.clip_text = true
+	h.add_child(n)
+	h.add_child(UI.label(state, 14, READY_GREEN if state == "READY" else UI.DIM))
+	return row
 
 
 func _copy_room_code() -> void:
@@ -828,8 +1008,8 @@ func _build_match() -> void:
 	box.add_child(objectives)
 	_match_objectives_blurb = UI.label("", 15, UI.DIM, true)
 	box.add_child(_match_objectives_blurb)
-	box.add_child(UI.label("A change asks everyone in the room to ready up again.", 15, UI.GOLD, true))
-	var done := UI.big_button("Done", func() -> void: show_page("lobby"))
+	box.add_child(UI.label("A change asks everyone to ready up again.", 15, UI.GOLD, true))
+	var done := UI.big_button("Done", func() -> void: show_page(_match_from()))
 	done.size_flags_horizontal = Control.SIZE_FILL
 	box.add_child(done)
 	_first["match"] = done
@@ -1105,8 +1285,15 @@ func _build_pause() -> void:
 		_pause_btns[key] = b
 	add.call("resume", "Resume", _resume)
 	add.call("restart", "Restart match", func() -> void:
-		game.start_local(game.greys_per_team)
-		show_page(""))
+		if game.phones == null:
+			game.start_local(game.greys_per_team)
+			show_page("")
+			return
+		var err: String = game.start_phones()
+		if err != "":
+			game._say(err)
+		else:
+			show_page(""))
 	add.call("help", "", func() -> void:
 		game.show_help = not game.show_help
 		_resume())
@@ -1118,6 +1305,7 @@ func _build_pause() -> void:
 		_after_room = "online"
 		game.leave())
 	add.call("home", "Quit to home screen", func() -> void:
+		game.close_phones()
 		_after_room = "home"
 		if game.role == game.Role.OFFLINE:
 			game.end_match()
@@ -1134,7 +1322,9 @@ func _refresh_pause() -> void:
 	_pause_btns["setup"].visible = offline
 	_pause_btns["lobby"].visible = host
 	_pause_btns["leave"].visible = not offline
-	if offline:
+	if game.phones != null:
+		_pause_note.text = "Paused%s. Any phone can resume." % (" by %s" % game.phones.paused_by if game.phones.paused_by != "" else "")
+	elif offline:
 		_pause_note.text = "Paused."
 	elif host:
 		_pause_note.text = "The game is paused for everyone while this is open."
@@ -1149,8 +1339,19 @@ func _open_pause() -> void:
 	show_page("pause")
 
 
+## Main opens and closes the in-game menu for a phone.
+func pause() -> void:
+	_open_pause()
+
+
+func unpause() -> void:
+	_resume()
+
+
 func _resume() -> void:
 	game.set_paused(false)
+	if game.phones != null:
+		game.phones.paused_by = ""
 	show_page("")
 
 
