@@ -66,8 +66,8 @@ jobs:
         if: steps.godot.outputs.cache-hit != 'true'
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           mkdir -p ~/godot
           unzip -o -q -j godot.zip -d ~/godot
           mv -f ~/godot/Godot_v*_linux.x86_64 ~/godot/godot

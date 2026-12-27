@@ -64,7 +64,7 @@ jobs:
       - name: Download Godot
         if: steps.godot.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_${{ matrix.zip }}"
+          curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_${{ matrix.zip }}"
           mkdir -p ~/godot
           # Windows runners' Git Bash has no unzip, but they have 7-Zip.
           if command -v unzip >/dev/null; then unzip -q godot.zip -d ~/godot; else 7z x -y -bd -o"$HOME/godot" godot.zip >/dev/null; fi

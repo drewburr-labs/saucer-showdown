@@ -37,7 +37,7 @@ trap 'rm -rf "$tmp"' EXIT
 fetch() {
 	for f in "$@"; do
 		[ -f "$tmp/$f" ] && continue
-		curl -fsSL -o "$tmp/$f" "https://raw.githubusercontent.com/$REPO/$tag/$f" \
+		curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 -o "$tmp/$f" "https://raw.githubusercontent.com/$REPO/$tag/$f" \
 			|| { echo "can't fetch $f from $REPO at $tag" >&2; exit 1; }
 	done
 }
