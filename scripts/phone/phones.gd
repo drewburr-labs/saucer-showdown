@@ -230,10 +230,10 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 			game._say("%s left." % name)
 
 
-## Whether player `id` can be asked to swap seats: anyone but a phone that has
-## dropped out.
+## Whether player `id` can be asked to swap seats: anyone but a player who's
+## ready or a phone that has dropped out.
 func _swaps(id: int) -> bool:
-	return not game._entry(id).is_empty() and game.here(id)
+	return not game._entry(id).is_empty() and game.here(id) and not game.settled(id)
 
 
 ## JSON's numbers are all floats. -1 if it isn't one.

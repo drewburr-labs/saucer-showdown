@@ -35,7 +35,7 @@ func _initialize() -> void:
 			m.add_player(203)
 			m.add_player(201)
 			for e in m.lobby.slice(1):
-				e["ready"] = e["id"] % 5 == 1],
+				e["ready"] = e["id"] in [101, 203]], # (keyboards never are)
 		["online", func() -> void:
 			m.get("_input").Pads.fake = {}
 			m.close_local()

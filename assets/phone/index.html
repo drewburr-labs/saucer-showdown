@@ -207,7 +207,7 @@ function drawLobby() {
   $("ready").hidden = playing;
   $("ready").textContent = m.ready ? "Cancel ready" : "Ready";
   $("hint").textContent = playing ? (open.length ? "The match is on. Take over from a bot:" : "The match is on and every seat is taken. You're in the next one.")
-    : m.ready ? "You're set. The match is started on the TV." : "Pick a seat, or tap a player to ask to swap.";
+    : m.ready ? "You're set. The match is started on the TV. To change seats, cancel ready first." : "Pick a seat, or tap a player to ask to swap.";
   const sig = JSON.stringify([state.players, open, playing, state.greys]);
   if (sig === lobbySig) return;
   lobbySig = sig;
@@ -235,7 +235,7 @@ function seat(team, role, p) {
   b.append(img, text);
   if (mine) b.classList.add("me");
   if (asked || wants) b.classList.add("ask");
-  b.disabled = !!p && !mine && !p.swaps;
+  b.disabled = !mine && ((m.ready && state.phase !== "match") || (!!p && !p.swaps));
   b.onclick = () => {
     if (!p) say({ t: "seat", team, role });
     else if (!mine) say({ t: "swap", id: asked ? 0 : p.id });

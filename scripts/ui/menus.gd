@@ -737,8 +737,18 @@ func _refresh_local() -> void:
 				list.add_child(_open_seat(team, r))
 	_link_local()
 	if at.x >= 0:
-		var c: Control = _local_lists[at.x].get_child(mini(at.y, _local_lists[at.x].get_child_count() - 1))
-		(c if _usable(c) else _local_start).grab_focus()
+		_nearest_seat(at).grab_focus()
+
+
+## The button closest to row `at.y` of team `at.x`, else one of the other
+## team's. Never Start match: a press meant for a seat mustn't start it.
+func _nearest_seat(at: Vector2i) -> Control:
+	for team: int in [at.x, 1 - at.x]:
+		var seats := _local_lists[team].get_children().filter(_usable)
+		if not seats.is_empty():
+			seats.sort_custom(func(a: Node, b: Node) -> bool: return absi(a.get_index() - at.y) < absi(b.get_index() - at.y))
+			return seats[0]
+	return _local_match_btn
 
 
 ## How the others join and, once some have, how they pick seats.
@@ -757,7 +767,7 @@ func _join_note() -> String:
 	var pad: String = Settings.Pads.all_names(JOY_BUTTON_A)
 	var key := func(d: String, action: String) -> String: return Settings.key_names(d, [Settings.keys(d, action)[0]])
 	var parts := PackedStringArray()
-	parts.append("Gamepads: the stick picks a seat, or asks to swap if it's taken. %s is ready, %s leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
+	parts.append("Gamepads: the stick picks a seat, or asks to swap if it's taken. %s is ready, %s takes that back or leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
 			else "Press %s on another gamepad to join." % pad)
 	for d in halves:
 		var which := "Second keyboard player" if halves.size() == 1 else ("Keyboard, left side" if d == "kb1" else "Right side")
@@ -768,14 +778,14 @@ func _join_note() -> String:
 	return "  ".join(parts)
 
 
-## Player 1's row gives up the seat; anyone else's asks to swap, unless it's a
-## phone that has dropped out.
+## Player 1's row gives up the seat; anyone else's asks to swap, unless they're
+## ready or it's a phone that has dropped out.
 func _local_row(e: Dictionary) -> Control:
 	var team: int = e["team"]
 	var mine: bool = e["id"] == game.LOCAL
 	var asked: bool = game.my_entry().get("wants", 0) == e["id"]
 	var wants_mine: bool = e["wants"] == game.LOCAL
-	var can_swap: bool = not mine and not game.my_entry().is_empty() and game.here(e["id"])
+	var can_swap: bool = not mine and not game.my_entry().is_empty() and game.here(e["id"]) and not game.settled(e["id"])
 	var r: Control = Button.new() if mine or can_swap else PanelContainer.new()
 	for state: String in (["normal", "hover", "pressed"] if r is Button else ["panel"]):
 		var sb := StyleBoxFlat.new()
@@ -814,11 +824,11 @@ func _local_row(e: Dictionary) -> Control:
 	if ask != "":
 		h.add_child(UI.label(ask, 14, UI.GOLD))
 		hint = ""
-	elif e["ready"] and not wants_mine:
-		h.add_child(UI.label("READY", 14, READY_GREEN))
 	else:
 		h.add_child(UI.label("reconnecting…" if not game.here(e["id"]) else ("wants your seat" if wants_mine else game.device_label(e["id"])), 14, UI.DIM))
-	if hint != "":
+	if e["ready"]:
+		h.add_child(UI.label("READY", 14, READY_GREEN))
+	elif hint != "":
 		h.add_child(UI.label(hint, 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
 	for c in [h] + h.get_children():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE

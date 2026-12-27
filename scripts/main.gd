@@ -602,18 +602,26 @@ func _step_lobby() -> void:
 				_seat_toward(e, way)
 
 
-## A gamepad other than Player 1's pressed the button that accepts, or the one
-## that goes back.
+## A gamepad other than Player 1's pressed the button that accepts, which says
+## it's ready, or the one that goes back: from ready first, then out.
 func pad_in_lobby(device: String, accept: bool) -> void:
 	var id: int = DEVICE_ID + _input.place(device)
 	var e := _entry(id)
 	if not accept:
-		if not e.is_empty():
+		if settled(id):
+			_set_ready(id, false)
+		elif not e.is_empty():
 			_leave_lobby(e)
 	elif e.is_empty():
 		_join_lobby(id)
 	else:
-		_set_ready(id, not e["ready"])
+		_set_ready(id, true)
+
+
+## Whether player `id` of a local game is ready, which settles their seat: they
+## can't move or swap, or be asked to, until they take it back.
+func settled(id: int) -> bool:
+	return local_lobby and _entry(id).get("ready", false)
 
 
 ## Whether `device` is at this machine, in its lobby, and not Player 1's.
@@ -669,6 +677,8 @@ func _leave_lobby(e: Dictionary) -> void:
 ## their swap; otherwise it's an open seat if there is one, or asking whoever
 ## is there.
 func _seat_toward(e: Dictionary, way: Vector2i) -> void:
+	if settled(e["id"]):
+		return
 	var there := lobby.filter(func(o: Dictionary) -> bool: return way_to(e, o) == way)
 	if _swap_with_asker(e, there):
 		return
@@ -715,7 +725,7 @@ func _swap_with_asker(e: Dictionary, others: Array) -> bool:
 ## Ask the first of `others` to swap with `e`; each time after, the next one,
 ## and past the last nobody.
 func _ask_next(e: Dictionary, others: Array) -> void:
-	var ids := others.filter(func(o: Dictionary) -> bool: return here(o["id"])).map(func(o: Dictionary) -> int: return o["id"])
+	var ids := others.filter(func(o: Dictionary) -> bool: return here(o["id"]) and not settled(o["id"])).map(func(o: Dictionary) -> int: return o["id"])
 	var next: int = ids.find(e["wants"]) + 1
 	_ask_swap(e["id"], ids[next] if next < ids.size() else 0)
 
@@ -1723,7 +1733,7 @@ func pick_seat(team: int, r: int) -> String:
 
 
 func _set_seat(id: int, team: int, r: int) -> void:
-	if in_match or not team in [0, 1] or not r in [OVERLORD, GREY] or _role_count(team, r, id) >= seats_for(r):
+	if in_match or not team in [0, 1] or not r in [OVERLORD, GREY] or _role_count(team, r, id) >= seats_for(r) or settled(id):
 		return
 	for e: Dictionary in lobby:
 		if e["id"] == id and (e["team"] != team or e["role"] != r):
@@ -1751,7 +1761,7 @@ func ask_swap(other: int) -> String:
 ## Host: `id` asks to swap with `other` (0 to take it back); if `other` has
 ## already asked for `id`'s seat, they swap now.
 func _ask_swap(id: int, other: int) -> void:
-	if in_match:
+	if in_match or settled(id) or settled(other):
 		return
 	var me: Dictionary = {}
 	var them: Dictionary = {}
@@ -1837,6 +1847,8 @@ func _set_ready(id: int, on: bool) -> void:
 	for e: Dictionary in lobby:
 		if e["id"] == id and e.get("ready", false) != on:
 			e["ready"] = on
+			if settled(id):
+				_drop_swaps(id)
 			_send_lobby()
 
 
