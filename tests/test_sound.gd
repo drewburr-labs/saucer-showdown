@@ -104,7 +104,7 @@ func _run() -> void:
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 	s.queue_free()
-	await create_timer(0.2).timeout # the audio thread lets go of the streams
+	await process_frame
 	_watchdog.stop()
 	print("FAILED: %d" % _failed if _failed > 0 else "all sound tests passed")
 	quit(1 if _failed > 0 else 0)
