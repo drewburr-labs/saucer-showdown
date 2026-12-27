@@ -142,10 +142,10 @@ func touched(device: String) -> bool:
 
 
 func _active(s: Dictionary) -> bool:
-	return s["move"] != Vector2.ZERO or s["jump"] or s["action"] or s["beam"]
+	return s["move"] != Vector2.ZERO or s["jump"] or s["action"] or s["beam"] or s["shield"]
 
 
-## True on the tick `key` went down. Keys: jump, action, beam, join.
+## True on the tick `key` went down. Keys: jump, action, beam, shield, join.
 func pressed(device: String, key: String) -> bool:
 	return _cur[device][key] and not _prev[device][key]
 
@@ -194,7 +194,7 @@ func _merged() -> Dictionary:
 		out["move"] += s["move"]
 		if out["aim"] == Vector2.ZERO:
 			out["aim"] = s["aim"]
-		for k in ["jump", "action", "beam"]:
+		for k in ["jump", "action", "beam", "shield"]:
 			out[k] = out[k] or s[k]
 		for k in s["jump_keys"]:
 			out["jump_keys"].append([d, k])
@@ -211,7 +211,7 @@ static func blank_packet() -> PackedByteArray:
 func _blank() -> Dictionary:
 	return {
 		"move": Vector2.ZERO, "aim": Vector2.ZERO,
-		"jump": false, "action": false, "beam": false, "join": false,
+		"jump": false, "action": false, "beam": false, "shield": false, "join": false,
 		"jump_keys": [], # which of the keys or buttons bound to jump are down
 	}
 
@@ -232,6 +232,7 @@ func _keys(device: String) -> Dictionary:
 	s["jump"] = not s["jump_keys"].is_empty()
 	s["action"] = _any(Settings.keys(device, "action"))
 	s["beam"] = _any(Settings.keys(device, "beam"))
+	s["shield"] = _any(Settings.keys(device, "shield"))
 	# Only the second keyboard has a join key: the first is always seated.
 	s["join"] = Settings.DEFAULT_KEYS[device].has("join") and _any(Settings.keys(device, "join"))
 	return s
@@ -249,7 +250,7 @@ func _pad(id: int) -> Dictionary:
 	s["move"] = move.limit_length(1.0)
 	var aim := Vector2(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X), Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
 	s["aim"] = _held_aim(id, aim)
-	for k in ["jump", "action", "beam"]:
+	for k in ["jump", "action", "beam", "shield"]:
 		s[k] = _held(id, k)
 	s["jump_keys"] = Settings.keys("pad", "jump").filter(func(b: int) -> bool: return _button_held(id, b))
 	s["join"] = s["jump"] # Start is pause, handled by the menus
@@ -286,13 +287,18 @@ func _button_held(id: int, b: int) -> bool:
 		if instead >= 0: # unless the player gave that button a job of its own
 			return not _bound(instead) and Input.is_joy_button_pressed(id, instead)
 		return Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT if b == Settings.PAD_LT else JOY_AXIS_TRIGGER_RIGHT) > 0.5
+	if Pads.is_trigger(id, b) and not _bound(b):
+		return false
 	return Input.is_joy_button_pressed(id, Pads.button_at(id, b))
 
 
-## Whether any action is bound to gamepad button `b` in Settings.
+## Whether the player bound an action to gamepad button `b` in Settings. The
+## defaults don't count: on a single Joy-Con the shoulders are the triggers
+## first, so the shield, on LB by default, is only on its face button there.
 func _bound(b: int) -> bool:
 	for action: String in Settings.DEFAULT_KEYS["pad"]:
-		if Settings.keys("pad", action).has(b):
+		var keys := Settings.keys("pad", action)
+		if keys.has(b) and keys != Settings.DEFAULT_KEYS["pad"][action]:
 			return true
 	return false
 

@@ -39,6 +39,7 @@ func _run() -> void:
 	print("defaults")
 	_check(Settings.key_names("pad", Settings.keys("pad", "action")) == "B / RT", "fire is B / RT")
 	_check(Settings.key_names("pad", Settings.keys("pad", "beam")) == "X / LT", "beam is X / LT")
+	_check(Settings.key_names("pad", Settings.keys("pad", "shield")) == "Y / LB", "shield is Y / LB")
 	_check(Settings.key_names("kb1", Settings.keys("kb1", "jump")) == "Space / W", "keyboard names unchanged")
 
 	print("a gamepad reads through its bindings")
@@ -46,15 +47,19 @@ func _run() -> void:
 	var input := LocalInput.new()
 	_button(JOY_BUTTON_A, true)
 	_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_button(JOY_BUTTON_LEFT_SHOULDER, true)
 	_button(JOY_BUTTON_DPAD_LEFT, true)
 	input.poll()
 	var s := input.state("pad0")
 	_check(s["jump"] and s["join"], "A jumps and joins")
 	_check(s["action"], "right trigger fires")
+	_check(s["shield"], "left bumper raises the shield")
+	_check(input.packet(true)[4] & InputFrame.SHIELD != 0, "and it goes in the packet")
 	_check(s["move"].x < -0.9, "d-pad left moves left")
 	_check(not s["beam"], "nothing else held")
 	_button(JOY_BUTTON_A, false)
 	_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_button(JOY_BUTTON_LEFT_SHOULDER, false)
 	_button(JOY_BUTTON_DPAD_LEFT, false)
 
 	print("rebinding with a gamepad on the settings page")
@@ -122,9 +127,9 @@ func _run() -> void:
 	print("F1 help names the current bindings")
 	var hud := Hud.new()
 	var help := hud._help()
-	_check(help[0][1] == "WASD move  ·  Space jump  ·  J fire / use  ·  K tractor beam", "P1 defaults")
-	_check(help[1][1] == "Arrows move  ·  Up jump  ·  . fire / use  ·  / tractor beam  ·  Enter join", "P2 defaults")
-	_check(help[2][1] == "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  X tractor beam  ·  Start menu", "Pad defaults")
+	_check(help[0][1] == "WASD move  ·  Space jump  ·  J fire / use  ·  K tractor beam  ·  L shield", "P1 defaults")
+	_check(help[1][1] == "Arrows move  ·  Up jump  ·  . fire / use  ·  / tractor beam  ·  , shield  ·  Enter join", "P2 defaults")
+	_check(help[2][1] == "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  X tractor beam  ·  Y shield  ·  Start menu", "Pad defaults")
 	for a: Array in [["up", KEY_I], ["left", KEY_J], ["down", KEY_K], ["right", KEY_L], ["action", KEY_U]]:
 		Settings.set_keys("kb1", a[0], [a[1]])
 	Settings.set_keys("kb2", "up", [KEY_KP_8])
@@ -204,10 +209,10 @@ func _eight_pads() -> void:
 
 	var hud := Hud.new()
 	var help := hud._help()
-	_check(help[2] == ["Xbox", "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  X tractor beam  ·  Start menu"], "help for Xbox")
-	_check(help[3] == ["PS3", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Circle fire / use  ·  Square tractor beam  ·  Start menu"], "for PS3")
-	_check(help[4] == ["PS4", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Circle fire / use  ·  Square tractor beam  ·  Options menu"], "for PS4")
-	_check(help[5] == ["Switch", "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  Y tractor beam  ·  Plus menu"], "for Switch")
+	_check(help[2] == ["Xbox", "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  X tractor beam  ·  Y shield  ·  Start menu"], "help for Xbox")
+	_check(help[3] == ["PS3", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Circle fire / use  ·  Square tractor beam  ·  Triangle shield  ·  Start menu"], "for PS3")
+	_check(help[4] == ["PS4", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Circle fire / use  ·  Square tractor beam  ·  Triangle shield  ·  Options menu"], "for PS4")
+	_check(help[5] == ["Switch", "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  Y tractor beam  ·  X shield  ·  Plus menu"], "for Switch")
 	_check(Hud._bound("pad", "jump") == "A / Cross", "one-line prompts name every kind")
 	hud.free()
 	Pads.fake.clear()
@@ -227,10 +232,14 @@ func _eight_pads() -> void:
 		var on: String = Pads.KIND_NAMES[Pads.kind(id)]
 		_check(_does(input, id, JOY_BUTTON_RIGHT_SHOULDER) == ["action"], "SR fires, and only that, on a " + on)
 		_check(_does(input, id, JOY_BUTTON_LEFT_SHOULDER) == ["beam"], "SL beams, and only that, on a " + on)
+		_check(_does(input, id, JOY_BUTTON_Y) == ["shield"], "its top button raises the shield on a " + on)
 		_check(Pads.button_name(Pads.RT, Pads.kind(id)) == "SR" and Pads.button_name(Pads.LT, Pads.kind(id)) == "SL", "and they're named so")
+	_check(_does(input, 1, JOY_BUTTON_LEFT_SHOULDER) == ["shield"], "the left bumper raises it on a pad with triggers")
 	_check(_does(input, 1, JOY_BUTTON_RIGHT_SHOULDER) == [], "a pad with triggers keeps its shoulders out of it")
 	Settings.set_keys("pad", "jump", [JOY_BUTTON_RIGHT_SHOULDER])
 	_check(_does(input, 0, JOY_BUTTON_RIGHT_SHOULDER) == ["jump"], "SR bound to jump only jumps")
+	Settings.set_keys("pad", "shield", [JOY_BUTTON_LEFT_SHOULDER])
+	_check(_does(input, 0, JOY_BUTTON_LEFT_SHOULDER) == ["shield"], "SL bound to the shield only shields")
 	Settings.reset_keys()
 	Pads.fake.clear()
 
@@ -270,13 +279,13 @@ func _eight_pads() -> void:
 	Pads.fake.clear()
 
 
-## Which of jump, action and beam holding button `b` on pad `id` does.
+## Which of jump, action, beam and shield holding button `b` on pad `id` does.
 func _does(input: LocalInput, id: int, b: JoyButton) -> Array:
 	_button_on(id, b, true)
 	input.poll()
 	var s := input.state(input.pad_device(id))
 	_button_on(id, b, false)
-	return ["jump", "action", "beam"].filter(func(k: String) -> bool: return s[k])
+	return ["jump", "action", "beam", "shield"].filter(func(k: String) -> bool: return s[k])
 
 
 func _button_on(id: int, b: JoyButton, down: bool) -> void:

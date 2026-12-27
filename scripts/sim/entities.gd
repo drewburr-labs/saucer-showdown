@@ -25,6 +25,8 @@ class Unit extends RefCounted:
 	var lives := 3
 	var hp := 3 # hits left before this life is lost
 	var beam_target = null # Cow or Unit being lifted
+	var guard_t := 0.0 # time left on the shield it raised (shield_t is the one from respawning)
+	var guard_cd := 0.0 # time until it can raise it again
 
 	# Grey
 	var warrior := false
@@ -45,8 +47,10 @@ class Unit extends RefCounted:
 	var in_jump := false
 	var in_action := false # fire (Overlord, warrior) or use (worker)
 	var in_beam := false
+	var in_shield := false # Overlord: raise the shield
 	var prev_jump := false
 	var prev_action := false
+	var prev_shield := false
 
 	## Whether a warrior's jets are firing, or would be once a jump slows down.
 	## The press that dropped it through a platform doesn't count, or the jets

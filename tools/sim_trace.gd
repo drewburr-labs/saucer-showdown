@@ -32,7 +32,7 @@ func _init() -> void:
 						held[i] = {
 							"move": Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)),
 							"aim": Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)),
-							"jump": rng.randf() < 0.3, "action": rng.randf() < 0.4, "beam": rng.randf() < 0.3,
+							"jump": rng.randf() < 0.3, "action": rng.randf() < 0.4, "beam": rng.randf() < 0.3, "shield": rng.randf() < 0.3,
 						}
 					InputFrame.put(f, i, held[i])
 				sim.step_frame(f)

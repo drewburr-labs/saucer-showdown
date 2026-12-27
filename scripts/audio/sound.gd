@@ -27,7 +27,7 @@ const FADE := 1.2 # seconds to cross-fade between tracks
 const REPEAT_MS := 45 # the same effect can't start more often than this
 ## How loud each sound plays, in dB (every file is normalised).
 const GAIN := {
-	"shot_saucer": -11.0, "shot_ray": -12.0, "hit": -5.0, "boom_big": -1.0, "boom_small": -7.0,
+	"shot_saucer": -11.0, "shot_ray": -12.0, "hit": -5.0, "shield_up": -11.0, "shield_block": -6.0, "boom_big": -1.0, "boom_small": -7.0,
 	"jump": -19.0, "land": -22.0, "moo1": -6.5, "moo2": -6.0, "pickup": -14.0,
 	"beam_loop": -17.0, "tractor_loop": -15.0, "tractor_start": -11.0, "deposit": -7.0,
 	"heist": -8.0, "powerup": -8.0, "speed": -10.0, "probe": -9.0, "claim": -8.0,
@@ -151,6 +151,8 @@ func add_events(events: Array) -> void:
 				play("claim", p)
 			"hit":
 				play("hit", p)
+			"block":
+				play("shield_block", p)
 			"bull_shot":
 				play("hit", p, -4.0, 0.7)
 			"bull_snort":
@@ -269,9 +271,12 @@ func _watch() -> void:
 	for u: E.Unit in sim.units:
 		var was: Dictionary = _units.get(u.id, {})
 		_units[u.id] = {"alive": u.alive, "ground": u.grounded, "vy": u.vel.y,
-			"carry": u.carrying != null, "beam": u.beam_target != null, "pin": sim.pins_bull(u)}
+			"carry": u.carrying != null, "beam": u.beam_target != null, "pin": sim.pins_bull(u),
+			"guard": u.guard_t}
 		if was.is_empty() or not u.alive:
 			continue
+		if u.guard_t > was["guard"]:
+			play("shield_up", u.pos)
 		if not was["alive"]:
 			play("respawn_saucer" if u.kind == E.Kind.OVERLORD else "respawn_grey", u.pos)
 		elif u.kind == E.Kind.GREY:

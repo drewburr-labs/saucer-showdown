@@ -166,6 +166,10 @@ func add_events(events: Array) -> void:
 				_burst(p, 26, c.lightened(0.3), 60.0, 220.0, 0.8, true)
 			"hit":
 				_saucer_hit(sim.units[ev["id"]], p)
+			"block":
+				text = "BLOCKED"
+				_burst(p, 16, c.lightened(0.6), 80.0, 280.0, 0.4, true)
+				_flash(p, 60.0, c.lightened(0.5))
 			"bull_shot":
 				_burst(p, 10, Color("ff5a4a"), 40.0, 180.0, 0.4, true)
 			"bull_snort":
@@ -322,6 +326,8 @@ func _draw_glow() -> void:
 				var fl := 0.55 + 0.45 * sin(_t * 19.0 + k * 3.0) * sin(_t * 7.0 + k)
 				var q: Vector2 = p + (SCORCHES[k][0] as Vector2).rotated(rot)
 				_light(g, q, 14.0 if dmg >= 2 else 9.0, Color(1.0, 0.5, 0.15, (0.55 if dmg >= 2 else 0.3) * fl))
+			if u.guard_t > 0.0:
+				_light(g, p, Cfg.GUARD_RADIUS * 1.7, Color(c.lightened(0.3), 0.5))
 			if u.in_beam:
 				_light(g, p + Vector2(0, 10), 30.0, Color(c.lightened(0.5), 0.6))
 		else:
@@ -886,11 +892,40 @@ func _draw_overlord(u: E.Unit) -> void:
 	_draw_damage(p, rot, dmg)
 	if a["hurt"] > 0.0: # white flash on a fresh hit
 		_tex("saucer", u.team, p, Vector2(44, 30), false, rot, 1.0, Color(3.0, 3.0, 3.0, a["hurt"] / 0.18))
+	if u.guard_t > 0.0:
+		_draw_guard(p, u)
+	elif u.guard_cd > 0.0:
+		_draw_recharge(p + Vector2(0.0, 24.0), u)
 	# Blaster pod on the facing side, or the side being aimed at
 	var side := signf(u.in_aim.x) if absf(u.in_aim.x) > 0.2 else u.facing
 	var pod := p + Vector2(side * 30.0, 6.0).rotated(rot)
 	draw_line(pod - Vector2(side * 6.0, 0).rotated(rot), pod + Vector2(side * 6.0, 0).rotated(rot), INK, 6.0, true)
 	draw_line(pod - Vector2(side * 6.0, 0).rotated(rot), pod + Vector2(side * 5.0, 0).rotated(rot), Color("b7bfd8"), 3.0, true)
+
+
+## The shield an Overlord raised: a solid ring in its team's colour, so it
+## doesn't read as the pale flicker of a respawn. It pops open, and fades as
+## its time runs out.
+func _draw_guard(p: Vector2, u: E.Unit) -> void:
+	var c: Color = Cfg.TEAM_COLORS[u.team].lightened(0.45)
+	var left := u.guard_t / Cfg.GUARD_TIME
+	var grow := minf(1.0, 0.7 + (1.0 - left) * 3.0)
+	var r := Cfg.GUARD_RADIUS * grow
+	_disc(p, r, Color(c, 0.22))
+	var ring := Art.ring(Cfg.GUARD_RADIUS, 4.0) # one cached size, stretched
+	var size := ring.get_size() / RS * grow
+	draw_texture_rect(ring, Rect2(p - size * 0.5, size), false, Color(c, 0.45 + 0.55 * left))
+	for k in 3:
+		var from := _t * 5.0 + TAU * k / 3.0
+		draw_arc(p, r - 6.0, from, from + 0.9, 12, Color(1, 1, 1, 0.7), 2.0, true)
+
+
+## Under the saucer while its shield recharges: a bar that fills up.
+func _draw_recharge(p: Vector2, u: E.Unit) -> void:
+	var k := 1.0 - clampf(u.guard_cd / Cfg.GUARD_RECHARGE, 0.0, 1.0)
+	var r := Rect2(p.x - 17.0, p.y, 34.0, 4.0)
+	draw_rect(r.grow(1.5), Color(INK, 0.8))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Cfg.TEAM_COLORS[u.team].lightened(0.45))
 
 
 ## Scorch marks and cracks on the hull, one set per hit taken.

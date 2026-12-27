@@ -55,11 +55,11 @@ When a round is won, a pop-up names how ("TRACTOR VICTORY"), then slides away to
 
 ## Controls
 
-| | Move | Jump | Fire / use | Tractor beam | Join |
-| --- | --- | --- | --- | --- | --- |
-| Player 1 | WASD | Space | J | K | always in |
-| Player 2 | Arrows | Up | . | / | `.` in the Play local lobby; Enter online (with More players on) |
-| Gamepad | Stick / D-pad | A | B | X | A in the Play local lobby, or online with More players on |
+| | Move | Jump | Fire / use | Tractor beam | Shield | Join |
+| --- | --- | --- | --- | --- | --- | --- |
+| Player 1 | WASD | Space | J | K | L | always in |
+| Player 2 | Arrows | Up | . | / | , | `.` in the Play local lobby; Enter online (with More players on) |
+| Gamepad | Stick / D-pad | A | B | X | Y | A in the Play local lobby, or online with More players on |
 
 Everyone keeps the unit they start the match with.
 
@@ -69,6 +69,7 @@ Everyone keeps the unit they start the match with.
 - **Wormhole** (lower decks): stand in it with a cow for a speed boost that lasts until you go down.
 - **Probed cows:** a cow the Overlord beams through a Probe Station glows, is slower to carry, and banks for 2.
 - **Cow heists:** an enemy grey that presses use next to a cow in your beam takes it.
+- **Saucer shield:** press shield to raise it for 0.6 seconds. It blocks every shot that reaches it, from saucers and warriors, but the saucer can't shoot from behind it. Raised for nothing it takes 6 seconds to recharge; block a shot and it takes 2. The bar under the saucer shows the recharge, to both teams.
 - **Saucer damage:** a saucer takes 3 hits to bring down. It smokes after one and sparks after two; the bar beside its lives shows what's left. A fresh saucer is back to full.
 - **Saucer wrecks:** a downed saucer stays where it falls as a platform until its Overlord respawns.
 
@@ -81,7 +82,7 @@ Every menu works with a gamepad alone: the d-pad or left stick moves between con
 Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: each presses A in the [Play local](#play-local) lobby to join. If the mouse or keyboard opened the lobby and nobody uses the keyboard, press Player 1's row to give up that seat, or leave it: the last gamepad to press A in the match takes it over.
 
 - Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox and Cross on PlayStation. The exception is a Switch Pro Controller or a pair of Joy-Cons, where jump and accept are A and fire and back are B, as they're labelled. A single right Joy-Con held sideways goes by its letters too; a left one, which has arrows instead, goes by position.
-- The triggers work too: right fires, left is the tractor beam. A single Joy-Con has none, so its SR fires and its SL beams.
+- The triggers work too: right fires, left is the tractor beam. A single Joy-Con has none, so its SR fires and its SL beams. The left bumper raises an Overlord's shield, so the aiming thumb can stay on its stick; on a single Joy-Con only the top button does.
 - The right stick aims an Overlord's or a warrior's shots; without it they go where you're moving. The aim stays for half a second after the stick is let go, so the same thumb can press fire.
 - A gamepad that drops out mid-match gets its player back when it reconnects. A different one plugged in instead takes over.
 - **Windows** reads at most four Xbox gamepads by default (a limit of its XInput); the others don't count towards it. To use more, run `setx SDL_JOYSTICK_RAWINPUT 1` once and start the game again, which switches Godot's gamepad library to another driver. This comes from that library's source and hasn't been tried with real pads.
@@ -108,7 +109,7 @@ One lobby for every game on this machine. It shows both teams' seats: press an o
 Press **Let phones join** and scan the code, or type the address under it into the phone's browser. There's nothing to install. Phones have to be on the same network as this machine; it needs no internet. The choice is saved, and phones can only reach the game while the lobby, or a match from it, is open.
 
 - **Seats:** a phone gets a free seat, and can take another open one or ask any player to swap. Someone who joins mid-match takes over a bot.
-- **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts; **Fixed stick** in the phone's menu keeps it in one place on the screen instead) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
+- **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts; **Fixed stick** in the phone's menu keeps it in one place on the screen instead) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**, with **Shield** above Beam. The phone can be held either way up.
 - **The phone's menu** (top right, while picking seats and in the match): turn **Fixed stick** on or off, move the stick to the other side, or leave; in a match, also pause for everyone (any phone can resume) or change name. The phone remembers both stick settings.
 - **Dropping out:** if a phone locks or loses its connection, a bot takes over, and the player gets their seat back when it returns.
 - **After a round:** any phone can start the next one. After the match each phone votes on a rematch.
@@ -123,7 +124,7 @@ If the page won't load on a phone:
 
 Pick **Play online** and type your name. One player picks **Host a game** and gets a five-letter room code; friends type it in and press **Join**. Games go through the Saucer Showdown relay server (`relay.drewburr.com`), so nobody has to forward ports.
 
-Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Newcomers go on the smaller team, flying its saucer if nobody is; anyone can take any open seat (on either team), and rename themselves. To trade places with someone, pick their seat to ask; when they pick yours too, you swap. That is how anyone moves once every seat is taken. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, open fire from further off and rethink their plans sooner), the match length (a single round, best of 3 or best of 5) and whether rounds take turns between the tractor and the bull or all have the same one. Everyone, host included, presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size moves the newest extra Greys to a free seat. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
+Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Newcomers go on the smaller team, flying its saucer if nobody is; anyone can take any open seat (on either team), and rename themselves. To trade places with someone, pick their seat to ask; when they pick yours too, you swap. That is how anyone moves once every seat is taken. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, block more shots with the saucer's shield, open fire from further off and rethink their plans sooner), the match length (a single round, best of 3 or best of 5) and whether rounds take turns between the tractor and the bull or all have the same one. Everyone, host included, presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size moves the newest extra Greys to a free seat. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
 
 In the match, whatever pressed Ready on each machine (a keyboard or a gamepad) plays the seat its player picked, for the whole match; with **More players** turned on in the lobby, anyone else at that machine joins with Enter or A, just like couch play. Bots fill every empty seat, and take over when someone leaves. Someone who joins while a match is on goes straight into a free seat. When the match is decided, each machine votes: if all of them want a rematch it starts over with the same seats, otherwise everyone goes back to the lobby.
 

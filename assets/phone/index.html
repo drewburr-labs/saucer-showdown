@@ -66,10 +66,12 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 #knob { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px; border-radius: 50%; background: var(--team); }
 .k { position: absolute; border-radius: 50%; border: 4px solid; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font: 24px Title, sans-serif; pointer-events: none; transform: translate(-50%, -50%); text-align: center; }
+.k[hidden] { display: none; }
 .k small { font: 560 12px Body, sans-serif; }
 .k.on { filter: brightness(1.8); }
 .jump { border-color: var(--gold); background: #574a1c; }
 .use { border-color: #59d7ff; background: #173a52; }
+.guard { border-color: #b9a5ff; background: #392a66; font-size: 19px; }
 .fire { border-color: #ff7a5a; background: #7a2a1c; }
 #down { position: absolute; left: 0; right: 0; top: 74px; text-align: center; color: var(--dim); pointer-events: none; }
 #shade { background: #05031299; z-index: 5; align-items: center; justify-content: center; }
@@ -97,7 +99,7 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 
 <div id="pad" class="screen">
   <div id="stick" class="half"><div id="base"><div id="knob"></div></div></div>
-  <div id="btns" class="half"><div class="k" id="k1"></div><div class="k" id="k2"></div></div>
+  <div id="btns" class="half"><div class="k" id="k1"></div><div class="k" id="k2"></div><div class="k" id="k3" hidden></div></div>
   <div id="bar"><div id="who"><img id="face" alt=""><span id="whoText"></span><img id="gun" alt="Ray gun"></div>
     <button class="menuBtn" aria-label="Menu"><svg width="26" height="22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 3h22M2 11h22M2 19h22"/></svg></button></div>
   <div id="down"></div>
@@ -111,7 +113,7 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const JUMP = 1, ACTION = 2, BEAM = 4; // InputFrame's button bits
+const JUMP = 1, ACTION = 2, BEAM = 4, SHIELD = 8; // InputFrame's button bits
 const BUILD = "{{BUILD}}", WS_PORT = "{{WS_PORT}}";
 const COLORS = [["#a66bff", "#c9a5ff", "#33235a"], ["#5fd35f", "#98eb98", "#1c3a29"]];
 
@@ -298,12 +300,12 @@ $("again").onclick = () => say(state.decided ? { t: "vote", again: true } : { t:
 $("back").onclick = () => say({ t: "vote", again: false });
 
 // ---- The controller ----
-const LAYOUT = { // left button, right button: [bit, name, hint, look]. Fire is always the right one.
+const LAYOUT = { // left button, right button, one above the left: [bit, name, hint, look]. Fire is always the right one.
   grey: [[JUMP, "Jump", "", "jump"], [ACTION, "Use", "", "use"]],
   warrior: [[JUMP, "Jump", "hold to hover", "jump"], [ACTION, "Fire", "stick aims", "fire"]],
-  overlord: [[BEAM, "Beam", "hold", "use"], [ACTION, "Fire", "stick aims", "fire"]],
+  overlord: [[BEAM, "Beam", "hold", "use"], [ACTION, "Fire", "stick aims", "fire"], [SHIELD, "Shield", "", "guard"]],
 };
-const KEYS = ["k1", "k2"];
+const KEYS = ["k1", "k2", "k3"];
 function drawPad(before) {
   const m = me(), warrior = state.kind === "warrior";
   $("pad").classList.toggle("t1", m.team === 1);
@@ -314,12 +316,13 @@ function drawPad(before) {
   setSrc("gun", "/raygun" + m.team + ".svg");
   $("whoText").textContent = m.name + ", " + { grey: "Grey", warrior: "warrior", overlord: "Overlord" }[state.kind];
   $("down").textContent = state.alive ? "" : "You're down. Back in a moment…";
+  KEYS.forEach((id, i) => { $(id).hidden = i >= LAYOUT[state.kind].length; });
   LAYOUT[state.kind].forEach(([, name, hint, look], i) => {
     const k = $(KEYS[i]);
     if (k.dataset.is !== name + hint) {
       k.dataset.is = name + hint;
       k.replaceChildren(name, ...(hint ? [make("small", "", hint)] : []));
-      k.classList.remove("jump", "use", "fire");
+      k.classList.remove("jump", "use", "fire", "guard");
       k.classList.add(look);
     }
   });
@@ -330,17 +333,17 @@ function setSrc(id, src) { if ($(id).getAttribute("src") !== src) $(id).src = sr
 
 // Where the stick rests and the buttons sit: down by the thumbs, whatever the
 // size and whichever way up the phone is. Right is the bigger, higher one.
-let spots = [[0, 0, 0], [0, 0, 0]], rest = [0, 0];
+let spots = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], rest = [0, 0];
 function place() {
   const box = $("btns").getBoundingClientRect(), w = box.width, h = box.height;
   if (!w) return;
   const foot = Math.max(14, h * 0.05) + parseFloat(getComputedStyle($("bar")).top) - 8;
-  const r2 = Math.min(62, w * 0.24), r1 = Math.min(56, w * 0.22);
+  const r2 = Math.min(62, w * 0.24), r1 = Math.min(56, w * 0.22), r3 = Math.min(46, w * 0.18);
   // Close enough for one thumb, by the outer edge. Never mirrored: Fire is the
   // right-hand button in either hand.
   const edge = Math.max(12, w * 0.07), apart = Math.min(r1 + r2 + 16, w - edge - r2 - r1 - 6);
   const x1 = swapped ? edge + r1 : w - edge - r2 - apart;
-  spots = [[x1, h - foot - r1, r1], [x1 + apart, h - foot - r1 * 0.9 - r2, r2]];
+  spots = [[x1, h - foot - r1, r1], [x1 + apart, h - foot - r1 * 0.9 - r2, r2], [x1, h - foot - 2 * r1 - 14 - r3, r3]];
   KEYS.forEach((id, i) => {
     const [x, y, r] = spots[i];
     Object.assign($(id).style, { left: x + "px", top: y + "px", width: 2 * r + "px", height: 2 * r + "px" });
@@ -359,7 +362,7 @@ let stick = null, move = [0, 0], held = new Map(), sent = "", sentAt = 0;
 function buttons() {
   if (!state || !LAYOUT[state.kind]) return 0;
   let b = 0;
-  for (const i of held.values()) if (i >= 0) b |= LAYOUT[state.kind][i][0];
+  for (const i of held.values()) if (LAYOUT[state.kind][i]) b |= LAYOUT[state.kind][i][0];
   return b;
 }
 function push(force) {
@@ -411,8 +414,9 @@ half.addEventListener("pointercancel", stickUp);
 const side = $("btns");
 function nearest(e) {
   const r = side.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  const d = spots.map(s => Math.hypot(x - s[0], y - s[1]) - s[2]);
-  const i = d[0] < d[1] ? 0 : 1;
+  const n = state && LAYOUT[state.kind] ? LAYOUT[state.kind].length : 2;
+  const d = spots.slice(0, n).map(s => Math.hypot(x - s[0], y - s[1]) - s[2]);
+  const i = d.indexOf(Math.min(...d));
   return d[i] < 70 ? i : -1;
 }
 function press(e) {

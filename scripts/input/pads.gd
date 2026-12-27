@@ -101,6 +101,11 @@ static func trigger_button(id: int, code: int) -> int:
 	return JOY_BUTTON_LEFT_SHOULDER if code == LT else JOY_BUTTON_RIGHT_SHOULDER
 
 
+## Whether shoulder button `code` is pad `id`'s stand-in for a trigger.
+static func is_trigger(id: int, code: int) -> bool:
+	return code in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and trigger_button(id, LT) >= 0
+
+
 static func kind(id: int) -> int:
 	if not ids().has(id):
 		return Kind.XBOX

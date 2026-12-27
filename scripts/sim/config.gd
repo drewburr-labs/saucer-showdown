@@ -48,6 +48,11 @@ const WRECK_HALF := Vector2(26, 8)
 # Combat
 const SHIELD_TIME := 1.5
 const OV_SHIELD_TIME := 2.5
+# The saucer's own shield, raised with a button: brief, so it has to be timed.
+const GUARD_TIME := 0.6 # how long it stays up; it stops every shot that reaches it
+const GUARD_RADIUS := 38.0
+const GUARD_RECHARGE := 6.0 # after it drops, if it stopped nothing
+const GUARD_RECHARGE_BLOCK := 2.0 # and if it stopped a shot
 const BOLT_SPEED := 480.0
 const BOLT_RANGE := 280.0
 const FIRE_CD := 0.45 # warrior ray gun

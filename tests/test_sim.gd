@@ -39,6 +39,8 @@ func _init() -> void:
 	_run("bull round survives a snapshot", _test_bull_snapshot)
 	_run("economic win", _test_economic_win)
 	_run("saucer takes three hits", _test_saucer_hp)
+	_run("saucer's shield blocks shots and recharges", _test_guard)
+	_run("bots block some shots, better ones more", _test_bot_guard)
 	_run("military win and saucer wrecks", _test_military_win)
 	_run("use picks a cow up and puts it down", _test_pick_up)
 	_run("probe station makes a warrior", _test_station)
@@ -531,6 +533,103 @@ func _test_saucer_hp() -> void:
 	_check(not g.alive, "a grey still goes down in one")
 
 
+## A bolt from team 1 flying right at `o`, `dist` px off to its left.
+func _bolt_at(sim: Sim, o: E.Unit, dist: float, from_kind: int) -> void:
+	var b := E.Bolt.new()
+	b.id = sim._new_id()
+	b.pos = o.pos + Vector2(-dist, 0.0)
+	b.vel = Vector2(Cfg.BOLT_SPEED, 0.0)
+	b.team = 1 - o.team
+	b.from_kind = from_kind
+	b.life = 0.5
+	sim.bolts.append(b)
+
+
+func _test_guard() -> void:
+	var sim := _sim(1, 1)
+	sim.cows.clear()
+	var o := sim.overlord(0)
+	o.pos = Vector2(400.0, 300.0)
+	o.shield_t = 0.5
+	o.in_shield = true
+	sim.step()
+	_check(o.guard_t <= 0.0 and o.guard_cd <= 0.0, "a press under the respawn shield isn't spent")
+	o.shield_t = 0.0
+	sim.step()
+	_check(o.guard_t <= 0.0, "holding the button doesn't raise it")
+	o.in_shield = false
+	sim.step()
+
+	# One press stops shots from a saucer and a warrior alike.
+	o.in_shield = true
+	o.in_action = true
+	sim.step()
+	_check(o.guard_t > 0.0, "a press raises it")
+	_check(sim.bolts.is_empty(), "no shooting from behind it")
+	_bolt_at(sim, o, 60.0, E.Kind.OVERLORD)
+	_bolt_at(sim, o, 90.0, E.Kind.GREY)
+	var blocks := 0
+	for i in 15:
+		sim.step()
+		blocks += sim.events.filter(func(ev: Dictionary) -> bool: return ev["type"] == "block").size()
+	_check(blocks == 2 and o.hp == Cfg.OV_HP and sim.bolts.is_empty(), "both shots blocked (%d), hp %d" % [blocks, o.hp])
+	_check(o.guard_cd <= Cfg.GUARD_TIME + Cfg.GUARD_RECHARGE_BLOCK, "a block shortens the recharge")
+	o.in_action = false
+	o.in_shield = false
+	_steps(sim, int(Cfg.GUARD_TIME * 60.0))
+	_check(o.guard_t <= 0.0 and o.guard_cd > 0.0, "it drops, and recharges")
+	o.in_shield = true
+	sim.step()
+	_check(o.guard_t <= 0.0, "it can't be raised while recharging")
+	_bolt_at(sim, o, 60.0, E.Kind.GREY)
+	_steps(sim, 15)
+	_check(o.hp == Cfg.OV_HP - 1, "a shot lands once it's down")
+	o.in_shield = false
+	_steps(sim, int(Cfg.GUARD_RECHARGE_BLOCK * 60.0))
+	o.in_shield = true
+	sim.step()
+	_check(o.guard_t > 0.0, "ready again soon after a block")
+
+	# Raised for nothing, it takes the long recharge.
+	o.in_shield = false
+	_steps(sim, int((Cfg.GUARD_TIME + Cfg.GUARD_RECHARGE_BLOCK) * 60.0) + 5)
+	_check(o.guard_cd > 0.0, "a miss recharges slower")
+	_steps(sim, int((Cfg.GUARD_RECHARGE - Cfg.GUARD_RECHARGE_BLOCK) * 60.0))
+	_check(o.guard_cd <= 0.0, "but it does come back")
+
+	var g := sim.unit_at(0, 1)
+	g.shield_t = 0.0
+	g.in_shield = true
+	sim.step()
+	_check(g.guard_t <= 0.0, "greys have no shield to raise")
+
+
+func _test_bot_guard() -> void:
+	var blocked := []
+	for skill: int in [Bot.Skill.EASY, Bot.Skill.HARD]:
+		var sim := Sim.new(5, 1, skill)
+		_sims.append(sim)
+		var o := sim.overlord(0)
+		var n := 0
+		for i in 60:
+			sim.bolts.clear()
+			o.pos = Vector2(400.0, 300.0)
+			o.vel = Vector2.ZERO
+			o.shield_t = 0.0
+			o.guard_t = 0.0
+			o.guard_cd = 0.0
+			o.prev_shield = false
+			o.hp = Cfg.OV_HP
+			_bolt_at(sim, o, 110.0, E.Kind.GREY)
+			for t in 20:
+				sim.bots[o.id].think()
+				o.in_move = Vector2.ZERO
+				sim.step()
+				n += sim.events.filter(func(ev: Dictionary) -> bool: return ev["type"] == "block" and ev["id"] == o.id).size()
+		blocked.append(n)
+	_check(blocked[0] < 20 and blocked[1] > 25 and blocked[1] < 60, "blocked of 60: Easy %d, Hard %d" % blocked)
+
+
 func _test_military_win() -> void:
 	var sim := _sim(1, 1)
 	sim.cows.clear()
@@ -819,7 +918,7 @@ func _frames(units: int, humans: Array, n: int, p_seed: int) -> Array[PackedByte
 				held[i] = {
 					"move": Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)),
 					"aim": Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) if rng.randf() < 0.3 else Vector2.ZERO,
-					"jump": rng.randf() < 0.3, "action": rng.randf() < 0.4, "beam": rng.randf() < 0.3,
+					"jump": rng.randf() < 0.3, "action": rng.randf() < 0.4, "beam": rng.randf() < 0.3, "shield": rng.randf() < 0.3,
 				}
 			InputFrame.put(f, i, held[i])
 		out.append(f)
@@ -841,17 +940,17 @@ func _test_fmath() -> void:
 func _test_input_frame() -> void:
 	var f := InputFrame.all_bots(4)
 	_check(f.size() == 4 * InputFrame.UNIT_BYTES, "frame size")
-	InputFrame.put(f, 2, {"move": Vector2(-1.0, 1.0), "aim": Vector2(0.5, -0.25), "jump": true, "beam": true})
+	InputFrame.put(f, 2, {"move": Vector2(-1.0, 1.0), "aim": Vector2(0.5, -0.25), "jump": true, "beam": true, "shield": true})
 	_check(InputFrame.is_bot(f, 1) and InputFrame.is_bot(f, 3), "untouched units stay bots")
 	_check(not InputFrame.is_bot(f, 2), "a put unit is human")
 	var u := E.Unit.new()
 	InputFrame.apply(f, 2, u)
 	_check(u.in_move == Vector2(-1.0, 1.0), "full deflection survives exactly: %s" % u.in_move)
 	_check(absf(u.in_aim.x - 0.5) < 0.005 and absf(u.in_aim.y + 0.25) < 0.005, "aim within a step: %s" % u.in_aim)
-	_check(u.in_jump and u.in_beam and not u.in_action, "buttons")
+	_check(u.in_jump and u.in_beam and u.in_shield and not u.in_action, "buttons")
 	# Packing an already-quantised value gives the same bytes back.
 	var g := InputFrame.all_bots(4)
-	InputFrame.put(g, 2, {"move": u.in_move, "aim": u.in_aim, "jump": true, "beam": true})
+	InputFrame.put(g, 2, {"move": u.in_move, "aim": u.in_aim, "jump": true, "beam": true, "shield": true})
 	_check(g == f, "re-packing is stable")
 
 

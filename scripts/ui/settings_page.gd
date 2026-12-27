@@ -236,12 +236,12 @@ func _display_tab() -> Control:
 
 
 func _controls_tab() -> Control:
-	var box := UI.column(10)
+	var box := UI.column(6)
 	box.name = "Controls"
 	var grid := GridContainer.new()
 	grid.columns = 1 + DEVICES.size()
 	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("v_separation", 2)
 	box.add_child(grid)
 	grid.add_child(UI.label("", 15))
 	for head: String in ["Player 1 keyboard", "Player 2 keyboard", "Gamepad"]:

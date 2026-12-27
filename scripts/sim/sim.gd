@@ -14,7 +14,7 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 4
+const STATE_VERSION := 5
 
 enum Win { NONE, MILITARY, ECONOMIC, TRACTOR, BULL }
 const WIN_NAMES := ["", "Military", "Economic", "Tractor", "Bull"]
@@ -173,6 +173,7 @@ func step() -> void:
 	for u: E.Unit in units:
 		u.prev_jump = u.in_jump
 		u.prev_action = u.in_action
+		u.prev_shield = u.in_shield
 
 
 # --- Units ---------------------------------------------------------------
@@ -200,10 +201,29 @@ func _step_unit(u: E.Unit, dt: float) -> void:
 			_respawn(u)
 		return
 	if u.kind == E.Kind.OVERLORD:
+		_step_guard(u, dt)
 		_step_overlord(u, dt)
 	else:
 		_step_grey(u, dt)
 	_try_fire(u)
+
+
+## A fresh press raises the saucer's shield for a moment, then it recharges.
+## It does nothing while the shield from respawning is still on, so a press
+## then isn't wasted.
+func _step_guard(u: E.Unit, dt: float) -> void:
+	u.guard_t = maxf(0.0, u.guard_t - dt)
+	u.guard_cd = maxf(0.0, u.guard_cd - dt)
+	if u.in_shield and not u.prev_shield and u.guard_cd <= 0.0 and u.shield_t <= 0.0:
+		u.guard_t = Cfg.GUARD_TIME
+		u.guard_cd = Cfg.GUARD_TIME + Cfg.GUARD_RECHARGE
+
+
+## The raised shield stopped a bolt: it recharges sooner. It stays up for the
+## rest of its time, so one press can stop several.
+func _block(u: E.Unit, b: E.Bolt) -> void:
+	u.guard_cd = minf(u.guard_cd, u.guard_t + Cfg.GUARD_RECHARGE_BLOCK)
+	events.append({"type": "block", "pos": b.pos, "team": u.team, "id": u.id})
 
 
 func _step_overlord(u: E.Unit, dt: float) -> void:
@@ -306,7 +326,7 @@ func _try_fire(u: E.Unit) -> void:
 		return
 	if u.kind == E.Kind.GREY and (not u.warrior or u.riding or u.held_by != null):
 		return
-	if u.kind == E.Kind.OVERLORD and u.in_beam:
+	if u.kind == E.Kind.OVERLORD and (u.in_beam or u.guard_t > 0.0):
 		return
 	var dir := Vector2(u.facing, 0.0)
 	if u.in_aim.length() > 0.3:
@@ -379,6 +399,8 @@ func _respawn(u: E.Unit) -> void:
 	u.vel = Vector2.ZERO
 	u.alive = true
 	u.hp = Cfg.OV_HP
+	u.guard_t = 0.0
+	u.guard_cd = 0.0
 	u.grounded = false
 	u.on_plat = -1
 	u.coyote_t = 0.0
@@ -734,6 +756,12 @@ func _step_bolts(dt: float) -> void:
 		for u: E.Unit in units:
 			if not u.alive or u.team == b.team or u.shield_t > 0.0:
 				continue
+			if u.guard_t > 0.0:
+				if b.pos.distance_to(u.pos) <= Cfg.GUARD_RADIUS:
+					_block(u, b)
+					bolts.erase(b)
+					break
+				continue
 			if absf(b.pos.x - u.pos.x) <= u.half.x + 3.0 and absf(b.pos.y - u.pos.y) <= u.half.y + 3.0:
 				hit(u, "overlord" if b.from_kind == E.Kind.OVERLORD else "warrior")
 				bolts.erase(b)
@@ -834,7 +862,8 @@ func save_state() -> PackedByteArray:
 				u.warrior, u.speedy, u.hover_fuel, _ref(live, u.carrying), u.riding,
 				_ref(live, u.held_by), u.drop_t, u.gate_t,
 				u.in_move, u.in_aim, u.in_jump, u.in_action, u.in_beam,
-				u.prev_jump, u.prev_action, u.jump_buf, u.coyote_t, u.drop_held])
+				u.prev_jump, u.prev_action, u.jump_buf, u.coyote_t, u.drop_held,
+				u.guard_t, u.guard_cd, u.in_shield, u.prev_shield])
 	var cs := []
 	for c: E.Cow in cows:
 		cs.append([c.id, c.pos, c.vel, c.state, _ref(live, c.holder), c.probed,
@@ -849,7 +878,7 @@ func save_state() -> PackedByteArray:
 	for b: Bot in bots:
 		bots_s.append([b.plan, b.plan_t, b.air_x, b.task, b.task_t,
 				_ref(live, b.task_unit), _ref(live, b.task_cow), b.task_station,
-				b.via_station, b.trigger_t, b.rng.state, b.rest_t])
+				b.via_station, b.trigger_t, b.rng.state, b.rest_t, b.judged_bolt])
 	return var_to_bytes([STATE_VERSION, greys_per_team, tick, time, winner, win_reason,
 			_cow_t, _next_id, rng.state, silo.duplicate(), station_owner.duplicate(),
 			[tractor.pos, tractor.dir, _ref(live, tractor.rider)],
@@ -904,6 +933,7 @@ func load_state(bytes: PackedByteArray) -> void:
 		u.in_move = a[20]; u.in_aim = a[21]; u.in_jump = a[22]; u.in_action = a[23]
 		u.in_beam = a[24]; u.prev_jump = a[25]; u.prev_action = a[26]
 		u.jump_buf = a[27]; u.coyote_t = a[28]; u.drop_held = a[29]
+		u.guard_t = a[30]; u.guard_cd = a[31]; u.in_shield = a[32]; u.prev_shield = a[33]
 	for i in cows.size():
 		cows[i].holder = live.get(s[13][i][4])
 	for i in wrecks.size():
@@ -924,7 +954,7 @@ func load_state(bytes: PackedByteArray) -> void:
 		b.plan = a[0]; b.plan_t = a[1]; b.air_x = a[2]; b.task = a[3]; b.task_t = a[4]
 		b.task_unit = live.get(a[5]); b.task_cow = live.get(a[6]); b.task_station = a[7]
 		b.via_station = a[8]; b.trigger_t = a[9]; b.rng.state = a[10]
-		b.rest_t = a[11]
+		b.rest_t = a[11]; b.judged_bolt = a[12]
 
 
 ## A 32-bit fingerprint of the whole state. Peers compare these to catch a

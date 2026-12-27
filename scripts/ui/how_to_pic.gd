@@ -92,6 +92,28 @@ func _ov_fly(w: float, h: float) -> void:
 	_grey(Vector2(w * 0.5 + sin(_t * 0.6 + 2.0) * w * 0.35, h - 14.0), 0.9, THEM, _t * 10.0)
 
 
+## An enemy saucer shoots; ours raises its shield just in time, and the shot
+## stops at it.
+func _ov_shield(w: float, h: float) -> void:
+	var k := fmod(_t, 2.0)
+	var sp := Vector2(w * 0.72, h * 0.42 + sin(_t * 2.0) * 2.0)
+	var foe := Vector2(w * 0.18, sp.y)
+	var r := Cfg.GUARD_RADIUS * 0.8
+	_saucer(foe, 0.7, THEM)
+	_saucer(sp, 0.7, US)
+	var c: Color = Cfg.TEAM_COLORS[US].lightened(0.45)
+	var fly := (k - 0.3) / 0.6
+	if fly >= 0.0 and fly < 1.0:
+		_bolt(Vector2(lerpf(foe.x + 32.0, sp.x - r, fly), sp.y), 1.0, THEM, 1.0)
+	var up := (k - 0.7) / Cfg.GUARD_TIME
+	if up >= 0.0 and up < 1.0:
+		draw_circle(sp, r, Color(c, 0.22), true, -1.0, true)
+		draw_arc(sp, r, 0.0, TAU, 40, c, 1.5 + 3.0 * (1.0 - up), true)
+	var hit := (k - 0.9) / 0.3
+	if hit >= 0.0 and hit < 1.0:
+		draw_circle(sp - Vector2(r, 0), 12.0 * (1.0 - hit), Color(1, 1, 1, 0.8 * (1.0 - hit)), true, -1.0, true)
+
+
 ## The saucer lifts a teammate off the ground and drops it on a high plank.
 func _ov_carry(w: float, h: float) -> void:
 	var cycle := 4.2

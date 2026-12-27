@@ -34,12 +34,13 @@ extends RefCounted
 ## "in match" false ends it. When a match is decided everyone votes: if they
 ## all want to play again a new START replays it, otherwise LOBBY ends it.
 ## PROTOCOL 10 made room for eight gamepads in the local input packet.
+## PROTOCOL 11 added the shield button to INPUT and FRAME.
 
 const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 10
+const PROTOCOL := 11
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 

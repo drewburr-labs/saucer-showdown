@@ -8,17 +8,18 @@ extends RefCounted
 ##   1  move.y
 ##   2  aim.x
 ##   3  aim.y
-##   4  buttons: JUMP | ACTION | BEAM, or BOT when the sim's own bot drives it
+##   4  buttons: JUMP | ACTION | BEAM | SHIELD, or BOT when the sim's own bot drives it
 ## Sticks are quantised here, so every peer feeds the sim the same values.
 
 const UNIT_BYTES := 5
 const JUMP := 1
 const ACTION := 2
 const BEAM := 4
+const SHIELD := 8
 const BOT := 128
 # Only in LocalInput packets, for the host's seating; never in a frame.
 const JOIN := 16
-const PLAY_BUTTONS := JUMP | ACTION | BEAM
+const PLAY_BUTTONS := JUMP | ACTION | BEAM | SHIELD
 
 
 ## A frame with every unit left to its bot.
@@ -31,7 +32,7 @@ static func all_bots(unit_count: int) -> PackedByteArray:
 
 
 ## Write one human unit's input into `frame`. `s` is shaped like LocalInput's
-## state: move, aim, jump, action, beam.
+## state: move, aim, jump, action, beam, shield.
 static func put(frame: PackedByteArray, unit_index: int, s: Dictionary) -> void:
 	var o := unit_index * UNIT_BYTES
 	var move: Vector2 = s.get("move", Vector2.ZERO)
@@ -42,7 +43,8 @@ static func put(frame: PackedByteArray, unit_index: int, s: Dictionary) -> void:
 	frame.encode_s8(o + 3, _q(aim.y))
 	frame[o + 4] = (JUMP if s.get("jump", false) else 0) \
 			| (ACTION if s.get("action", false) else 0) \
-			| (BEAM if s.get("beam", false) else 0)
+			| (BEAM if s.get("beam", false) else 0) \
+			| (SHIELD if s.get("shield", false) else 0)
 
 
 static func is_bot(frame: PackedByteArray, unit_index: int) -> bool:
@@ -58,6 +60,7 @@ static func apply(frame: PackedByteArray, unit_index: int, u) -> void:
 	u.in_jump = b & JUMP != 0
 	u.in_action = b & ACTION != 0
 	u.in_beam = b & BEAM != 0
+	u.in_shield = b & SHIELD != 0
 
 
 static func _q(v: float) -> int:

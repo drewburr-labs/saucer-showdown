@@ -18,7 +18,7 @@ enum W { SINE, TRI, SAW, SQUARE, NOISE }
 enum F { LP, BP, HP }
 
 const SOUNDS := [
-	"shot_saucer", "shot_ray", "hit", "boom_big", "boom_small", "jump", "land",
+	"shot_saucer", "shot_ray", "hit", "shield_up", "shield_block", "boom_big", "boom_small", "jump", "land",
 	"moo1", "moo2", "pickup", "beam_loop", "tractor_loop", "tractor_start", "deposit",
 	"bull_snort", "bull_charge",
 	"heist", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
@@ -71,6 +71,22 @@ func _hit() -> void:
 	var z := _tone(_buf(0.7), 0.0, 0.14, 600.0, 110.0, W.SQUARE, 0.3, 0.001, 0.05)
 	b = _mix(b, _filt(z, F.LP, 2500.0))
 	_wav("hit", b)
+
+
+## A saucer raising its shield: a quick rising hum.
+func _shield_up() -> void:
+	var b := _tone(_buf(0.5), 0.0, 0.3, 260.0, 780.0, W.TRI, 0.5, 0.01, 0.0, {"curve": 0.5, "rel": 0.15})
+	b = _tone(b, 0.0, 0.3, 390.0, 1170.0, W.SINE, 0.3, 0.01, 0.0, {"curve": 0.5, "rel": 0.15})
+	_wav("shield_up", _echo(b, 0.05, 0.25, 0.25))
+
+
+## A shot stopped by the shield: a bright glassy ping over a soft thud.
+func _shield_block() -> void:
+	var b := _buf(0.7)
+	for p: Array in [[1320.0, 0.5, 0.22], [1980.0, 0.35, 0.16], [3530.0, 0.15, 0.08]]:
+		b = _tone(b, 0.0, 0.7, p[0], p[0], W.SINE, p[1], 0.001, p[2])
+	b = _tone(b, 0.0, 0.15, 320.0, 140.0, W.TRI, 0.5, 0.001, 0.06)
+	_wav("shield_block", _echo(b, 0.07, 0.3, 0.3))
 
 
 ## A saucer going down: a noise blast closing into rumble, a falling thump and

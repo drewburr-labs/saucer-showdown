@@ -22,7 +22,7 @@ const KEY := "ffd84a" # gold, for the controls named in the rules
 
 ## Every element's section: its name in the list, where it is on the farm,
 ## and a card per rule ("cards", [picture, rule]). In the text, {move}, {jump}, {fire}, {use},
-## {beam} and {down} are the controls, named in gold.
+## {beam}, {shield} and {down} are the controls, named in gold.
 const ELEMENTS := [
 	{
 		"name": "Overlord",
@@ -32,6 +32,7 @@ const ELEMENTS := [
 			["ov_carry", "Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot."],
 			["ov_bank", "Beam a cow into your silo to bank it."],
 			["ov_claim", "Touch a Probe Station to claim it for your team."],
+			["ov_shield", "Press {shield} just before a shot lands to block it. The shield is brief and you can't shoot behind it, but it recharges, and sooner if it blocked something."],
 			["damage", "Your saucer takes 3 hits. Lose 3 saucers and you lose the round."],
 		],
 	},
@@ -262,7 +263,7 @@ func _rule_text(rule: String, size: int) -> RichTextLabel:
 func _controls() -> Control:
 	var box := _section("Controls", "What each player presses. Change any of it in Settings, under Controls.")
 	_keys = GridContainer.new()
-	_keys.columns = 6
+	_keys.columns = 7
 	_keys.add_theme_constant_override("h_separation", 26)
 	_keys.add_theme_constant_override("v_separation", 10)
 	box.add_child(_keys)
@@ -293,14 +294,14 @@ func _fill_keys() -> void:
 	for c in _keys.get_children():
 		c.free()
 	var rows := [
-		["", "Move", "Jump", "Fire / use", "Beam", "Join"],
-		["Player 1", Hud._moves("kb1"), Hud._bound("kb1", "jump"), Hud._bound("kb1", "action"), Hud._bound("kb1", "beam"), "always in"],
-		["Player 2", Hud._moves("kb2"), Hud._bound("kb2", "jump"), Hud._bound("kb2", "action"), Hud._bound("kb2", "beam"), Hud._bound("kb2", "join")],
+		["", "Move", "Jump", "Fire / use", "Beam", "Shield", "Join"],
+		["Player 1", Hud._moves("kb1"), Hud._bound("kb1", "jump"), Hud._bound("kb1", "action"), Hud._bound("kb1", "beam"), Hud._bound("kb1", "shield"), "always in"],
+		["Player 2", Hud._moves("kb2"), Hud._bound("kb2", "jump"), Hud._bound("kb2", "action"), Hud._bound("kb2", "beam"), Hud._bound("kb2", "shield"), Hud._bound("kb2", "join")],
 	]
 	var kinds := Hud.Pads.kinds()
 	for k: int in kinds:
 		rows.append([Hud.Pads.KIND_NAMES[k] if kinds.size() > 1 else "Gamepad", "Stick / D-pad", Hud._pad_bound("jump", k),
-				Hud._pad_bound("action", k), Hud._pad_bound("beam", k), Hud._pad_bound("jump", k)])
+				Hud._pad_bound("action", k), Hud._pad_bound("beam", k), Hud._pad_bound("shield", k), Hud._pad_bound("jump", k)])
 	for r in rows.size():
 		for i in rows[r].size():
 			var head: bool = r == 0 or i == 0
@@ -314,7 +315,7 @@ func _fill_keys() -> void:
 ## section's table heads it (the keys themselves are there).
 static func _fill(rule: String) -> String:
 	var words := {}
-	for k: String in ["move", "jump", "fire", "use", "beam", "down"]:
+	for k: String in ["move", "jump", "fire", "use", "beam", "shield", "down"]:
 		words[k] = "[color=#%s]%s[/color]" % [KEY, k]
 	return rule.format(words)
 

@@ -24,6 +24,7 @@ const SAUCER_SPEED := [0.75, 1.0, 1.0] # how hard bot Overlords push the stick
 const SHOT_REST := [0.55, 0.0, 0.0] # seconds, give or take half, between a saucer's shots
 const WARRIOR_REST := [0.6, 0.0, 0.0] # the same for grey warriors
 const DUEL_PAUSE := [[1.4, 2.6], [0.9, 1.8], [0.5, 1.1]] # between pot-shots at the rival saucer
+const BLOCK_CHANCE := [0.1, 0.35, 0.7] # that an Overlord raises its shield for a shot about to hit
 const REPLAN := [[8.0, 14.0], [8.0, 14.0], [5.0, 9.0]] # seconds a Grey sticks to a plan
 
 var sim # Sim; untyped to avoid a preload cycle
@@ -44,6 +45,7 @@ var task_cow = null
 var task_station := -1
 var via_station := -1
 var trigger_t := 0.0 # pause between pot-shots at the rival saucer
+var judged_bolt := -1 # newest bolt it has decided whether to block
 var rest_t := 0.0 # Easy: pause before the next shot
 
 
@@ -62,6 +64,7 @@ func think() -> void:
 	u.in_jump = false
 	u.in_action = false
 	u.in_beam = false
+	u.in_shield = false
 	if not u.alive:
 		plan = ""
 		task = ""
@@ -351,12 +354,33 @@ func _overlord() -> void:
 		move += Vector2(0.35 * FMath.cos_d(sim.time * 3.1 + u.id), 0.7 * FMath.sin_d(sim.time * 4.3 + u.id * 2.0))
 	u.in_move = move.limit_length(1.0) * SAUCER_SPEED[skill]
 
+	u.in_shield = _wants_block()
+
 	trigger_t -= Cfg.TICK
 	if not u.in_beam:
 		var t = _shot_target()
 		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0) and _shoot(t, SHOT_REST[skill]):
 			if t.kind == E.Kind.OVERLORD and u.fire_cd <= 0.0:
 				trigger_t = rng.randf_range(DUEL_PAUSE[skill][0], DUEL_PAUSE[skill][1])
+
+
+## Whether to raise the shield now: a shot is about to hit, and it's a shot
+## this bot reacts to. It decides once for each, so it misses some.
+func _wants_block() -> bool:
+	if u.guard_cd > 0.0 or u.shield_t > 0.0:
+		return false
+	for b: E.Bolt in sim.bolts:
+		if b.team == u.team or b.id <= judged_bolt:
+			continue
+		var gap: Vector2 = u.pos - b.pos
+		var dir: Vector2 = b.vel / Cfg.BOLT_SPEED
+		var ahead := gap.dot(dir)
+		if ahead <= 0.0 or ahead > minf(100.0, b.life * Cfg.BOLT_SPEED) or absf(gap.cross(dir)) > u.half.x:
+			continue
+		judged_bolt = b.id
+		if rng.randf() < BLOCK_CHANCE[skill]:
+			return true
+	return false
 
 
 ## The enemy Grey riding the tractor, or the one herding the bull from closest.

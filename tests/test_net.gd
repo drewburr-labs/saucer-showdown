@@ -59,7 +59,7 @@ class ScriptedInput extends LocalInput:
 		if n % 9 == 0 or held.is_empty():
 			held = {
 				"move": Vector2(rng.randi_range(-1, 1), rng.randi_range(-1, 1)),
-				"jump": rng.randf() < 0.3, "action": rng.randf() < 0.4, "beam": rng.randf() < 0.3,
+				"jump": rng.randf() < 0.3, "action": rng.randf() < 0.4, "beam": rng.randf() < 0.3, "shield": rng.randf() < 0.3,
 			}
 		s.merge(held, true)
 		return s

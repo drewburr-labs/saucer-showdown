@@ -19,7 +19,7 @@ const UI_GOLD := Color("ffd84a") # the menus' gold (UiKit.GOLD)
 ## builds from the current bindings.
 const HELP := [
 	["", ""],
-	["", "Overlord (saucer): flies, shoots, beams cows or teammates, claims Probe Stations by touch."],
+	["", "Overlord (saucer): flies, shoots, beams cows or teammates, claims Probe Stations by touch. Its shield blocks shots."],
 	["", "Grey: carries cows. Use next to a cow to pick it up, or the tractor to ride it."],
 	["", "Greys shoo the bull by standing beside it. Down + jump drops through a platform."],
 	["", "Stand in a Probe Station with a cow to become a warrior; in a wormhole for a speed boost."],
@@ -310,10 +310,10 @@ func _draw_net() -> void:
 
 ## Every row of the controls overlay, naming each action's first binding.
 func _help() -> Array:
-	var kb := "%s move  ·  %s jump  ·  %s fire / use  ·  %s tractor beam"
+	var kb := "%s move  ·  %s jump  ·  %s fire / use  ·  %s tractor beam  ·  %s shield"
 	return [
-		["P1", kb % [_moves("kb1"), _bound("kb1", "jump"), _bound("kb1", "action"), _bound("kb1", "beam")]],
-		["P2", kb % [_moves("kb2"), _bound("kb2", "jump"), _bound("kb2", "action"), _bound("kb2", "beam")]
+		["P1", kb % [_moves("kb1"), _bound("kb1", "jump"), _bound("kb1", "action"), _bound("kb1", "beam"), _bound("kb1", "shield")]],
+		["P2", kb % [_moves("kb2"), _bound("kb2", "jump"), _bound("kb2", "action"), _bound("kb2", "beam"), _bound("kb2", "shield")]
 				+ "  ·  %s join" % _bound("kb2", "join")],
 	] + _pad_help() + HELP
 
@@ -325,9 +325,9 @@ static func _pad_help() -> Array:
 	var rows := []
 	for k: int in kinds:
 		rows.append([Pads.KIND_NAMES[k] if kinds.size() > 1 else "Pad",
-				"Stick move  ·  %s%s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  %s menu" % [
+				"Stick move  ·  %s%s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  %s shield  ·  %s menu" % [
 				"" if k in [Pads.Kind.JOYCON_L, Pads.Kind.JOYCON_R] else "right stick aim  ·  ",
-				_pad_bound("jump", k), _pad_bound("action", k), _pad_bound("beam", k), Pads.button_name(JOY_BUTTON_START, k)]])
+				_pad_bound("jump", k), _pad_bound("action", k), _pad_bound("beam", k), _pad_bound("shield", k), Pads.button_name(JOY_BUTTON_START, k)]])
 	return rows
 
 
