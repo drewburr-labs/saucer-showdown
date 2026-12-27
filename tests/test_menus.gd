@@ -218,6 +218,39 @@ func _run() -> void:
 	_check(m.page() == "home", "B leaves settings")
 	_check(g.listening() == "" and g._sound._track == "menu", "which stops the song, and the menus' music is back")
 
+	print("30 fps in menus")
+	_check(Settings.value("menu_fps_cap") == false, "it's off to start with")
+	Settings.set_value("max_fps", 144)
+	Settings.apply_display()
+	await _ticks()
+	_check(Engine.max_fps == 144, "so the menus run at the player's own limit (got %d)" % Engine.max_fps)
+	m.show_page("settings")
+	tabs.current_tab = m._settings._menu_fps.get_parent().get_index()
+	await _frames(2)
+	m._settings._menu_fps.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(Settings.value("menu_fps_cap") == true, "A on it turns it on, and saves it")
+	_check(Engine.max_fps == 30, "and it takes effect at once (got %d)" % Engine.max_fps)
+	Settings.set_value("max_fps", 0)
+	Settings.apply_display()
+	_check(Engine.max_fps == 30, "it caps an unlimited frame rate too (got %d)" % Engine.max_fps)
+	g.start_local(1)
+	await _ticks()
+	_check(Engine.max_fps == 0, "a match runs at the player's own limit (got %d)" % Engine.max_fps)
+	await _pad(JOY_BUTTON_START)
+	await _ticks()
+	_check(m.page() == "pause" and Engine.max_fps == 30, "the in-game menu is capped (got %d)" % Engine.max_fps)
+	await _pad(JOY_BUTTON_B)
+	await _ticks()
+	_check(m.page() == "" and Engine.max_fps == 0, "and resuming lifts it (got %d)" % Engine.max_fps)
+	g.close_local()
+	Settings.set_value("menu_fps_cap", false)
+	Settings.apply_display()
+	await _ticks()
+	_check(Engine.max_fps == 0, "turned off, nothing is capped (got %d)" % Engine.max_fps)
+	m.show_page("home")
+	await _frames(2)
+
 	print("lost focus comes back")
 	m.get_viewport().gui_release_focus()
 	await _pad(JOY_BUTTON_DPAD_DOWN)
@@ -314,6 +347,12 @@ func _run() -> void:
 	print("ALL TESTS PASSED" if _failed == 0 else "%d FAILED" % _failed)
 	_watchdog.stop()
 	quit(1 if _failed > 0 else 0)
+
+
+## Long enough for the game loop to notice a menu opening or closing.
+func _ticks() -> void:
+	for i in 3:
+		await physics_frame
 
 
 ## The first open seat button in a lobby team's list.

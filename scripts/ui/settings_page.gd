@@ -24,6 +24,7 @@ var _res: OptionButton
 var _res_list: Array = []
 var _vsync: CheckBox
 var _fps: OptionButton
+var _menu_fps: CheckBox
 var _show_fps: CheckBox
 var _discord: CheckBox
 const DEVICES := ["kb1", "kb2", "pad"]
@@ -72,6 +73,7 @@ func open() -> void:
 	_res.disabled = Settings.value("window_mode") != Settings.WindowMode.WINDOWED
 	_vsync.set_pressed_no_signal(Settings.value("vsync"))
 	_fps.select(maxi(0, Settings.FPS_CAPS.find(Settings.value("max_fps"))))
+	_menu_fps.set_pressed_no_signal(Settings.value("menu_fps_cap"))
 	_show_fps.set_pressed_no_signal(Settings.value("show_fps"))
 	_discord.set_pressed_no_signal(Settings.value("discord"))
 	_refresh_keys()
@@ -209,6 +211,12 @@ func _display_tab() -> Control:
 		Settings.set_value("max_fps", Settings.FPS_CAPS[i])
 		Settings.apply_display())
 	box.add_child(_row("Frame rate limit", _fps))
+	_menu_fps = CheckBox.new()
+	_menu_fps.text = "Limit menus and pause to %d fps (saves power)" % Settings.MENU_FPS
+	_menu_fps.toggled.connect(func(on: bool) -> void:
+		Settings.set_value("menu_fps_cap", on)
+		Settings.apply_frame_rate())
+	box.add_child(_menu_fps)
 	_vsync = CheckBox.new()
 	_vsync.text = "VSync (match the monitor's refresh rate, no tearing)"
 	_vsync.toggled.connect(func(on: bool) -> void:

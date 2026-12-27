@@ -11,6 +11,7 @@ static var path := "user://settings.cfg"
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
 		Vector2i(2560, 1440), Vector2i(3840, 2160)]
 const FPS_CAPS := [30, 60, 120, 144, 165, 240, 0] # 0 = unlimited
+const MENU_FPS := 30
 enum WindowMode { WINDOWED, FULLSCREEN, EXCLUSIVE }
 const WINDOW_MODES := ["Windowed", "Fullscreen", "Exclusive fullscreen"]
 const BUSES := ["Master", "Music", "Effects"]
@@ -26,6 +27,7 @@ const DEFAULTS := {
 	"resolution": Vector2i(1280, 720),
 	"vsync": true,
 	"max_fps": 0,
+	"menu_fps_cap": false, # hold the menus and a paused game to MENU_FPS, to save power
 	"show_fps": false,
 	"discord": true, # show what we're playing on Discord, when it's running
 	"extra_players": false, # online: more players at this machine can join (Enter, or a gamepad's jump)
@@ -71,6 +73,7 @@ const DEFAULT_KEYS := {
 }
 
 static var _cfg: ConfigFile
+static var _in_menu := false
 static var _keys := {} # "device.action" -> keys
 
 
@@ -166,9 +169,22 @@ static func apply_audio() -> void:
 		AudioServer.set_bus_mute(i, v <= 0.0 or (bus == "Master" and value("mute")))
 
 
-static func apply_display() -> void:
+## Say whether a menu is open or the game is paused, for "menu_fps_cap".
+static func set_in_menu(on: bool) -> void:
+	if on != _in_menu:
+		_in_menu = on
+		apply_frame_rate()
+
+
+static func apply_frame_rate() -> void:
 	var cap: int = value("max_fps")
+	if _in_menu and value("menu_fps_cap"):
+		cap = MENU_FPS if cap == 0 else mini(cap, MENU_FPS)
 	Engine.max_fps = cap
+
+
+static func apply_display() -> void:
+	apply_frame_rate()
 	if DisplayServer.get_name() == "headless":
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if value("vsync") else DisplayServer.VSYNC_DISABLED)

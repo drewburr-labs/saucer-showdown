@@ -882,6 +882,7 @@ func _physics_process(_delta: float) -> void:
 	if phones != null:
 		phones.poll()
 	_sound.ducked = in_match and _menu.is_open()
+	Settings.set_in_menu(paused or _menu.is_open())
 	notice_t = maxf(0.0, notice_t - Cfg.TICK)
 	if net != null:
 		_net_events()
