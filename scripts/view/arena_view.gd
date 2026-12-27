@@ -14,6 +14,7 @@ const PROBE_GREEN := Color("b8ff4a")
 const INK := Color("140f26")
 const SKIN := Color("aab5c6")
 const FX_LIFE := 1.1
+const CROP_SQUASH := 0.32 # how flat the crop circles lie
 const GREY_SCALE := 1.12 # drawn a touch larger than the hitbox so they read at a glance
 # Where a damaged saucer shows its hits: [scorch centre, crack] in pixels from its pivot.
 const SCORCHES := [
@@ -95,6 +96,8 @@ func _ready() -> void:
 	for team in 2:
 		for n in ["saucer", "grey", "warrior", "raygun", "wreck", "silo"]:
 			Art.tex(n, team)
+	for size: Vector2 in [Vector2(9, 6), Vector2(22, 2), Vector2(26, 5), Vector2(36, 2)]:
+		Art.ring(size.x, size.y)
 
 
 func _process(delta: float) -> void:
@@ -433,14 +436,16 @@ func _draw_ground() -> void:
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
 		var p := Vector2(m.crop_x[team], Cfg.GROUND_Y + 20.0)
-		draw_set_transform(p, 0.0, Vector2(1.0, 0.32))
-		_disc(Vector2.ZERO, 58.0, Color(0.05, 0.1, 0.06, 0.6))
-		draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, c, 4.0, true)
-		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color(c, 0.7), 3.0, true)
-		_disc(Vector2.ZERO, 12.0, Color(c, 0.85))
+		var flat := Vector2(1.0, CROP_SQUASH)
+		_stamp(Art.oval(58.0, CROP_SQUASH), p, Color(0.05, 0.1, 0.06, 0.6))
+		_stamp(Art.ring(54.0, 4.0, CROP_SQUASH), p, c)
+		_stamp(Art.ring(36.0, 3.0, CROP_SQUASH), p, Color(c, 0.7))
+		_stamp(Art.oval(12.0, CROP_SQUASH), p, Color(c, 0.85))
+		for k in 6:
+			_stamp(Art.oval(5.0, CROP_SQUASH), p + Vector2.from_angle(TAU * k / 6.0 + _t * 0.3) * 45.0 * flat, Color(c, 0.85))
+		draw_set_transform(p, 0.0, flat)
 		for k in 6:
 			var a := TAU * k / 6.0 + _t * 0.3
-			_disc(Vector2.from_angle(a) * 45.0, 5.0, Color(c, 0.85))
 			draw_line(Vector2.from_angle(a) * 12.0, Vector2.from_angle(a) * 36.0, Color(c, 0.5), 2.0, true)
 		draw_set_transform(Vector2.ZERO)
 		# Beacon pole with a pennant
@@ -487,9 +492,11 @@ func _draw_gates() -> void:
 		var r := Cfg.GATE_RADIUS
 		var pulse := 0.5 + 0.5 * sin(_t * 4.0)
 		_disc(p, r - 3.0, Color(rim, 0.12 + 0.06 * pulse))
-		draw_arc(p, r, 0.0, TAU, 40, INK, 7.0, true)
-		draw_arc(p, r, 0.0, TAU, 40, rim, 4.0, true)
-		draw_arc(p, r - 6.0, _t * 1.5, _t * 1.5 + PI * 1.3, 24, Color(rim, 0.6), 2.0, true)
+		_stamp(Art.ring(r, 7.0), p, INK)
+		_stamp(Art.ring(r, 4.0), p, rim)
+		draw_set_transform(p, _t * 1.5)
+		_stamp(Art.ring(r - 6.0, 2.0, 1.0, PI * 1.3), Vector2.ZERO, Color(rim, 0.6))
+		draw_set_transform(Vector2.ZERO)
 		# Probe glyph: a hovering chevron
 		var hy := sin(_t * 3.0 + i) * 2.0
 		draw_polyline(PackedVector2Array([p + Vector2(-8, 6 + hy), p + Vector2(0, -5 + hy), p + Vector2(8, 6 + hy)]), rim.lightened(0.3), 3.0, true)
@@ -506,7 +513,7 @@ func _draw_gates() -> void:
 		_tex("swirl", -1, p, Vector2(32, 32), false, _t * 2.4, 0.78, Color(CYAN, 0.9))
 		_tex("swirl", -1, p, Vector2(32, 32), false, -_t * 1.5 + 1.0, 0.5, Color(Color("b48cff"), 0.8))
 		_disc(p, 4.0, Color.WHITE)
-		draw_arc(p, r + 1.0, 0.0, TAU, 40, Color(CYAN, 0.8), 2.5, true)
+		_stamp(Art.ring(r + 1.0, 2.5), p, Color(CYAN, 0.8))
 
 
 # --- Things ----------------------------------------------------------------
@@ -587,7 +594,7 @@ func _draw_bull() -> void:
 		if angry and fmod(_t, 0.16) < 0.08:
 			c = Color.WHITE
 		var o := b.pos + Vector2(0, -42.0)
-		draw_arc(o, 9.0, 0.0, TAU, 28, Color(INK, 0.8), 6.0, true)
+		_stamp(Art.ring(9.0, 6.0), o, Color(INK, 0.8))
 		draw_arc(o, 9.0, -PI / 2.0, -PI / 2.0 + TAU * heat, 28, c, 3.4, true)
 
 
@@ -708,7 +715,7 @@ func _draw_grey(u: E.Unit) -> void:
 	if u.shield_t > 0.0:
 		var sa := 0.35 + 0.25 * sin(_t * 20.0)
 		_disc(p, 22.0, Color(0.7, 0.9, 1.0, sa * 0.3))
-		draw_arc(p, 22.0, 0.0, TAU, 32, Color(1, 1, 1, sa + 0.2), 2.0, true)
+		_stamp(Art.ring(22.0, 2.0), p, Color(1, 1, 1, sa + 0.2))
 
 	# Legs
 	var pants := c.darkened(0.45)
@@ -761,7 +768,7 @@ func _draw_grey(u: E.Unit) -> void:
 			feet + Vector2(-2.5, -2), feet + Vector2(2.5, -2), feet + Vector2(0, fl * 0.6)]), Color("fff3b0"))
 	if u.gate_t > 0.0:
 		var k := u.gate_t / Cfg.GATE_DWELL
-		draw_arc(p, 26.0, 0.0, TAU, 32, Color(0, 0, 0, 0.4), 5.0, true)
+		_stamp(Art.ring(26.0, 5.0), p, Color(0, 0, 0, 0.4))
 		draw_arc(p, 26.0, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color.WHITE, 3.5, true)
 
 
@@ -807,7 +814,7 @@ func _draw_overlord(u: E.Unit) -> void:
 	if u.shield_t > 0.0:
 		var sa := 0.35 + 0.25 * sin(_t * 20.0)
 		_disc(p, 36.0, Color(0.7, 0.9, 1.0, sa * 0.25))
-		draw_arc(p, 36.0, 0.0, TAU, 40, Color(1, 1, 1, sa + 0.2), 2.0, true)
+		_stamp(Art.ring(36.0, 2.0), p, Color(1, 1, 1, sa + 0.2))
 	_tex("saucer", u.team, p, Vector2(44, 30), false, rot)
 	_draw_damage(p, rot, dmg)
 	if a["hurt"] > 0.0: # white flash on a fresh hit
@@ -1046,6 +1053,12 @@ func _tex(name: String, team: int, pos: Vector2, pivot: Vector2, flip := false, 
 func _disc(pos: Vector2, radius: float, color: Color) -> void:
 	var half := Vector2.ONE * Art.disc_radius(radius) / Art.DISC_FILL
 	draw_texture_rect(_disc_tex, Rect2(pos - half, half * 2.0), false, color)
+
+
+## Draws one of Art's rasterised shapes, which are RS× size, centred on `pos`.
+func _stamp(t: Texture2D, pos: Vector2, color: Color) -> void:
+	var size := t.get_size() / RS
+	draw_texture_rect(t, Rect2(pos - size * 0.5, size), false, color)
 
 
 func _light(ci: CanvasItem, pos: Vector2, radius: float, color: Color, stretch := Vector2.ONE) -> void:

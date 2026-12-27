@@ -85,6 +85,55 @@ static func svg(name: String, team: int = -1) -> String:
 	return out
 
 
+## A white ring to tint, in place of an antialiased draw_arc of the same
+## `radius` and `width`: that builds three polygons with GPU buffers of their
+## own on every call. `squash` flattens it to lie on the ground, and `sweep`
+## under TAU leaves it open, clockwise from the right. Each shape is kept, so
+## only ask for sizes that don't animate.
+static func ring(radius: float, width: float, squash := 1.0, sweep := TAU) -> Texture2D:
+	var w := _soft_width(width)
+	var shape := '<circle r="%f"' % radius
+	if sweep < TAU:
+		var end := Vector2.from_angle(sweep) * radius
+		shape = '<path d="M %f 0 A %f %f 0 %d 1 %f %f"' % [radius, radius, radius, int(sweep > PI), end.x, end.y]
+	return _shape(shape + ' fill="none" stroke="#fff" stroke-width="%f"/>' % w, radius + w * 0.5, squash)
+
+
+## A filled white circle flattened by `squash`, to tint. disc() can't stand in
+## for these: its mipmaps blur when it's scaled unevenly.
+static func oval(radius: float, squash: float) -> Texture2D:
+	var r := disc_radius(radius)
+	return _shape('<circle r="%f" fill="#fff"/>' % r, r, squash)
+
+
+## Rasterises an SVG shape reaching `extent` from its centre, at RS×.
+static func _shape(shape: String, extent: float, squash: float) -> Texture2D:
+	var key := "%s:%f" % [shape, squash]
+	if _cache.has(key):
+		return _cache[key]
+	var half := Vector2(ceilf(extent) + 1.0, ceilf(extent * squash) + 1.0)
+	var img := Image.new()
+	img.load_svg_from_string(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><g transform="translate(%d %d) scale(1 %f)">%s</g></svg>'
+			% [half.x * 2.0, half.y * 2.0, half.x, half.y, squash, shape], RS)
+	img.fix_alpha_edges() # or the clear pixels' black would darken the rim
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	_cache[key] = t
+	return t
+
+
+## How wide an antialiased line of `width` looks: Godot narrows it, then adds
+## a soft edge to each side.
+static func _soft_width(width: float) -> float:
+	var solid := width - FEATHER * 0.5
+	if width <= FEATHER * 2.0:
+		solid = width * 0.5
+	elif width <= FEATHER * 4.0:
+		solid = remap(width, FEATHER * 2.0, FEATHER * 4.0, width * 0.5, width - FEATHER * 0.5)
+	return solid + FEATHER
+
+
 ## Chunky display face for names, scores and banners.
 static func title_font() -> Font:
 	if _title == null:
