@@ -37,8 +37,8 @@ func _run() -> void:
 	Settings._keys.clear()
 
 	print("defaults")
-	_check(Settings.key_names("pad", Settings.keys("pad", "action")) == "X / RT", "fire is X / RT")
-	_check(Settings.key_names("pad", Settings.keys("pad", "beam")) == "B / RB", "beam is B / RB")
+	_check(Settings.key_names("pad", Settings.keys("pad", "action")) == "B / RT", "fire is B / RT")
+	_check(Settings.key_names("pad", Settings.keys("pad", "beam")) == "X / RB", "beam is X / RB")
 	_check(Settings.key_names("kb1", Settings.keys("kb1", "jump")) == "Space / W", "keyboard names unchanged")
 
 	print("a gamepad reads through its bindings")
@@ -82,7 +82,7 @@ func _run() -> void:
 	_button(JOY_BUTTON_START, true)
 	_button(JOY_BUTTON_START, false)
 	_check(page._rebinding == "", "Start cancels")
-	_check(Settings.keys("pad", "action") == [JOY_BUTTON_X, Settings.PAD_RT], "cancelled cell keeps its binding")
+	_check(Settings.keys("pad", "action") == [JOY_BUTTON_B, Settings.PAD_RT], "cancelled cell keeps its binding")
 
 	page._start_rebind("kb1.jump")
 	_button(JOY_BUTTON_X, true)
@@ -124,7 +124,7 @@ func _run() -> void:
 	var help := hud._help()
 	_check(help[0][1] == "WASD move  ·  Space jump  ·  J fire / use  ·  K tractor beam", "P1 defaults")
 	_check(help[1][1] == "Arrows move  ·  Up jump  ·  . fire / use  ·  / tractor beam  ·  Enter join", "P2 defaults")
-	_check(help[2][1] == "Stick move  ·  right stick aim  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu", "Pad defaults")
+	_check(help[2][1] == "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  X tractor beam  ·  Start menu", "Pad defaults")
 	for a: Array in [["up", KEY_I], ["left", KEY_J], ["down", KEY_K], ["right", KEY_L], ["action", KEY_U]]:
 		Settings.set_keys("kb1", a[0], [a[1]])
 	Settings.set_keys("kb2", "up", [KEY_KP_8])
@@ -204,10 +204,10 @@ func _eight_pads() -> void:
 
 	var hud := Hud.new()
 	var help := hud._help()
-	_check(help[2] == ["Xbox", "Stick move  ·  right stick aim  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu"], "help for Xbox")
-	_check(help[3] == ["PS3", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Start menu"], "for PS3")
-	_check(help[4] == ["PS4", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Options menu"], "for PS4")
-	_check(help[5] == ["Switch", "Stick move  ·  right stick aim  ·  A jump / join  ·  Y fire / use  ·  B tractor beam  ·  Plus menu"], "for Switch")
+	_check(help[2] == ["Xbox", "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  X tractor beam  ·  Start menu"], "help for Xbox")
+	_check(help[3] == ["PS3", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Circle fire / use  ·  Square tractor beam  ·  Start menu"], "for PS3")
+	_check(help[4] == ["PS4", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Circle fire / use  ·  Square tractor beam  ·  Options menu"], "for PS4")
+	_check(help[5] == ["Switch", "Stick move  ·  right stick aim  ·  A jump / join  ·  B fire / use  ·  Y tractor beam  ·  Plus menu"], "for Switch")
 	_check(Hud._bound("pad", "jump") == "A / Cross", "one-line prompts name every kind")
 	hud.free()
 	Pads.fake.clear()
@@ -228,12 +228,12 @@ func _eight_pads() -> void:
 	_axis(JOY_AXIS_RIGHT_Y, 0.5) # springs back past the middle
 	input.poll()
 	_axis(JOY_AXIS_RIGHT_Y, 0.0)
-	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_A, true) # Godot's A is a Switch pad's B: fire
 	input.poll()
 	var frame := input.packet()
 	var at := input.place("pad0") * InputFrame.UNIT_BYTES
 	_check(frame.decode_s8(at + 3) == -127 and frame[at + 4] & InputFrame.ACTION != 0, "let go, it still aims up as fire is pressed")
-	_button(JOY_BUTTON_X, false)
+	_button(JOY_BUTTON_A, false)
 	_axis(JOY_AXIS_RIGHT_X, 1.0)
 	input.poll()
 	_check(input.state("pad0")["aim"] == Vector2.RIGHT, "a new push aims anew at once")
