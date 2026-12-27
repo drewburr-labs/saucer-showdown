@@ -124,7 +124,7 @@ func _run() -> void:
 	var help := hud._help()
 	_check(help[0][1] == "WASD move  ·  Space jump  ·  J fire / use  ·  K tractor beam", "P1 defaults")
 	_check(help[1][1] == "Arrows move  ·  Up jump  ·  . fire / use  ·  / tractor beam  ·  Enter join", "P2 defaults")
-	_check(help[2][1] == "Stick move  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu", "Pad defaults")
+	_check(help[2][1] == "Stick move  ·  right stick aim  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu", "Pad defaults")
 	for a: Array in [["up", KEY_I], ["left", KEY_J], ["down", KEY_K], ["right", KEY_L], ["action", KEY_U]]:
 		Settings.set_keys("kb1", a[0], [a[1]])
 	Settings.set_keys("kb2", "up", [KEY_KP_8])
@@ -134,7 +134,7 @@ func _run() -> void:
 	help = hud._help()
 	_check(help[0][1].begins_with("IJKL move  ·  Space jump  ·  U fire / use"), "P1 rebound: " + help[0][1])
 	_check(help[1][1].begins_with("Kp 8 / Left / Down / Right move  ·  Up jump  ·  . fire / use  ·  ; tractor beam"), "P2 rebound: " + help[1][1])
-	_check(help[2][1].begins_with("Stick move  ·  LB jump / join  ·  LT fire / use"), "Pad rebound: " + help[2][1])
+	_check(help[2][1].begins_with("Stick move  ·  right stick aim  ·  LB jump / join  ·  LT fire / use"), "Pad rebound: " + help[2][1])
 	hud.free()
 	Settings.reset_keys()
 
@@ -170,17 +170,18 @@ func _eight_pads() -> void:
 	_check(places.size() == 8 and not places.has(""), "all eight have a place (%s)" % [places])
 	var right := 0
 	for d: String in places:
-		_button_on(places[d], JOY_BUTTON_A, true)
+		var jump := JOY_BUTTON_B if Pads.kind(places[d]) == Pads.Kind.SWITCH else JOY_BUTTON_A
+		_button_on(places[d], jump, true)
 		input.poll()
 		var p := input.packet()
 		var alone := true
 		for o: String in LocalInput.DEVICES:
 			alone = alone and (p[input.place(o) * InputFrame.UNIT_BYTES + 4] == (InputFrame.JUMP | InputFrame.JOIN if o == d else 0))
 		right += int(alone)
-		_button_on(places[d], JOY_BUTTON_A, false)
+		_button_on(places[d], jump, false)
 		input.poll()
 		input.packet()
-	_check(right == 8, "each one's bottom button jumps and joins for it alone (%d)" % right)
+	_check(right == 8, "each one's A or Cross (a Switch pad's is on the right) jumps and joins for it alone (%d)" % right)
 
 	var a := input.pad_device(4)
 	var b := input.pad_device(5)
@@ -203,12 +204,43 @@ func _eight_pads() -> void:
 
 	var hud := Hud.new()
 	var help := hud._help()
-	_check(help[2] == ["Xbox", "Stick move  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu"], "help for Xbox")
-	_check(help[3] == ["PS3", "Stick move  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Start menu"], "for PS3")
-	_check(help[4] == ["PS4", "Stick move  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Options menu"], "for PS4")
-	_check(help[5] == ["Switch", "Stick move  ·  B jump / join  ·  Y fire / use  ·  A tractor beam  ·  Plus menu"], "for Switch")
-	_check(Hud._bound("pad", "jump") == "A / Cross / B", "one-line prompts name every kind")
+	_check(help[2] == ["Xbox", "Stick move  ·  right stick aim  ·  A jump / join  ·  X fire / use  ·  B tractor beam  ·  Start menu"], "help for Xbox")
+	_check(help[3] == ["PS3", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Start menu"], "for PS3")
+	_check(help[4] == ["PS4", "Stick move  ·  right stick aim  ·  Cross jump / join  ·  Square fire / use  ·  Circle tractor beam  ·  Options menu"], "for PS4")
+	_check(help[5] == ["Switch", "Stick move  ·  right stick aim  ·  A jump / join  ·  Y fire / use  ·  B tractor beam  ·  Plus menu"], "for Switch")
+	_check(Hud._bound("pad", "jump") == "A / Cross", "one-line prompts name every kind")
 	hud.free()
+	Pads.fake.clear()
+
+	print("a single Joy-Con, and pads that already go by the label")
+	Pads.fake[0] = ["Nintendo Switch Joy-Con (R)", {"vendor_id": "1406", "product_id": "8199"}]
+	Pads.fake[1] = ["Nintendo SNES Controller", {"vendor_id": "1406", "product_id": "8215"}]
+	_check(Pads.kind(0) == Pads.Kind.JOYCON and Pads.button_at(0, JOY_BUTTON_A) == JOY_BUTTON_A, "a sideways Joy-Con keeps its bottom button")
+	_check(Pads.button_at(1, JOY_BUTTON_A) == JOY_BUTTON_A, "an SNES pad's A isn't swapped twice")
+	Pads.fake.clear()
+
+	print("the right stick aims, and holds while the thumb moves to fire")
+	Pads.fake[PAD] = ["Nintendo Switch Pro Controller", {"vendor_id": "1406", "product_id": "8201"}]
+	input = LocalInput.new()
+	_axis(JOY_AXIS_RIGHT_Y, -1.0)
+	input.poll()
+	_check(input.state("pad0")["aim"] == Vector2.UP, "pushed up, it aims up")
+	_axis(JOY_AXIS_RIGHT_Y, 0.5) # springs back past the middle
+	input.poll()
+	_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	_button(JOY_BUTTON_X, true)
+	input.poll()
+	var frame := input.packet()
+	var at := input.place("pad0") * InputFrame.UNIT_BYTES
+	_check(frame.decode_s8(at + 3) == -127 and frame[at + 4] & InputFrame.ACTION != 0, "let go, it still aims up as fire is pressed")
+	_button(JOY_BUTTON_X, false)
+	_axis(JOY_AXIS_RIGHT_X, 1.0)
+	input.poll()
+	_check(input.state("pad0")["aim"] == Vector2.RIGHT, "a new push aims anew at once")
+	_axis(JOY_AXIS_RIGHT_X, 0.0)
+	for i in LocalInput.AIM_HOLD + 1:
+		input.poll()
+	_check(input.state("pad0")["aim"] == Vector2.ZERO, "and the aim lets go in the end")
 	Pads.fake.clear()
 
 

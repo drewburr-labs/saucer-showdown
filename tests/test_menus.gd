@@ -377,15 +377,26 @@ func _eight_players() -> void:
 	m.show_page("local")
 	m._local_greys = 3
 	await _frames(2)
-	_check(m._local_blurb.text.contains("Up to 8 can play: gamepads join with A / Cross / B"), "the page says how to join (%s)" % m._local_blurb.text)
+	_check(m._local_blurb.text.contains("Up to 8 can play: gamepads join with A / Cross"), "the page says how to join (%s)" % m._local_blurb.text)
 	_reachable("local", "with more players on")
+	await _press_on(3, JOY_BUTTON_A) # Godot's A is the bottom button: B on a Switch pad
+	_check(m.page() == "home", "a Switch pad's B goes back")
+	m.show_page("local")
+	await _frames(2)
+	m._first["local"].grab_focus()
+	await _press_on(3, JOY_BUTTON_B)
+	_check(g.in_match and g.get("_input").lead == "pad3", "and its A accepts")
+	g.end_match()
+	await _frames(3)
+	m.show_page("local")
+	await _frames(2)
 	m._first["local"].grab_focus()
 	await _press_on(5, JOY_BUTTON_A)
 	_check(g.in_match and g.get("_input").lead == "pad5", "the gamepad that starts the match leads (%s)" % g.get("_input").lead)
 	_check(g.humans.size() == 1, "as Player 1, not as an extra player (%s)" % [g.humans])
 	for i in 8:
 		if i != 5:
-			await _press_on(i, JOY_BUTTON_A)
+			await _press_on(i, JOY_BUTTON_B if i % 4 == 3 else JOY_BUTTON_A)
 	_check(g.humans.size() == 8 and g._view.labels.size() == 8, "the other seven join (%s)" % [g.humans])
 	var names: Array = g._view.labels.values()
 	names.sort()
@@ -404,7 +415,7 @@ func _eight_players() -> void:
 	await _frames(3)
 	_check(g.get("_input").lead == "kb1", "after a click the keyboard leads")
 	for i in 8:
-		await _press_on(i, JOY_BUTTON_A)
+		await _press_on(i, JOY_BUTTON_B if i % 4 == 3 else JOY_BUTTON_A)
 	_check(g.humans.size() == 8 and g.get("_input").lead == "pad7", "the eighth gamepad takes the untouched keyboard's seat (%s)" % g.get("_input").lead)
 	await _drives_own_unit()
 	g.notice = ""

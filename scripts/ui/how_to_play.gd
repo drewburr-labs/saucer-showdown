@@ -278,7 +278,8 @@ func _fill_control_lines() -> void:
 		c.free()
 	var pad := func(code: int) -> String: return Settings.pad_button_name(code)
 	for line: String in [
-		"Fire and use are the same button. Overlords and warriors shoot with it, and Greys use it to pick up a cow, put it down or climb onto the tractor.",
+		"Fire and use are one button: Overlords and warriors shoot, Greys pick up cows or ride the tractor.",
+		"Shots go where you're moving, or where a gamepad's right stick aims (an arrow shows it).",
 		"Esc or " + pad.call(JOY_BUTTON_START) + " opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
 		"To play with friends at the same machine, turn on More players on the setup screen or in the lobby. Gamepads and a second keyboard can then join at any time, up to 8 players in a 4v4.",
 		"In the menus: the d-pad or stick moves, %s presses, %s goes back, and %s / %s switch tabs and sections." % [

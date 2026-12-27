@@ -15,6 +15,11 @@ const DEVICES := ["kb1", "kb2", "pad0", "pad1", "pad2", "pad3", "pad4", "pad5", 
 const PACKET_BYTES := (2 + PADS) * InputFrame.UNIT_BYTES
 const STICK_DEADZONE := 0.25
 const AIM_DEADZONE := 0.4
+## Fire is under the same thumb as the right stick, so the aim stays this many
+## ticks after the stick is let go. Meanwhile it takes a firmer push to aim
+## anew, or the stick springing back past its middle would turn the aim round.
+const AIM_HOLD := 30
+const AIM_AGAIN := 0.7
 
 ## The device that plays this machine's own seat. That seat is the packet's
 ## first place, "kb1" to the host whatever is in it: when a gamepad leads, it
@@ -23,6 +28,7 @@ var lead := "kb1"
 
 var _pad_ids: Array = [] # Godot's id for the gamepad in each of our places, or -1
 var _pad_serials: Array = [] # and its serial number, "" if it has none; kept while it's unplugged
+var _aims := {} # Godot's pad id -> [aim, ticks since the stick was let go]
 var _cur: Dictionary = {}
 var _prev: Dictionary = {}
 # For each seat in the packet, so a new jump press shows while another is held:
@@ -212,13 +218,24 @@ func _pad(id: int) -> Dictionary:
 	move.y += float(_held(id, "down")) - float(_held(id, "up"))
 	s["move"] = move.limit_length(1.0)
 	var aim := Vector2(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X), Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
-	if aim.length() >= AIM_DEADZONE:
-		s["aim"] = aim.normalized()
+	s["aim"] = _held_aim(id, aim)
 	for k in ["jump", "action", "beam"]:
 		s[k] = _held(id, k)
 	s["jump_keys"] = Settings.keys("pad", "jump").filter(func(b: int) -> bool: return _button_held(id, b))
 	s["join"] = s["jump"] # Start is pause, handled by the menus
 	return s
+
+
+func _held_aim(id: int, stick: Vector2) -> Vector2:
+	var last: Array = _aims.get(id, [Vector2.ZERO, 0])
+	var letting_go: bool = last[1] > 0 or stick.dot(last[0]) < 0.0
+	if stick.length() >= (AIM_AGAIN if letting_go else AIM_DEADZONE):
+		_aims[id] = [stick.normalized(), 0]
+	elif last[0] != Vector2.ZERO:
+		_aims[id] = [last[0], last[1] + 1]
+		if last[1] >= AIM_HOLD:
+			_aims.erase(id)
+	return _aims[id][0] if _aims.has(id) else Vector2.ZERO
 
 
 func _connected() -> Array:
@@ -236,7 +253,7 @@ func _held(id: int, action: String) -> bool:
 func _button_held(id: int, b: int) -> bool:
 	if b == Settings.PAD_LT or b == Settings.PAD_RT:
 		return Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT if b == Settings.PAD_LT else JOY_AXIS_TRIGGER_RIGHT) > 0.5
-	return Input.is_joy_button_pressed(id, b)
+	return Input.is_joy_button_pressed(id, Pads.button_at(id, b))
 
 
 func _any(keys: Array) -> bool:

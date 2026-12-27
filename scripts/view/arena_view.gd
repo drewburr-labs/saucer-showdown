@@ -216,6 +216,7 @@ func _draw() -> void:
 		draw_line(b.pos - dir * 16.0, b.pos, Color(1, 1, 1, 0.95), 3.0, true)
 	for u: E.Unit in sim.units:
 		if u.alive and labels.has(u.id):
+			_draw_aim(u)
 			_draw_label(u)
 	for f in _fx:
 		var k: float = f["t"] / FX_LIFE
@@ -811,10 +812,11 @@ func _draw_overlord(u: E.Unit) -> void:
 	_draw_damage(p, rot, dmg)
 	if a["hurt"] > 0.0: # white flash on a fresh hit
 		_tex("saucer", u.team, p, Vector2(44, 30), false, rot, 1.0, Color(3.0, 3.0, 3.0, a["hurt"] / 0.18))
-	# Blaster pod on the facing side
-	var pod := p + Vector2(u.facing * 30.0, 6.0).rotated(rot)
-	draw_line(pod - Vector2(u.facing * 6.0, 0).rotated(rot), pod + Vector2(u.facing * 6.0, 0).rotated(rot), INK, 6.0, true)
-	draw_line(pod - Vector2(u.facing * 6.0, 0).rotated(rot), pod + Vector2(u.facing * 5.0, 0).rotated(rot), Color("b7bfd8"), 3.0, true)
+	# Blaster pod on the facing side, or the side being aimed at
+	var side := signf(u.in_aim.x) if absf(u.in_aim.x) > 0.2 else u.facing
+	var pod := p + Vector2(side * 30.0, 6.0).rotated(rot)
+	draw_line(pod - Vector2(side * 6.0, 0).rotated(rot), pod + Vector2(side * 6.0, 0).rotated(rot), INK, 6.0, true)
+	draw_line(pod - Vector2(side * 6.0, 0).rotated(rot), pod + Vector2(side * 5.0, 0).rotated(rot), Color("b7bfd8"), 3.0, true)
 
 
 ## Scorch marks and cracks on the hull, one set per hit taken.
@@ -846,6 +848,23 @@ func _saucer_hit(u: E.Unit, p: Vector2) -> void:
 		var v := Vector2(_rng.randf_range(-40.0, 40.0), _rng.randf_range(-60.0, -15.0))
 		_part(p, v, _rng.randf_range(0.7, 1.1), _rng.randf_range(4.0, 7.0), Color(0.35, 0.33, 0.45, 0.6), false, -20.0, 1.5, 1.0)
 	_shake = maxf(_shake, 3.5)
+
+
+## Where a player's right stick points, while they can shoot: dots out to an
+## arrowhead. Shots go that way instead of where they're moving.
+func _draw_aim(u: E.Unit) -> void:
+	if u.in_aim.length() <= 0.3 or (u.in_beam if u.kind == E.Kind.OVERLORD else not u.warrior or u.riding or u.held_by != null):
+		return
+	var dir := u.in_aim.normalized()
+	var c: Color = Cfg.TEAM_COLORS[u.team].lightened(0.45)
+	var from := 52.0 if u.kind == E.Kind.OVERLORD else 32.0
+	for i in 4:
+		_disc(u.pos + dir * (from + 14.0 * i), 3.6, INK)
+		_disc(u.pos + dir * (from + 14.0 * i), 2.2, c)
+	var tip := u.pos + dir * (from + 66.0)
+	var across := dir.orthogonal()
+	draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 14.0 + across * 10.0, tip - dir * 14.0 - across * 10.0]), INK)
+	draw_colored_polygon(PackedVector2Array([tip, tip - dir * 11.0 + across * 6.5, tip - dir * 11.0 - across * 6.5]), c)
 
 
 func _draw_label(u: E.Unit) -> void:

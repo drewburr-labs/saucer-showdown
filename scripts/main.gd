@@ -804,7 +804,7 @@ func _local_packet() -> PackedByteArray:
 func menu_used(event: InputEvent) -> void:
 	var pad := event as InputEventJoypadButton
 	if pad != null and pad.pressed:
-		Settings.Pads.last_kind = Settings.Pads.kind(pad.device) if Settings.Pads.ids().has(pad.device) else Settings.Pads.Kind.XBOX
+		Settings.Pads.last_kind = Settings.Pads.kind(pad.device)
 	if in_match:
 		return
 	var click := event as InputEventMouseButton

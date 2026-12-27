@@ -81,7 +81,8 @@ Every menu works with a gamepad alone: the d-pad or left stick moves between con
 
 Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: turn on **More players**, pick 4v4, and everyone presses jump to join. Whatever starts the match is Player 1. If that was the mouse or keyboard and nobody has touched the keyboard since, the last gamepad to join takes that seat, so eight gamepads fill all eight.
 
-- Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox, Cross on PlayStation and B on Switch.
+- Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox and Cross on PlayStation. The exception is a Switch Pro Controller or a pair of Joy-Cons, where jump and accept are A and beam and back are B, as they're labelled. A single Joy-Con held sideways goes by position.
+- The right stick aims an Overlord's or a warrior's shots; without it they go where you're moving. An arrow shows the aim, which stays for half a second after the stick is let go, so the same thumb can press fire.
 - A gamepad that drops out mid-match gets its player back when it reconnects. A different one plugged in instead takes over.
 - **Windows** reads at most four Xbox gamepads by default (a limit of its XInput); the others don't count towards it. To use more, run `setx SDL_JOYSTICK_RAWINPUT 1` once and start the game again, which switches Godot's gamepad library to another driver. This comes from that library's source and hasn't been tried with real pads.
 - **PS3** gamepads work without extra software on macOS and Linux. Windows needs a driver such as [DsHidMini](https://github.com/nefarius/DsHidMini).

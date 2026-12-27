@@ -157,6 +157,7 @@ func _ready() -> void:
 	_root.add_child(_toast)
 
 	# Not under _root, so focus can't wander between it and the page behind.
+	get_window().window_input.connect(_name_button)
 	_keyboard = PadKeyboard.new()
 	_keyboard.theme = _root.theme
 	add_child(_keyboard)
@@ -282,6 +283,14 @@ func _follow() -> void:
 		show_page("online" if game.role != game.Role.OFFLINE else _after_room)
 
 
+## Before anything sees a gamepad press: a Switch pad's A and B by their
+## labels, as in the match.
+func _name_button(event: InputEvent) -> void:
+	var pad := event as InputEventJoypadButton
+	if pad != null:
+		pad.button_index = Settings.Pads.button_at(pad.device, pad.button_index) as JoyButton
+
+
 ## Gamepad extras that must come before the controls see the event.
 func _input(event: InputEvent) -> void:
 	if not is_open() and not _keyboard.is_open():
@@ -373,7 +382,7 @@ func _refresh() -> void:
 			_version.text = (up.version if up != null else "") + ("   ·   " + status if status != "" else "")
 			_refresh_update(up)
 		"local":
-			var who := "Up to %d can play: gamepads join with %s, a 2nd keyboard with %s." % [2 * (1 + _local_greys), _pad_join(), _p2_key()] \
+			var who := "Up to %d can play: gamepads join with %s, keyboard 2 with %s." % [2 * (1 + _local_greys), _pad_join(), _p2_key()] \
 					if Settings.value("extra_players") else "Any keyboard or gamepad plays as you."
 			var r: int = Settings.value("role")
 			_local_blurb.text = "You're Player 1 on %s, as %s. %s %s %s" % [
