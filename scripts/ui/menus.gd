@@ -757,7 +757,7 @@ func _join_note() -> String:
 	var pad: String = Settings.Pads.all_names(JOY_BUTTON_A)
 	var key := func(d: String, action: String) -> String: return Settings.key_names(d, [Settings.keys(d, action)[0]])
 	var parts := PackedStringArray()
-	parts.append("Gamepads: the stick picks a seat, %s is ready, %s leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
+	parts.append("Gamepads: the stick picks a seat, or asks to swap if it's taken. %s is ready, %s leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
 			else "Press %s on another gamepad to join." % pad)
 	for d in halves:
 		var which := "Second keyboard player" if halves.size() == 1 else ("Keyboard, left side" if d == "kb1" else "Right side")
@@ -768,15 +768,14 @@ func _join_note() -> String:
 	return "  ".join(parts)
 
 
-## Player 1's row gives up the seat; a phone's asks to swap. Other gamepads and
-## keyboards have no way to answer, so theirs isn't a button.
+## Player 1's row gives up the seat; anyone else's asks to swap, unless it's a
+## phone that has dropped out.
 func _local_row(e: Dictionary) -> Control:
 	var team: int = e["team"]
 	var mine: bool = e["id"] == game.LOCAL
-	var phone: bool = game.is_phone(game.seat_key(e["id"]))
 	var asked: bool = game.my_entry().get("wants", 0) == e["id"]
 	var wants_mine: bool = e["wants"] == game.LOCAL
-	var can_swap: bool = phone and not game.my_entry().is_empty() and game.here(e["id"])
+	var can_swap: bool = not mine and not game.my_entry().is_empty() and game.here(e["id"])
 	var r: Control = Button.new() if mine or can_swap else PanelContainer.new()
 	for state: String in (["normal", "hover", "pressed"] if r is Button else ["panel"]):
 		var sb := StyleBoxFlat.new()
@@ -811,7 +810,11 @@ func _local_row(e: Dictionary) -> Control:
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.clip_text = true
 	h.add_child(n)
-	if e["ready"]:
+	var ask := "" if wants_mine else _ask_note(e)
+	if ask != "":
+		h.add_child(UI.label(ask, 14, UI.GOLD))
+		hint = ""
+	elif e["ready"] and not wants_mine:
 		h.add_child(UI.label("READY", 14, READY_GREEN))
 	else:
 		h.add_child(UI.label("reconnecting…" if not game.here(e["id"]) else ("wants your seat" if wants_mine else game.device_name(e["id"])), 14, UI.DIM))
@@ -820,6 +823,39 @@ func _local_row(e: Dictionary) -> Control:
 	for c in [h] + h.get_children():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## What a lobby row says about swapping: who wants this player's seat and what
+## accepts, or whose seat they've asked for. Player 1's own asks and answers
+## are on the buttons.
+func _ask_note(e: Dictionary) -> String:
+	if e["id"] == game.LOCAL:
+		return ""
+	for o: Dictionary in game.lobby:
+		if o["wants"] != e["id"]:
+			continue
+		var kind: String = game.device_name(e["id"])
+		if kind == "gamepad":
+			var way: Vector2i = game.way_to(e, o)
+			return "%s asks: push %s" % [_short(o["name"]), {Vector2i.LEFT: "left", Vector2i.RIGHT: "right", Vector2i.UP: "up"}.get(way, "down")]
+		if kind == "keyboard":
+			return "%s asks: press %s" % [_short(o["name"]), _guest_key(e["id"])]
+		return "%s asks to swap" % _short(o["name"])
+	for o: Dictionary in game.lobby:
+		if o["id"] == e["wants"]:
+			return "asking %s" % ("Player 1" if o["id"] == game.LOCAL else _short(o["name"]))
+	return ""
+
+
+## A name cut to leave room for the row's own.
+static func _short(name: String) -> String:
+	return name if name.length() <= 10 else name.left(9).strip_edges() + "…"
+
+
+## The fire key of the half of the keyboard that player `id` has.
+func _guest_key(id: int) -> String:
+	var d := "kb1" if game.is_guest("kb1") and id - game.DEVICE_ID == game.guest_place("kb1") else "kb2"
+	return Settings.key_names(d, [Settings.keys(d, "action")[0]])
 
 
 ## As _link_seats() does for the online lobby: rows that aren't buttons would

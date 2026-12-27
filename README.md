@@ -92,10 +92,11 @@ One lobby for every game on this machine. It shows both teams' seats: press an o
 
 | | Join | Pick a seat | Ready | Leave |
 | --- | --- | --- | --- | --- |
-| Gamepad | A | Stick or d-pad: left and right for the team, up for the Overlord, down for a Grey | A | B |
+| Gamepad | A | Stick or d-pad: left and right for the team, up for the Overlord, down for a Grey (a taken seat asks to swap) | A | B |
 | Second keyboard player | `.` (their fire key) | `.` again tries the next one | | `/` (their beam key) |
 | Phone | Scan the code | Tap it | Tap **Ready** | In its menu |
 
+- **Swapping seats:** picking a taken seat asks its player to swap, and their row says who's asking. They accept by picking the asker's seat: on a gamepad, push the stick the way the row says; on the second keyboard, press fire; on a phone or as Player 1, press the asker's row. With several players that way, pushing again asks the next one, and after the last takes it back.
 - **Ready** only shows who's set: the match starts when Player 1 says so.
 - **Match settings** has the team size (2v2, 3v3 or 4v4, growing by itself when more people join than fit), the bot difficulty (Easy, Normal or Hard), the match length (a single round, best of 3 or best of 5) and tractor or bull rounds (see [How to win a round](#how-to-win-a-round)). They're all saved, and so is Player 1's seat.
 - **Alone**, every keyboard and gamepad here controls Player 1, and a stray press can't add a player.
@@ -104,7 +105,7 @@ One lobby for every game on this machine. It shows both teams' seats: press an o
 
 Press **Let phones join** and scan the code, or type the address under it into the phone's browser. There's nothing to install. Phones have to be on the same network as this machine; it needs no internet. The choice is saved, and phones can only reach the game while the lobby, or a match from it, is open.
 
-- **Seats:** a phone gets a free seat, and can take another open one or ask Player 1 or another phone to swap. Someone who joins mid-match takes over a bot.
+- **Seats:** a phone gets a free seat, and can take another open one or ask any player to swap. Someone who joins mid-match takes over a bot.
 - **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts; **Fixed stick** in the phone's menu keeps it in one place on the screen instead) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**. The phone can be held either way up.
 - **The phone's menu** (top right, while picking seats and in the match): turn **Fixed stick** on or off, move the stick to the other side, or leave; in a match, also pause for everyone (any phone can resume) or change name. The phone remembers both stick settings.
 - **Dropping out:** if a phone locks or loses its connection, a bot takes over, and the player gets their seat back when it returns.

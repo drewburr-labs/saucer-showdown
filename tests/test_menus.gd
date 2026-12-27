@@ -527,6 +527,7 @@ func _eight_players() -> void:
 	_check(g.lobby.size() == 8 and g.greys_per_team == 3, "eight pads make it a 4v4 (%d)" % g.lobby.size())
 	await _key_press(KEY_PERIOD)
 	_check(g.lobby.size() == 8 and g.notice == "Every seat is taken.", "with no room for a ninth player")
+	await _swaps()
 	m._first["local"].grab_focus()
 	await _press_on(3, JOY_BUTTON_B)
 	_check(g.humans.size() == 8 and g._view.labels.size() == 8, "all eight are in the match (%s)" % [g.humans])
@@ -568,6 +569,47 @@ func _eight_players() -> void:
 	g.get("_input").lead = "kb1"
 	m.show_page("home")
 	await _frames(2)
+
+
+## With every seat taken, gamepads trade them by asking.
+func _swaps() -> void:
+	var on := func(team: int, r: int) -> Array: # the pads there, Player 1's (3) left out
+		return range(8).filter(func(i: int) -> bool:
+			var e: Dictionary = g._entry(_pad_id(i))
+			return i != 3 and e["team"] == team and e["role"] == r)
+	var team: int = 1 - g._entry(g.LOCAL)["team"]
+	var boss: int = on.call(team, g.OVERLORD)[0]
+	var grey: int = on.call(team, g.GREY)[1]
+	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
+	_check(g._entry(_pad_id(grey))["wants"] == _pad_id(boss) and g._entry(_pad_id(grey))["role"] == g.GREY, "a Grey's stick up asks the Overlord to swap")
+	_check(m._ask_note(g._entry(_pad_id(boss))) == "%s asks: push down" % g._entry(_pad_id(grey))["name"], "whose row says how to accept (%s)" % m._ask_note(g._entry(_pad_id(boss))))
+	_reachable("local", "with a swap asked for")
+	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
+	_check(g._entry(_pad_id(grey))["wants"] == 0, "up again takes it back")
+	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
+	await _flick(boss, JOY_AXIS_LEFT_Y, 1.0)
+	_check(g._entry(_pad_id(grey))["role"] == g.OVERLORD and g._entry(_pad_id(boss))["role"] == g.GREY, "the Overlord's stick down swaps them")
+	_check(g.lobby.all(func(e: Dictionary) -> bool: return e["wants"] == 0), "and nobody is left asking")
+
+	# Across teams: the other team's players one by one, its Greys before its Overlord.
+	var side := 1.0 if team == 0 else -1.0
+	var asked := []
+	for i in 5:
+		await _flick(boss, JOY_AXIS_LEFT_X, side)
+		asked.append(g._entry(_pad_id(boss))["wants"])
+	var roles := asked.slice(0, 4).map(func(id: int) -> int: return g._entry(id)["role"])
+	_check(roles == [g.GREY, g.GREY, g.GREY, g.OVERLORD] and asked[4] == 0, "sideways asks each player on the other team in turn, then nobody (%s)" % [asked])
+
+	# Player 1 asks with their row's button, and a pad answers.
+	var mine: Array = [g._entry(g.LOCAL)["team"], g._entry(g.LOCAL)["role"]]
+	g.ask_swap(_pad_id(boss))
+	await _flick(boss, JOY_AXIS_LEFT_X, side)
+	_check([g._entry(_pad_id(boss))["team"], g._entry(_pad_id(boss))["role"]] == mine and g._entry(g.LOCAL)["team"] == team, "a pad can accept Player 1's ask")
+
+
+func _pad_id(i: int) -> int:
+	var place: int = g.get("_input").place(g.pad_device(i))
+	return g.LOCAL if place == 0 else g.DEVICE_ID + place
 
 
 ## Each gamepad's stick should move one unit, a different one each.

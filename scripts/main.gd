@@ -574,9 +574,10 @@ func _fit_lobby() -> void:
 
 ## What the devices here do in the lobby, besides Player 1's, which works the
 ## menus. Gamepads join, get ready and leave with buttons (see
-## pad_in_lobby()), and their sticks pick a seat. Player 1 may be using Enter and
-## the arrows, so half a keyboard makes do with its fire key, which joins and then
-## tries the next open seat, and its beam key, which leaves.
+## pad_in_lobby()), and their sticks pick a seat, or ask whoever has it to swap.
+## Player 1 may be using Enter and the arrows, so half a keyboard makes do with
+## its fire key, which joins and then tries the next seat, and its beam key,
+## which leaves.
 func _step_lobby() -> void:
 	for device: String in LocalInput.DEVICES:
 		var id: int = DEVICE_ID + _input.place(device)
@@ -596,12 +597,8 @@ func _step_lobby() -> void:
 				_leave_lobby(e)
 				continue
 			var way: Vector2i = _input.flicked(device)
-			if way.x != 0:
-				var team := 0 if way.x < 0 else 1
-				if team != e["team"] and _free_role(team, e["role"], id) >= 0:
-					_set_seat(id, team, _free_role(team, e["role"], id))
-			elif way.y != 0:
-				_set_seat(id, e["team"], OVERLORD if way.y < 0 else GREY)
+			if way != Vector2i.ZERO:
+				_seat_toward(e, way)
 
 
 ## A gamepad other than Player 1's pressed the button that accepts, or the one
@@ -653,7 +650,67 @@ func _leave_lobby(e: Dictionary) -> void:
 	_say("%s left." % e["name"])
 
 
+## A guest's stick went `way`: left or right for the other team, up for its own
+## team's Overlord, down for a Grey. Someone there who asked for this seat gets
+## their swap; otherwise it's an open seat if there is one, or asking whoever
+## is there.
+func _seat_toward(e: Dictionary, way: Vector2i) -> void:
+	var there := lobby.filter(func(o: Dictionary) -> bool: return way_to(e, o) == way)
+	if _swap_with_asker(e, there):
+		return
+	if way.x != 0:
+		var team := 0 if way.x < 0 else 1
+		if team == e["team"]:
+			return
+		var r := _free_role(team, e["role"], e["id"])
+		if r >= 0:
+			_set_seat(e["id"], team, r)
+			return
+	else:
+		var r := OVERLORD if way.y < 0 else GREY
+		if r == e["role"]:
+			return
+		if _role_count(e["team"], r, e["id"]) < seats_for(r):
+			_set_seat(e["id"], e["team"], r)
+			return
+	# Those in the same role first: that's the likelier swap across teams.
+	_ask_next(e, there.filter(func(o: Dictionary) -> bool: return o["role"] == e["role"])
+			+ there.filter(func(o: Dictionary) -> bool: return o["role"] != e["role"]))
+
+
+## Which way player `e` pushes the stick for the seat `o` has, or zero if they
+## play the same part on the same team.
+func way_to(e: Dictionary, o: Dictionary) -> Vector2i:
+	if o["team"] != e["team"]:
+		return Vector2i(-1 if o["team"] == 0 else 1, 0)
+	if o["role"] != e["role"]:
+		return Vector2i(0, -1 if o["role"] == OVERLORD else 1)
+	return Vector2i.ZERO
+
+
+## Swap `e` with the first of `others` who has asked to. Returns whether one had.
+func _swap_with_asker(e: Dictionary, others: Array) -> bool:
+	for o: Dictionary in others:
+		if o["wants"] == e["id"]:
+			_say("%s and %s swapped seats." % [e["name"], o["name"]])
+			_ask_swap(e["id"], o["id"])
+			return true
+	return false
+
+
+## Ask the first of `others` to swap with `e`; each time after, the next one,
+## and past the last nobody.
+func _ask_next(e: Dictionary, others: Array) -> void:
+	var ids := others.filter(func(o: Dictionary) -> bool: return here(o["id"])).map(func(o: Dictionary) -> int: return o["id"])
+	var next: int = ids.find(e["wants"]) + 1
+	_ask_swap(e["id"], ids[next] if next < ids.size() else 0)
+
+
+## Half a keyboard's fire key: swap with whoever asked, or the next open seat,
+## or with none open, ask the next player.
 func _next_seat(e: Dictionary) -> void:
+	if _swap_with_asker(e, lobby):
+		return
 	var at: int = e["team"] * 2 + e["role"]
 	for k in range(1, 4):
 		var team := (at + k) % 4 / 2
@@ -661,6 +718,7 @@ func _next_seat(e: Dictionary) -> void:
 		if _role_count(team, r, e["id"]) < seats_for(r):
 			_set_seat(e["id"], team, r)
 			return
+	_ask_next(e, lobby.filter(func(o: Dictionary) -> bool: return way_to(e, o) != Vector2i.ZERO))
 
 
 ## Whether one more player fits in a local game. If not, a phone that has
