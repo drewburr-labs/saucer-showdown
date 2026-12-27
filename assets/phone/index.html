@@ -356,12 +356,9 @@ half.addEventListener("pointermove", e => {
   if (!stick || e.pointerId !== stick.id) return;
   let x = e.clientX - stick.x, y = e.clientY - stick.y;
   const d = Math.hypot(x, y);
-  if (d > REACH) { // the middle trails behind a thumb that goes too far, so turning back is quick
-    const over = (d - REACH) / d, r = half.getBoundingClientRect();
-    stick.x += x * over; stick.y += y * over;
-    x -= x * over; y -= y * over;
-    $("base").style.left = stick.x - r.left + "px"; $("base").style.top = stick.y - r.top + "px";
-  }
+  // The middle stays where the thumb came down, however far it goes from there:
+  // if it followed, the same spot would come to mean another direction.
+  if (d > REACH) { x *= REACH / d; y *= REACH / d; }
   $("knob").style.transform = `translate(${x}px, ${y}px)`;
   const tilt = Math.min(1, d / REACH), out = tilt < DEAD ? 0 : (tilt - DEAD) / (1 - DEAD), len = Math.hypot(x, y) || 1;
   move = [x / len * out, y / len * out];
