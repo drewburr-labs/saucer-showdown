@@ -37,6 +37,7 @@ var _shooting: Dictionary = {}
 var _font: Font
 var _title: Font
 var _dot: Texture2D # soft round light, for glows
+var _disc_tex: Texture2D # hard-edged white circle, for _disc()
 var _glow: Node2D # additive layer, drawn over the world
 var _vignette: Node2D
 var _rng := RandomNumberGenerator.new()
@@ -61,6 +62,7 @@ func _ready() -> void:
 	gt.width = 128
 	gt.height = 128
 	_dot = gt
+	_disc_tex = Art.disc()
 
 	_glow = Node2D.new()
 	var mat := CanvasItemMaterial.new()
@@ -364,7 +366,7 @@ func _draw_backdrop() -> void:
 		if sz > 2.4:
 			draw_line(s["p"] - Vector2(4.0 * tw, 0), s["p"] + Vector2(4.0 * tw, 0), c, 1.0, true)
 			draw_line(s["p"] - Vector2(0, 4.0 * tw), s["p"] + Vector2(0, 4.0 * tw), c, 1.0, true)
-		draw_circle(s["p"], sz * 0.5 + 0.3 * tw, c, true, -1.0, true)
+		_disc(s["p"], sz * 0.5 + 0.3 * tw, c)
 	if not _shooting.is_empty():
 		var k: float = _shooting["t"] / 0.8
 		var head: Vector2 = _shooting["p"] + Vector2(260, 90) * k
@@ -378,7 +380,7 @@ func _draw_backdrop() -> void:
 			var cx := x + (k - 2) * w * 0.2
 			var r := w * (0.18 + 0.06 * float(2 - absi(k - 2)))
 			draw_set_transform(Vector2(cx, y - r * 0.2), 0.0, Vector2(1.0, 0.45))
-			draw_circle(Vector2.ZERO, r, Color(0.32, 0.27, 0.55, 0.18), true, -1.0, true)
+			_disc(Vector2.ZERO, r, Color(0.32, 0.27, 0.55, 0.18))
 			draw_set_transform(Vector2.ZERO)
 
 
@@ -431,13 +433,13 @@ func _draw_ground() -> void:
 		var c: Color = Cfg.TEAM_COLORS[team]
 		var p := Vector2(m.crop_x[team], Cfg.GROUND_Y + 20.0)
 		draw_set_transform(p, 0.0, Vector2(1.0, 0.32))
-		draw_circle(Vector2.ZERO, 58.0, Color(0.05, 0.1, 0.06, 0.6), true, -1.0, true)
+		_disc(Vector2.ZERO, 58.0, Color(0.05, 0.1, 0.06, 0.6))
 		draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, c, 4.0, true)
 		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color(c, 0.7), 3.0, true)
-		draw_circle(Vector2.ZERO, 12.0, Color(c, 0.85), true, -1.0, true)
+		_disc(Vector2.ZERO, 12.0, Color(c, 0.85))
 		for k in 6:
 			var a := TAU * k / 6.0 + _t * 0.3
-			draw_circle(Vector2.from_angle(a) * 45.0, 5.0, Color(c, 0.85), true, -1.0, true)
+			_disc(Vector2.from_angle(a) * 45.0, 5.0, Color(c, 0.85))
 			draw_line(Vector2.from_angle(a) * 12.0, Vector2.from_angle(a) * 36.0, Color(c, 0.5), 2.0, true)
 		draw_set_transform(Vector2.ZERO)
 		# Beacon pole with a pennant
@@ -447,7 +449,7 @@ func _draw_ground() -> void:
 		var fd := 1.0 if team == 0 else -1.0
 		draw_colored_polygon(PackedVector2Array([
 			base + Vector2(0, -44), base + Vector2(fd * 22, -38 + wave), base + Vector2(0, -31)]), c)
-		draw_circle(base + Vector2(0, -46), 3.0, Color.WHITE, true, -1.0, true)
+		_disc(base + Vector2(0, -46), 3.0, Color.WHITE)
 
 
 func _draw_platforms() -> void:
@@ -471,7 +473,7 @@ func _draw_platforms() -> void:
 		if w >= 180.0 and i % 3 == 0:
 			var lx: float = p.x0 + w * 0.5
 			draw_line(Vector2(lx, p.y + 12), Vector2(lx, p.y + 20), under, 2.0)
-			draw_circle(Vector2(lx, p.y + 23), 3.0, Color("ffcf6a"), true, -1.0, true)
+			_disc(Vector2(lx, p.y + 23), 3.0, Color("ffcf6a"))
 
 
 func _draw_gates() -> void:
@@ -483,26 +485,26 @@ func _draw_gates() -> void:
 		_tex("station", -1, p, Vector2(40, 36))
 		var r := Cfg.GATE_RADIUS
 		var pulse := 0.5 + 0.5 * sin(_t * 4.0)
-		draw_circle(p, r - 3.0, Color(rim, 0.12 + 0.06 * pulse), true, -1.0, true)
+		_disc(p, r - 3.0, Color(rim, 0.12 + 0.06 * pulse))
 		draw_arc(p, r, 0.0, TAU, 40, INK, 7.0, true)
 		draw_arc(p, r, 0.0, TAU, 40, rim, 4.0, true)
 		draw_arc(p, r - 6.0, _t * 1.5, _t * 1.5 + PI * 1.3, 24, Color(rim, 0.6), 2.0, true)
 		# Probe glyph: a hovering chevron
 		var hy := sin(_t * 3.0 + i) * 2.0
 		draw_polyline(PackedVector2Array([p + Vector2(-8, 6 + hy), p + Vector2(0, -5 + hy), p + Vector2(8, 6 + hy)]), rim.lightened(0.3), 3.0, true)
-		draw_circle(p + Vector2(0, -10 + hy), 2.0, rim.lightened(0.5), true, -1.0, true)
+		_disc(p + Vector2(0, -10 + hy), 2.0, rim.lightened(0.5))
 		# Antenna
 		var top := p + Vector2(0, -r - 14)
 		draw_line(p + Vector2(0, -r - 2), top, INK, 4.0, true)
 		draw_line(p + Vector2(0, -r - 2), top, Color("b7bfd8"), 2.0, true)
-		draw_circle(top, 3.5, rim, true, -1.0, true)
+		_disc(top, 3.5, rim)
 	for p: Vector2 in m.wormholes:
 		var r := Cfg.GATE_RADIUS
-		draw_circle(p, r + 3.0, INK, true, -1.0, true)
-		draw_circle(p, r, Color("061224"), true, -1.0, true)
+		_disc(p, r + 3.0, INK)
+		_disc(p, r, Color("061224"))
 		_tex("swirl", -1, p, Vector2(32, 32), false, _t * 2.4, 0.78, Color(CYAN, 0.9))
 		_tex("swirl", -1, p, Vector2(32, 32), false, -_t * 1.5 + 1.0, 0.5, Color(Color("b48cff"), 0.8))
-		draw_circle(p, 4.0, Color.WHITE, true, -1.0, true)
+		_disc(p, 4.0, Color.WHITE)
 		draw_arc(p, r + 1.0, 0.0, TAU, 40, Color(CYAN, 0.8), 2.5, true)
 
 
@@ -576,7 +578,7 @@ func _draw_bull() -> void:
 		var hoof := Vector2((xf * Vector2(lx + swing, 0.0)).x, b.pos.y + Cfg.BULL_HALF.y - 2.0)
 		draw_line(hip, hoof, INK, 8.0, true)
 		draw_line(hip, hoof, hide.darkened(0.25), 4.6, true)
-		draw_circle(hoof, 3.2, Color("20141a"), true, -1.0, true)
+		_disc(hoof, 3.2, Color("20141a"))
 	_tex("bull", -1, p, Vector2(34, 30), face < 0.0, lean, 1.0, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
 	# Temper ring: fills as it gets angrier, and flashes when it's about to go.
 	if heat > 0.02:
@@ -606,7 +608,7 @@ func _draw_beam(u: E.Unit) -> void:
 		draw_arc(Vector2.ZERO, half, 0.0, TAU, 28, Color(c, 0.5 * sin(ph * PI)), 3.0, true)
 		draw_set_transform(Vector2.ZERO)
 	draw_set_transform(Vector2(p.x, bottom), 0.0, Vector2(1.0, 0.25))
-	draw_circle(Vector2.ZERO, hw, Color(c, 0.2), true, -1.0, true)
+	_disc(Vector2.ZERO, hw, Color(c, 0.2))
 	draw_set_transform(Vector2.ZERO)
 	# Rings close in around the bull's feet while the beam holds it.
 	if sim.pins_bull(u) and sim.bull.mode == E.Bull.CALM:
@@ -658,7 +660,7 @@ func _draw_cow(c: E.Cow) -> void:
 		var hoof := xf * Vector2(lx + swing, 7.0 if tucked else (11.0 if dangle else 10.0))
 		draw_line(hip, hoof, INK, 6.0, true)
 		draw_line(hip, hoof, leg_c, 3.4, true)
-		draw_circle(hoof, 2.6, Color("3a2f40"), true, -1.0, true)
+		_disc(hoof, 2.6, Color("3a2f40"))
 	var mod := Color.WHITE
 	if c.probed:
 		mod = Color(0.85, 1.0, 0.7)
@@ -666,7 +668,7 @@ func _draw_cow(c: E.Cow) -> void:
 	if c.probed:
 		var ant := xf * Vector2(16.0 * face, -16.0)
 		draw_line(xf * Vector2(14.0 * face, -9.0), ant, INK, 2.0, true)
-		draw_circle(ant, 2.6, PROBE_GREEN, true, -1.0, true)
+		_disc(ant, 2.6, PROBE_GREEN)
 
 
 func _draw_grey(u: E.Unit) -> void:
@@ -704,7 +706,7 @@ func _draw_grey(u: E.Unit) -> void:
 
 	if u.shield_t > 0.0:
 		var sa := 0.35 + 0.25 * sin(_t * 20.0)
-		draw_circle(p, 22.0, Color(0.7, 0.9, 1.0, sa * 0.3), true, -1.0, true)
+		_disc(p, 22.0, Color(0.7, 0.9, 1.0, sa * 0.3))
 		draw_arc(p, 22.0, 0.0, TAU, 32, Color(1, 1, 1, sa + 0.2), 2.0, true)
 
 	# Legs
@@ -726,7 +728,7 @@ func _draw_grey(u: E.Unit) -> void:
 			foot = xf * Vector2(side * 4.0, 0.0)
 		draw_line(hip, foot, INK, 6.0, true)
 		draw_line(hip, foot, pants, 3.2, true)
-		draw_circle(foot + Vector2(face * 1.0, -0.5), 2.8, INK, true, -1.0, true)
+		_disc(foot + Vector2(face * 1.0, -0.5), 2.8, INK)
 
 	# The grey is drawn three-quarter on, turned toward the camera, so the shoulder nearest
 	# the screen (its right walking right, its left walking left) is on the trailing side.
@@ -784,8 +786,8 @@ func _arm(xf: Transform2D, from: Vector2, to: Vector2, col: Color) -> void:
 	var b := xf * to
 	draw_line(a, b, INK, 5.5, true)
 	draw_line(a, b, col, 2.8, true)
-	draw_circle(b, 2.6, INK, true, -1.0, true)
-	draw_circle(b, 1.7, SKIN, true, -1.0, true)
+	_disc(b, 2.6, INK)
+	_disc(b, 1.7, SKIN)
 
 
 func _draw_overlord(u: E.Unit) -> void:
@@ -803,7 +805,7 @@ func _draw_overlord(u: E.Unit) -> void:
 	var rot: float = a["rot"] + (sin(_t * 9.0 + u.id * 2.0) * 0.06 if dmg >= 2 else 0.0)
 	if u.shield_t > 0.0:
 		var sa := 0.35 + 0.25 * sin(_t * 20.0)
-		draw_circle(p, 36.0, Color(0.7, 0.9, 1.0, sa * 0.25), true, -1.0, true)
+		_disc(p, 36.0, Color(0.7, 0.9, 1.0, sa * 0.25))
 		draw_arc(p, 36.0, 0.0, TAU, 40, Color(1, 1, 1, sa + 0.2), 2.0, true)
 	_tex("saucer", u.team, p, Vector2(44, 30), false, rot)
 	_draw_damage(p, rot, dmg)
@@ -825,11 +827,11 @@ func _draw_damage(p: Vector2, rot: float, dmg: int) -> void:
 		var sc: Array = SCORCHES[k]
 		var c: Vector2 = sc[0]
 		draw_set_transform_matrix(xf)
-		draw_circle(c, 8.0, Color(soot, 0.4), true, -1.0, true)
-		draw_circle(c + Vector2(-3.0, 1.0), 4.5, Color(soot, 0.75), true, -1.0, true)
-		draw_circle(c + Vector2(2.5, 0.0), 5.0, Color(soot, 0.85), true, -1.0, true)
+		_disc(c, 8.0, Color(soot, 0.4))
+		_disc(c + Vector2(-3.0, 1.0), 4.5, Color(soot, 0.75))
+		_disc(c + Vector2(2.5, 0.0), 5.0, Color(soot, 0.85))
 		draw_polyline(PackedVector2Array(sc[1]), INK, 2.0, true)
-		draw_circle(c + Vector2(1.0, 0.0), 1.6, Color(1.0, 0.55, 0.2, 0.9), true, -1.0, true)
+		_disc(c + Vector2(1.0, 0.0), 1.6, Color(1.0, 0.55, 0.2, 0.9))
 		draw_set_transform(Vector2.ZERO)
 
 
@@ -882,7 +884,7 @@ func _draw_particles(additive: bool) -> void:
 		if additive:
 			_light(ci, q["p"], size * 2.5, Color(col, col.a * (1.0 - k)))
 		else:
-			ci.draw_circle(q["p"], size, Color(col, col.a * (1.0 - k)), true, -1.0, true)
+			_disc(q["p"], size, Color(col, col.a * (1.0 - k)))
 
 
 func _part(p: Vector2, v: Vector2, life: float, size: float, color: Color, add: bool, grav := 0.0, grow := 0.0, drag := 0.0) -> void:
@@ -1017,6 +1019,14 @@ func _tex(name: String, team: int, pos: Vector2, pivot: Vector2, flip := false, 
 	draw_set_transform(pos, rot, s)
 	draw_texture(t, -pivot * RS, mod)
 	draw_set_transform(Vector2.ZERO)
+
+
+## A filled, smooth-edged circle. draw_circle's antialiased version builds two
+## 64-sided polygons with GPU buffers of their own on every call, and none of
+## them batch; this is one textured quad, which does.
+func _disc(pos: Vector2, radius: float, color: Color) -> void:
+	var half := Vector2.ONE * Art.disc_radius(radius) / Art.DISC_FILL
+	draw_texture_rect(_disc_tex, Rect2(pos - half, half * 2.0), false, color)
 
 
 func _light(ci: CanvasItem, pos: Vector2, radius: float, color: Color, stretch := Vector2.ONE) -> void:

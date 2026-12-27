@@ -15,7 +15,12 @@ const BASE := "#ff00ff"
 const SHADE := "#800080"
 const LIGHT := "#ff80ff"
 
+const DISC_SIZE := 128
+const DISC_FILL := 0.96 # how much of the texture's half-width the circle reaches
+const FEATHER := 1.25 # width of the soft edge draw_circle adds (Godot's FEATHER_SIZE)
+
 static var _cache := {}
+static var _disc: Texture2D
 static var _title: Font
 static var _body: Font
 
@@ -40,6 +45,38 @@ static func tex(name: String, team: int = -1) -> Texture2D:
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
+
+
+## A white circle to tint and scale, in place of an antialiased draw_circle.
+## Mipmapped so small ones stay smooth; draw it from a node whose
+## texture_filter uses mipmaps.
+static func disc() -> Texture2D:
+	if _disc == null:
+		var edge := 1.5 / (DISC_SIZE * 0.5)
+		var g := Gradient.new()
+		g.set_offset(0, DISC_FILL - edge * 0.5)
+		g.set_color(0, Color.WHITE)
+		g.set_offset(1, DISC_FILL + edge * 0.5)
+		g.set_color(1, Color(1, 1, 1, 0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = DISC_SIZE
+		gt.height = DISC_SIZE
+		var img := gt.get_image()
+		img.generate_mipmaps()
+		_disc = ImageTexture.create_from_image(img)
+	return _disc
+
+
+## How big to draw disc() to look like an antialiased draw_circle of `radius`:
+## out to the middle of its soft edge, which it narrows on circles under a
+## pixel wide so they fade away.
+static func disc_radius(radius: float) -> float:
+	var solid := maxf(0.0, radius - FEATHER * 0.25)
+	return solid + FEATHER * 0.5 * (solid if solid < 0.5 else 1.0)
 
 
 ## Chunky display face for names, scores and banners.
