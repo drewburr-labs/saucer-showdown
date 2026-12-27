@@ -3,13 +3,18 @@ extends SceneTree
 ## saucer beaming up a cow over the night farm. It's built from the game's own
 ## sprites, and the beam and lights are drawn the way arena_view.gd draws
 ## them. The same picture is the Discord application's icon, uploaded by hand.
-##   godot --headless --path . --script tools/make_icon.gd [-- out.png]
+## The Mac app's icon (docs/icon_macos.png, which the macOS export preset uses)
+## is the same picture on the rounded tile, with a margin, that Mac icons sit on.
+##   godot --headless --path . --script tools/make_icon.gd [-- out.png [out_macos.png]]
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const Art = preload("res://scripts/view/art.gd")
 
 const SIZE := 1024
 const OUT := "res://docs/icon.png"
+const OUT_MACOS := "res://docs/icon_macos.png"
+const MAC_TILE := 824 # Apple's icon grid: the tile's size on the 1024 canvas
+const MAC_CORNER := 185.0
 const ZOOM := 8.6 # icon pixels per game pixel
 const INK := "#140f26"
 const GOLD := "ffd84a"
@@ -23,7 +28,30 @@ func _initialize() -> void:
 	img.load_svg_from_string(icon_svg(), 1.0)
 	img.save_png(out)
 	print("Saved ", out)
+	out = args[1] if args.size() > 1 else ProjectSettings.globalize_path(OUT_MACOS)
+	if args.size() != 1:
+		mac_icon(img).save_png(out)
+		print("Saved ", out)
 	quit()
+
+
+## `img` shrunk onto a rounded tile in the middle of a clear canvas.
+static func mac_icon(img: Image) -> Image:
+	var tile: Image = img.duplicate()
+	tile.convert(Image.FORMAT_RGBA8)
+	tile.resize(MAC_TILE, MAC_TILE, Image.INTERPOLATE_LANCZOS)
+	var half := MAC_TILE / 2.0
+	for y in MAC_TILE:
+		for x in MAC_TILE:
+			var q := (Vector2(x + 0.5, y + 0.5) - Vector2(half, half)).abs() - Vector2.ONE * (half - MAC_CORNER)
+			if q.x > 0.0 and q.y > 0.0:
+				var c := tile.get_pixel(x, y)
+				c.a *= clampf(MAC_CORNER - q.length() + 0.5, 0.0, 1.0)
+				tile.set_pixel(x, y, c)
+	var out := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var at := (SIZE - MAC_TILE) / 2
+	out.blit_rect(tile, Rect2i(0, 0, MAC_TILE, MAC_TILE), Vector2i(at, at))
+	return out
 
 
 ## The inside of a sprite's <svg>, with its gradient ids made unique.

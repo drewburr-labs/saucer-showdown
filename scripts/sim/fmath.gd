@@ -1,7 +1,7 @@
 extends RefCounted
 ## Trig that gives bit-identical results on every machine. Godot's sin() and
-## cos() call the platform's C library, and the Linux and Windows builds use
-## different ones, so two peers could drift apart. These use only + - * / and
+## cos() call the platform's C library, and the Linux, Windows and macOS builds
+## use different ones, so two peers could drift apart. These use only + - * / and
 ## floor(), which IEEE 754 rounds the same way everywhere.
 
 const HALF_PI := PI / 2.0

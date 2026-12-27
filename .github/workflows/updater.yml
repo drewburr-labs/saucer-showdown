@@ -1,6 +1,6 @@
 name: Updater
 
-# Rehearses a real self-update on Linux and Windows: an old debug build finds a
+# Rehearses a real self-update on Linux, Windows and macOS: an old debug build finds a
 # newer one on a local feed, downloads it, installs it over itself and restarts
 # as the new build. On Windows it runs a second time with the old .exe held
 # open after the game quits, the way antivirus holds it, so the swap must wait.
@@ -38,7 +38,7 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}-linux-windows-x86_64-debug
+          key: godot-${{ env.GODOT_VERSION }}-linux-windows-macos-debug
 
       - name: Download Godot and debug export templates
         if: steps.godot.outputs.cache-hit != 'true'
@@ -55,6 +55,7 @@ jobs:
             templates/version.txt \
             templates/linux_debug.x86_64 \
             templates/windows_debug_x86_64.exe \
+            templates/macos.zip \
             -d "$templates"
           rm godot.zip templates.tpz
 
@@ -80,6 +81,8 @@ jobs:
             platform: linux
           - os: windows-2022
             platform: windows
+          - os: macos-15 # Apple chip
+            platform: macos
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:
@@ -101,3 +104,12 @@ jobs:
       - name: Update while the old .exe is locked
         if: matrix.platform == 'windows'
         run: tools/rehearse_update.sh run rehearsal windows lock
+
+      - name: Keep the screenshot of the updated Mac app
+        if: matrix.platform == 'macos' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-screenshot
+          path: rehearsal/run-macos/screen.png
+          if-no-files-found: warn
+          retention-days: 7

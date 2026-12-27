@@ -14,15 +14,18 @@ shift
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 
-declare -A pids
+pids=() # in the order of the names: macOS's bash 3.2 has no associative arrays
 for name in "$@"; do
 	"$godot" --headless --path . --script "tests/test_$name.gd" >"$logs/$name.log" 2>&1 &
-	pids[$name]=$!
+	pids+=($!)
 done
 
 failed=()
+i=0
 for name in "$@"; do
-	if wait "${pids[$name]}"; then
+	pid=${pids[$i]}
+	i=$((i + 1))
+	if wait "$pid"; then
 		echo "::group::test_$name passed"
 		cat "$logs/$name.log"
 		echo "::endgroup::"

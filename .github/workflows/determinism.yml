@@ -1,8 +1,9 @@
 name: Determinism
 
 # Online play needs every machine's simulation to stay bit-for-bit identical.
-# This plays the same fixed matches on Linux and Windows, writes the sim's
-# checksum once a second, and fails if the two traces differ anywhere.
+# This plays the same fixed matches on Linux, Windows and macOS (an Apple
+# chip, so not x86 either), writes the sim's checksum once a second, and fails
+# if the traces differ anywhere.
 
 on:
   push:
@@ -42,6 +43,9 @@ jobs:
           - os: windows-2022
             zip: win64.exe.zip
             bin: Godot_v4.7.2-stable_win64_console.exe
+          - os: macos-15 # Apple chip
+            zip: macos.universal.zip
+            bin: Godot.app/Contents/MacOS/Godot
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -63,7 +67,7 @@ jobs:
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_${{ matrix.zip }}"
           mkdir -p ~/godot
           # Windows runners' Git Bash has no unzip, but they have 7-Zip.
-          if command -v unzip >/dev/null; then unzip -q -j godot.zip -d ~/godot; else 7z e -y -bd -o"$HOME/godot" godot.zip >/dev/null; fi
+          if command -v unzip >/dev/null; then unzip -q godot.zip -d ~/godot; else 7z x -y -bd -o"$HOME/godot" godot.zip >/dev/null; fi
           rm godot.zip
 
       - name: Import the project
@@ -95,13 +99,17 @@ jobs:
           pattern: trace-*
           merge-multiple: true
 
-      - name: Linux and Windows must agree
+      - name: Every platform must agree
         run: |
           wc -l trace-*.txt
-          if diff -u trace-Linux.txt trace-Windows.txt > trace.diff; then
-            echo "Traces match: $(wc -l < trace-Linux.txt) checkpoints."
-          else
-            echo "::error::Linux and Windows simulations diverged. First difference:"
-            head -20 trace.diff
-            exit 1
-          fi
+          bad=0
+          for os in Windows macOS; do
+            if diff -u trace-Linux.txt "trace-$os.txt" > trace.diff; then
+              echo "Linux and $os match: $(wc -l < trace-Linux.txt) checkpoints."
+            else
+              echo "::error::Linux and $os simulations diverged. First difference:"
+              head -20 trace.diff
+              bad=1
+            fi
+          done
+          exit "$bad"

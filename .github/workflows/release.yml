@@ -1,7 +1,7 @@
 name: Release
 
-# Publishing a GitHub release builds the game for Windows and Linux and
-# attaches both zips to it. The release's tag becomes the game's version,
+# Publishing a GitHub release builds the game for Windows, Linux and
+# macOS and attaches the zips to it. The release's tag becomes the game's version,
 # which is what the in-game updater compares against.
 #
 # "Run workflow" builds the same zips as a downloadable artifact instead,
@@ -46,6 +46,10 @@ jobs:
           echo "VERSION=$TAG" >> "$GITHUB_ENV"
           sed -i -E "s|^config/version=.*|config/version=\"$TAG\"|" project.godot
           grep -Fx "config/version=\"$TAG\"" project.godot
+          # A Mac app's own version (what Finder shows) can only be numbers.
+          if [[ "$TAG" =~ ^v?([0-9]+(\.[0-9]+){0,2}) ]]; then
+            sed -i -E "s#^application/(short_version|version)=.*#application/\1=\"${BASH_REMATCH[1]}\"#" export_presets.cfg
+          fi
 
       - name: Restore Godot and export templates
         id: godot
@@ -56,7 +60,7 @@ jobs:
             ~/.local/share/godot/export_templates
           # actions/cache also restores any key this one is a prefix of, so no other
           # workflow's key may start with it (updater.yml's ends in -debug).
-          key: godot-${{ env.GODOT_VERSION }}-linux-windows-x86_64-release
+          key: godot-${{ env.GODOT_VERSION }}-linux-windows-macos-release
 
       - name: Download Godot and export templates
         if: steps.godot.outputs.cache-hit != 'true'
@@ -69,11 +73,12 @@ jobs:
           mv -f ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
           templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$templates"
-          # Only the two templates this build needs, out of about 2 GB.
+          # Only the templates this build needs, out of about 2 GB.
           unzip -o -q -j templates.tpz \
             templates/version.txt \
             templates/linux_release.x86_64 \
             templates/windows_release_x86_64.exe \
+            templates/macos.zip \
             -d "$templates"
           rm godot.zip templates.tpz
 
@@ -102,10 +107,20 @@ jobs:
           ~/godot/godot --headless --path . --export-release "Windows Desktop" "build/windows/$GAME.exe"
           test -s "build/windows/$GAME.exe"
 
+      # Godot zips the .app itself, keeping its executable runnable. It's signed
+      # ad hoc: enough for Apple chips to run it, but not to skip the warning on
+      # the first start, which takes an Apple Developer certificate.
+      - name: Export macOS
+        run: |
+          mkdir -p build/macos
+          ~/godot/godot --headless --path . --export-release "macOS" "build/macos/$GAME.zip"
+          unzip -l "build/macos/$GAME.zip" | grep -F "Saucer Showdown.app/Contents/_CodeSignature/CodeResources"
+
       - name: Zip the builds
         run: |
           (cd build/linux && zip -9 -q "../$GAME-$VERSION-linux.zip" "$GAME.x86_64")
           (cd build/windows && zip -9 -q "../$GAME-$VERSION-windows.zip" "$GAME.exe")
+          mv "build/macos/$GAME.zip" "build/$GAME-$VERSION-macos.zip"
           ls -l build/*.zip
 
       - name: Attach the builds to the release

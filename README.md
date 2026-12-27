@@ -6,7 +6,18 @@ This is the **prototype** (step 1 of the concept doc): one map, bots in every se
 
 ![Screenshot](docs/screenshot.png)
 
-## Run it
+## Download
+
+[The latest release](https://github.com/drewburr-labs/saucer-showdown/releases/latest) has a zip each for Windows, Linux and macOS.
+
+**On a Mac** (macOS 13 or later on an Apple chip, macOS 11 or later on Intel): unzip it and move **Saucer Showdown** to your Applications folder. It isn't notarized by Apple, so macOS blocks it the first time:
+
+1. Open it, and close the warning with **Done** (not Move to Trash).
+2. Go to **System Settings → Privacy & Security**, scroll down to the note about Saucer Showdown and click **Open Anyway**. On macOS 14 and older, right-clicking the app and choosing **Open** does the same.
+
+After that it opens normally. The game can only update itself once it's out of the Downloads folder.
+
+## Run it from source
 
 Needs Godot 4.7 (standard build).
 
@@ -141,10 +152,10 @@ relay/                 a copy of the relay's client scripts from drewburr-labs/g
   relay_protocol.gd    the wire format and the relay's address
   relay_client.gd      a game's side of the relay: host, join, send
   VERSION              the game-relay tag the copy was taken at
-export_presets.cfg     Linux and Windows export settings
+export_presets.cfg     Linux, Windows and macOS export settings
 .github/workflows/
-  release.yml          builds and attaches both platforms to a release
-  determinism.yml      checks Linux and Windows simulate identically
+  release.yml          builds and attaches every platform to a release
+  determinism.yml      checks Linux, Windows and macOS simulate identically
 ```
 
 The simulation is deterministic and separate from rendering: inputs in, one fixed tick out. That is what makes it testable headless, and it is the shape rollback netcode needs.
@@ -168,7 +179,7 @@ The sim pieces that make this possible:
 - **A match is its seed plus its input frames.** `Sim.step_frame()` takes one `InputFrame` per tick: 5 bytes per unit (stick axes quantised to a signed byte, plus button bits). A unit flagged `BOT` is driven by the sim's own bot, whose seed comes from the match seed, so bots need no network traffic and switching a seat between human and bot is just a different frame.
 - **Rewind:** `save_state()` and `load_state()` snapshot everything, bots included. Loading reuses objects with the same id, so the view's animations survive a rollback.
 - **Desync check:** `checksum()` is a 32-bit hash of the state, for peers to compare.
-- **Same bits everywhere:** the sim uses only `+ - * /`, `sqrt` and `floor`, which IEEE 754 defines exactly. Anything else (sin, cos, rotations) goes through `fmath.gd`. The Determinism workflow plays fixed matches on Linux and Windows and fails if their checksums ever differ. Keep new sim code to those operations too.
+- **Same bits everywhere:** the sim uses only `+ - * /`, `sqrt` and `floor`, which IEEE 754 defines exactly. Anything else (sin, cos, rotations) goes through `fmath.gd`. The Determinism workflow plays fixed matches on Linux, Windows and macOS (Apple chip) and fails if their checksums ever differ. Keep new sim code to those operations too.
 
 A 4v4 tick with bots costs about 0.2 ms, so rewinding and replaying 7 ticks every frame takes under 2 ms.
 
@@ -264,7 +275,7 @@ Online games go through a small relay so players behind home routers can connect
 
 ## Releases and updates
 
-Publishing a GitHub release runs `.github/workflows/release.yml`. It stamps the release's tag into the game as its version, runs the tests, exports Linux and Windows builds, and attaches them to the release as `saucer-showdown-<tag>-linux.zip` and `saucer-showdown-<tag>-windows.zip`. Each zip holds one self-contained executable.
+Publishing a GitHub release runs `.github/workflows/release.yml`. It stamps the release's tag into the game as its version, runs the tests, exports Linux, Windows and macOS builds, and attaches them to the release as `saucer-showdown-<tag>-linux.zip`, `-windows.zip` and `-macos.zip`. The Linux and Windows zips hold one self-contained executable; the macOS one holds `Saucer Showdown.app`, which runs on Apple and Intel chips.
 
 Use tags like `v0.2.0`. Running the workflow by hand from the Actions tab builds the same zips as an artifact without touching a release.
 
@@ -273,13 +284,15 @@ A released build checks the repo's latest release when it starts, and again when
 - The check is off in the editor, in `dev` builds (anything not built by the workflow) and in builds exported with a `steam` feature tag, since Steam updates its own installs.
 - The releases must be publicly readable. While this repo is private the check gets a 404 and stays silent.
 - On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced. It retries for about 30 seconds while the old `.exe` stays locked (antivirus often holds it, especially in Downloads). If the restarted game isn't the version it installed, the HUD says the update failed instead of offering it again.
+- On macOS the whole `.app` is swapped for the new one, keeping the name the player gave it. macOS runs a freshly downloaded app from a read-only copy until it's moved, so there the update asks the player to move it to Applications.
+- The Mac app is signed ad hoc, which Apple chips need to run it at all. Skipping the first-start warning takes an Apple Developer ID certificate and notarization, which the workflow doesn't do.
 
-To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for the button). `tools/rehearse_update.sh` does the whole thing: `build <godot> <dir>` exports debug builds stamped v0.0.1 and v0.0.2 for both platforms, and `run <dir> linux|windows` serves the new one on a local feed, starts the old one, and passes once the new build has replaced it and started. The Updater workflow runs it on Linux and Windows, and on Windows again with the old `.exe` held open after the game quits, as antivirus does.
+To rehearse an update against a local feed, debug exports accept `-- --update-feed=<url>` (a JSON file shaped like GitHub's "latest release" reply) and `-- --update-auto` (install without waiting for the button). `tools/rehearse_update.sh` does the whole thing: `build <godot> <dir>` exports debug builds stamped v0.0.1 and v0.0.2 for every platform, and `run <dir> linux|windows|macos` serves the new one on a local feed, starts the old one, and passes once the new build has replaced it and started. The Updater workflow runs it on Linux, Windows and macOS (in a window there, keeping a screenshot as an artifact), and on Windows again with the old `.exe` held open after the game quits, as antivirus does.
 
 ## Known rough edges
 
 - Bot balance: since saucers take 3 hits, bot-only matches mostly end in Economic wins after roughly 2–3 minutes, still short of the 3–5 minute target.
-- The Windows half of the updater is only rehearsed in CI (a debug build on a GitHub runner), not yet on a player's machine.
+- The Windows and macOS halves of the updater are only rehearsed in CI (a debug build on a GitHub runner), not yet on a player's machine.
 - The art and sound are a first pass, not final.
 - Online: all games go through the one relay, so players far from it get a longer ping. There's no matchmaking: you share a room code.
 - Online: a rollback correction moves remote players instantly instead of smoothing them into place, and an effect from a wrong prediction (say, a hit that didn't happen) stays on screen.
