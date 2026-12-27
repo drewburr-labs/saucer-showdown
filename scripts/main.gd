@@ -414,6 +414,14 @@ func _stop_match() -> void:
 # n of "Player n".
 
 const DEVICE_ID := 200
+## How long after a question comes or goes on a player's row their A and B do
+## nothing, in ms: they were pressing them for something else.
+const ANSWER_DELAY := 400
+
+# The gamepads' markers in the lobby: player id -> [team, role, id of the
+# player in that seat or 0 if it's open]. With none, it's on their own seat.
+var _points := {}
+var _questions := {} # player id -> [who's asking for their seat or 0, since when in ms]
 
 
 ## Open the Play local lobby, with Player 1 in the seat they had last time and
@@ -441,6 +449,8 @@ func close_local() -> void:
 	local_lobby = false
 	_input.lead_joins = false
 	lobby.clear()
+	_points.clear()
+	_questions.clear()
 	_end_local_match()
 
 
@@ -487,6 +497,8 @@ func start_local_match() -> String:
 			_solo = false
 		e["ready"] = false
 		e["wants"] = 0
+	_points.clear()
+	_questions.clear()
 	_start_match()
 	return ""
 
@@ -544,6 +556,8 @@ func remove_player(id: int) -> void:
 	unsit(id, false)
 	lobby.erase(_entry(id))
 	_drop_swaps(id)
+	_points.erase(id)
+	_questions.erase(id)
 
 
 ## Player 1 gives up their seat, to a bot or whoever wants it. Picking an open
@@ -574,11 +588,11 @@ func _fit_lobby() -> void:
 
 
 ## What the devices here do in the lobby, besides Player 1's, which works the
-## menus. Gamepads join, get ready and leave with buttons (see
-## pad_in_lobby()), and their sticks pick a seat, or ask whoever has it to swap.
-## Player 1 may be using Enter and the arrows, so half a keyboard makes do with
-## its fire key, which joins and then tries the next seat, and its beam key,
-## which leaves.
+## menus. A gamepad's stick points its marker at a seat, and its buttons do the
+## rest (see pad_in_lobby()). Player 1 may be using Enter and the arrows, so
+## half a keyboard makes do with its fire key, which joins and then tries the
+## next seat, and its beam key, which leaves. Asked for their seat, everyone
+## says yes with the first of their two buttons and no with the second.
 func _step_lobby() -> void:
 	for device: String in LocalInput.DEVICES:
 		var id: int = DEVICE_ID + _input.place(device)
@@ -589,33 +603,53 @@ func _step_lobby() -> void:
 			if _input.pressed(device, "action"):
 				if e.is_empty():
 					_join_lobby(id)
-				else:
+				elif not _answered(id, true):
 					_next_seat(e)
-			elif not e.is_empty() and _input.pressed(device, "beam"):
-				_leave_lobby(e)
+			elif not e.is_empty() and _input.pressed(device, "beam") and not _answered(id, false):
+				if e["wants"] != 0:
+					_ask_swap(id, 0)
+				else:
+					_leave_lobby(e)
 		elif not e.is_empty():
 			if not _input.plugged(device):
 				_leave_lobby(e)
 				continue
 			var way: Vector2i = _input.flicked(device)
 			if way != Vector2i.ZERO:
-				_seat_toward(e, way)
+				_point_toward(e, way)
 
 
-## A gamepad other than Player 1's pressed the button that accepts, which says
-## it's ready, or the one that goes back: from ready first, then out.
+## A gamepad other than Player 1's pressed the button that accepts, or the one
+## that goes back. They answer whoever asks for its player's seat; otherwise
+## they pick the seat it points at or bring the marker home; and with the
+## marker home they say ready, or take that back and then leave.
 func pad_in_lobby(device: String, accept: bool) -> void:
 	var id: int = DEVICE_ID + _input.place(device)
 	var e := _entry(id)
-	if not accept:
-		if settled(id):
-			_set_ready(id, false)
-		elif not e.is_empty():
-			_leave_lobby(e)
-	elif e.is_empty():
-		_join_lobby(id)
+	if e.is_empty():
+		if accept:
+			_join_lobby(id)
+		return
+	if _answered(id, accept):
+		return
+	var at := point_of(id)
+	if accept:
+		if e["wants"] != 0:
+			return # still waiting for an answer
+		if at.is_empty():
+			_set_ready(id, true)
+		elif can_pick(e, at):
+			if at[2] == 0:
+				_set_seat(id, at[0], at[1])
+			else:
+				_ask_swap(id, at[2])
+	elif not at.is_empty() or e["wants"] != 0:
+		_points.erase(id)
+		_ask_swap(id, 0)
+	elif settled(id):
+		_set_ready(id, false)
 	else:
-		_set_ready(id, true)
+		_leave_lobby(e)
 
 
 ## Whether player `id` of a local game is ready, which settles their seat: they
@@ -660,6 +694,21 @@ func pad_device(pad: int) -> String:
 	return _input.pad_device(pad)
 
 
+## What local player `id`'s buttons for yes and no are called, or [] if they
+## have none (phones, and Player 1, who has the menus).
+func answer_keys(id: int) -> Array:
+	if id == LOCAL or is_phone(seat_key(id)):
+		return []
+	for d: String in LocalInput.DEVICES:
+		if _input.place(d) != id - DEVICE_ID:
+			continue
+		if d.begins_with("pad"):
+			var kind: int = Settings.Pads.kind(_input.pad_id(d))
+			return [Settings.Pads.button_name(JOY_BUTTON_A, kind), Settings.Pads.button_name(JOY_BUTTON_B, kind)]
+		return ["action", "beam"].map(func(a: String) -> String: return Settings.key_names(d, [Settings.keys(d, a)[0]]))
+	return []
+
+
 func _join_lobby(id: int) -> void:
 	if make_room():
 		add_player(id)
@@ -672,69 +721,112 @@ func _leave_lobby(e: Dictionary) -> void:
 	_say("%s left." % e["name"])
 
 
-## A guest's stick went `way`: left or right for the other team, up for its own
-## team's Overlord, down for a Grey. Someone there who asked for this seat gets
-## their swap; otherwise it's an open seat if there is one, or asking whoever
-## is there.
-func _seat_toward(e: Dictionary, way: Vector2i) -> void:
+## A team's seats from the top, as the lobby shows them: [team, role, id of the
+## player in it, or 0].
+func seats_of(team: int) -> Array:
+	var out := []
+	for r: int in [OVERLORD, GREY]:
+		var free := seats_for(r)
+		for e: Dictionary in lobby:
+			if e["team"] == team and e["role"] == r:
+				out.append([team, r, e["id"]])
+				free -= 1
+		for k in free:
+			out.append([team, r, 0])
+	return out
+
+
+## The seat player `id`'s marker is on, as in seats_of(), or [] if that's their
+## own, or the one they pointed at has changed hands.
+func point_of(id: int) -> Array:
+	var at: Array = _points.get(id, [])
+	return at if not at.is_empty() and at in seats_of(at[0]) else []
+
+
+## A guest's stick went `way`: their marker moves one seat over. That takes back
+## anything they'd asked.
+func _point_toward(e: Dictionary, way: Vector2i) -> void:
 	if settled(e["id"]):
 		return
-	var there := lobby.filter(func(o: Dictionary) -> bool: return way_to(e, o) == way)
-	if _swap_with_asker(e, there):
+	var at := point_of(e["id"])
+	if at.is_empty():
+		at = [e["team"], e["role"], e["id"]]
+	var row: int = seats_of(at[0]).find(at)
+	var to := seats_of(at[0] if way.x == 0 else (0 if way.x < 0 else 1))
+	# Open seats of a kind are all one to the marker, so step over the rest.
+	var next := clampi(row + way.y, 0, to.size() - 1)
+	while way.y > 0 and next < to.size() - 1 and to[next] == at:
+		next += 1
+	if to[next] == at:
 		return
-	if way.x != 0:
-		var team := 0 if way.x < 0 else 1
-		if team == e["team"]:
-			return
-		var r := _free_role(team, e["role"], e["id"])
-		if r >= 0:
-			_set_seat(e["id"], team, r)
-			return
+	if to[next][2] == e["id"]:
+		_points.erase(e["id"])
 	else:
-		var r := OVERLORD if way.y < 0 else GREY
-		if r == e["role"]:
-			return
-		if _role_count(e["team"], r, e["id"]) < seats_for(r):
-			_set_seat(e["id"], e["team"], r)
-			return
-	# Those in the same role first: that's the likelier swap across teams.
-	_ask_next(e, there.filter(func(o: Dictionary) -> bool: return o["role"] == e["role"])
-			+ there.filter(func(o: Dictionary) -> bool: return o["role"] != e["role"]))
+		_points[e["id"]] = to[next]
+	_ask_swap(e["id"], 0)
 
 
-## Which way player `e` pushes the stick for the seat `o` has, or zero if they
-## play the same part on the same team.
-func way_to(e: Dictionary, o: Dictionary) -> Vector2i:
-	if o["team"] != e["team"]:
-		return Vector2i(-1 if o["team"] == 0 else 1, 0)
-	if o["role"] != e["role"]:
-		return Vector2i(0, -1 if o["role"] == OVERLORD else 1)
-	return Vector2i.ZERO
+## Whether player `e` would gain anything from seat `at`, and can get it.
+func can_pick(e: Dictionary, at: Array) -> bool:
+	return (at[0] != e["team"] or at[1] != e["role"]) and not settled(e["id"]) \
+			and (at[2] == 0 or here(at[2]) and not settled(at[2]))
 
 
-## Swap `e` with the first of `others` who has asked to. Returns whether one had.
-func _swap_with_asker(e: Dictionary, others: Array) -> bool:
-	for o: Dictionary in others:
-		if o["wants"] == e["id"]:
-			_say("%s and %s swapped seats." % [e["name"], o["name"]])
-			_ask_swap(e["id"], o["id"])
-			return true
-	return false
+## Who's asking local player `id` for their seat, or 0. One at a time: the next
+## has to wait for an answer to the first.
+func asker(id: int) -> int:
+	return _question(id)[0]
 
 
-## Ask the first of `others` to swap with `e`; each time after, the next one,
-## and past the last nobody.
-func _ask_next(e: Dictionary, others: Array) -> void:
-	var ids := others.filter(func(o: Dictionary) -> bool: return here(o["id"]) and not settled(o["id"])).map(func(o: Dictionary) -> int: return o["id"])
-	var next: int = ids.find(e["wants"]) + 1
-	_ask_swap(e["id"], ids[next] if next < ids.size() else 0)
+## Whether a question for player `id` has just come or gone.
+func just_asked(id: int) -> bool:
+	return Time.get_ticks_msec() - _question(id)[1] < ANSWER_DELAY
 
 
-## Half a keyboard's fire key: swap with whoever asked, or the next open seat,
-## or with none open, ask the next player.
-func _next_seat(e: Dictionary) -> void:
-	if _swap_with_asker(e, lobby):
+func _question(id: int) -> Array:
+	var q: Array = _questions.get(id, [0, -ANSWER_DELAY])
+	if q[0] != 0 and _entry(q[0]).get("wants", 0) == id:
+		return q
+	var next := 0
+	for o: Dictionary in lobby:
+		if o["wants"] == id:
+			next = o["id"]
+			break
+	if next != q[0]:
+		q = [next, Time.get_ticks_msec()]
+		_questions[id] = q
+	return q
+
+
+## Player `id` pressed their button for yes or no. False if nobody's asking, so
+## it's for something else.
+func _answered(id: int, yes: bool) -> bool:
+	if just_asked(id):
+		return true
+	var who := asker(id)
+	if who == 0:
+		return false
+	answer_swap(id, who, yes)
+	return true
+
+
+## Local player `id` says whether they'll swap seats with `other`, who asked.
+func answer_swap(id: int, other: int, yes: bool) -> void:
+	var e := _entry(id)
+	var o := _entry(other)
+	if in_match or e.is_empty() or o.is_empty() or o["wants"] != id:
 		return
+	if yes:
+		_ask_swap(id, other)
+		_say("%s and %s swapped seats." % [e["name"], o["name"]])
+	else:
+		_ask_swap(other, 0)
+		_say("%s is keeping their seat." % e["name"])
+
+
+## Half a keyboard's fire key: the next open seat, or with none open, ask the
+## next player, and past the last nobody.
+func _next_seat(e: Dictionary) -> void:
 	var at: int = e["team"] * 2 + e["role"]
 	for k in range(1, 4):
 		var team := (at + k) % 4 / 2
@@ -742,7 +834,12 @@ func _next_seat(e: Dictionary) -> void:
 		if _role_count(team, r, e["id"]) < seats_for(r):
 			_set_seat(e["id"], team, r)
 			return
-	_ask_next(e, lobby.filter(func(o: Dictionary) -> bool: return way_to(e, o) != Vector2i.ZERO))
+	var ids := []
+	for o: Dictionary in lobby:
+		if can_pick(e, [o["team"], o["role"], o["id"]]):
+			ids.append(o["id"])
+	var next: int = ids.find(e["wants"]) + 1
+	_ask_swap(e["id"], ids[next] if next < ids.size() else 0)
 
 
 ## Whether one more player fits in a local game. If not, a phone that has
@@ -1740,6 +1837,7 @@ func _set_seat(id: int, team: int, r: int) -> void:
 			e["team"] = team
 			e["role"] = r
 			_drop_swaps(id)
+			_points.erase(id)
 			_send_lobby()
 
 
@@ -1785,6 +1883,8 @@ func _ask_swap(id: int, other: int) -> void:
 		them["role"] = seat[1]
 		_drop_swaps(id)
 		_drop_swaps(other)
+		_points.erase(id)
+		_points.erase(other)
 	elif me["wants"] != other:
 		me["wants"] = other
 	else:
@@ -1849,6 +1949,7 @@ func _set_ready(id: int, on: bool) -> void:
 			e["ready"] = on
 			if settled(id):
 				_drop_swaps(id)
+				_points.erase(id)
 			_send_lobby()
 
 

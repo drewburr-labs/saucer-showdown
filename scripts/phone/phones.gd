@@ -5,7 +5,8 @@ extends RefCounted
 ## input packets, and tells every phone what to show.
 ##
 ## A phone says (JSON): hello {token, name, device}, name {name}, seat {team, role},
-## swap {id}, ready {on}, pause {on}, next, vote {again}, leave. And while it's
+## swap {id}, answer {id, yes} (to one who asked to swap), ready {on},
+## pause {on}, next, vote {again}, leave. And while it's
 ## open, at least every half second, 3 bytes: stick x and y (signed, -127 to
 ## 127) and InputFrame's buttons. It hears one thing: its whole state as JSON,
 ## whenever that changes.
@@ -210,6 +211,9 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 			var other := _int(m.get("id"))
 			if other == 0 or (other != id and _swaps(other)):
 				game._ask_swap(id, other)
+		"answer":
+			if m.get("yes") is bool and not game.in_match:
+				game.answer_swap(id, _int(m.get("id")), m["yes"])
 		"ready":
 			if m.get("on") is bool:
 				game._set_ready(id, m["on"])
@@ -287,6 +291,7 @@ func _lost(client: int) -> void:
 	_still(s)
 	var id := id_of(c["slot"])
 	game._entry(id)["ready"] = false
+	game._drop_swaps(id) # nobody's there to answer
 	game.unsit(id)
 
 
@@ -350,6 +355,7 @@ func _state(shared: Dictionary, id: int) -> Dictionary:
 	var out := shared.duplicate()
 	out["me"] = id
 	if not game.in_match:
+		out["asker"] = game.asker(id)
 		return out
 	var key: String = game.seat_key(id)
 	out["kind"] = ""

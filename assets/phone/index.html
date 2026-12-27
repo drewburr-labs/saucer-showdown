@@ -39,6 +39,9 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
 .seat.me { background: #b39734; color: var(--ink); }
 .seat.me small { color: var(--ink); }
 .seat.ask { border-color: var(--gold); }
+#ask { border: 2px solid var(--gold); border-radius: 12px; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#ask[hidden] { display: none; }
+#ask p { grid-column: 1 / -1; color: var(--gold); }
 #ready { position: sticky; bottom: 0; box-shadow: 0 0 0 8px var(--bg), 0 16px 0 8px var(--bg); }
 .head { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; }
 .head h1 { grid-column: 2; }
@@ -87,6 +90,7 @@ input { font: inherit; color: #fff; background: #050411; border: 2px solid #4a45
   <div class="head"><h1>Saucer Showdown</h1><button class="menuBtn" aria-label="Menu"><svg width="26" height="22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 3h22M2 11h22M2 19h22"/></svg></button></div>
   <label>Your name <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
   <p id="hint"></p>
+  <div id="ask" hidden><p id="askText"></p><button id="yes" class="gold">Swap</button><button id="no">No</button></div>
   <div class="teams" id="teams"></div>
   <button id="ready" class="gold">Ready</button>
 </div></div>
@@ -208,6 +212,13 @@ function drawLobby() {
   $("ready").textContent = m.ready ? "Cancel ready" : "Ready";
   $("hint").textContent = playing ? (open.length ? "The match is on. Take over from a bot:" : "The match is on and every seat is taken. You're in the next one.")
     : m.ready ? "You're set. The match is started on the TV. To change seats, cancel ready first." : "Pick a seat, or tap a player to ask to swap.";
+  const asker = playing ? null : state.players.find(p => p.id === state.asker);
+  $("ask").hidden = !asker;
+  if (asker) {
+    $("askText").textContent = asker.name + " wants to swap seats. You'd be " + (asker.role ? "a Grey" : "the Overlord") + " for " + state.teams[asker.team] + ".";
+    $("yes").onclick = () => say({ t: "answer", id: asker.id, yes: true });
+    $("no").onclick = () => say({ t: "answer", id: asker.id, yes: false });
+  }
   const sig = JSON.stringify([state.players, open, playing, state.greys]);
   if (sig === lobbySig) return;
   lobbySig = sig;
@@ -229,13 +240,14 @@ function seat(team, role, p) {
   const img = make("img"); img.src = "/" + (role ? "grey" : "saucer") + team + ".svg"; img.alt = "";
   const mine = p && p.id === m.id, asked = p && m.wants === p.id, wants = p && p.wants === m.id;
   text.append(p ? p.name : role ? "Grey" : "Overlord");
-  const note = make("small", p && p.ready ? "ok" : "", !p ? "Open" : asked ? "Asked to swap" : wants ? "Wants your seat: tap to swap"
+  const note = make("small", p && p.ready ? "ok" : "", !p ? "Open" : asked ? "Asked to swap: tap to cancel" : wants ? "Wants your seat"
     : (role ? "Grey" : "Overlord") + (!p.here ? ", reconnecting" : p.ready ? ", ready" : ""));
   text.append(note);
   b.append(img, text);
   if (mine) b.classList.add("me");
   if (asked || wants) b.classList.add("ask");
-  b.disabled = !mine && ((m.ready && state.phase !== "match") || (!!p && !p.swaps));
+  // (A teammate's Grey is the same as ours.)
+  b.disabled = !mine && ((m.ready && state.phase !== "match") || (!!p && (!p.swaps || p.team === m.team && p.role === m.role)));
   b.onclick = () => {
     if (!p) say({ t: "seat", team, role });
     else if (!mine) say({ t: "swap", id: asked ? 0 : p.id });

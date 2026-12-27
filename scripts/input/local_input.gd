@@ -105,6 +105,11 @@ func plugged(device: String) -> bool:
 	return device.begins_with("kb") or _pad_ids[int(device.substr(3))] >= 0
 
 
+## Godot's id for gamepad `device`, or -1.
+func pad_id(device: String) -> int:
+	return _pad_ids[int(device.substr(3))]
+
+
 ## The way `device`'s stick or d-pad was pushed this tick, if it wasn't already
 ## that way: (-1, 0) for left and so on.
 func flicked(device: String) -> Vector2i:

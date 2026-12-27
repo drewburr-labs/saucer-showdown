@@ -142,10 +142,30 @@ func _run() -> void:
 	cy.say({"t": "swap", "id": ann.state["me"]})
 	await _frames(8)
 
+	ann.say({"t": "swap", "id": cy.state["me"]})
+	await _frames(8)
+	_check(int(cy.state["asker"]) == int(ann.state["me"]) and int(bo.state["asker"]) == 0, "a phone hears who wants its seat")
+	cy.say({"t": "answer", "id": ann.state["me"], "yes": false})
+	await _frames(8)
+	_check(ann.me()["wants"] == 0 and int(cy.state["asker"]) == 0, "it can say no")
+	var was: Array = [ann.me()["role"], cy.me()["role"]]
+	cy.say({"t": "answer", "id": ann.state["me"], "yes": true})
+	await _frames(8)
+	_check([ann.me()["role"], cy.me()["role"]] == was and cy.me()["wants"] == 0, "but not yes to someone who isn't asking any more")
+	ann.say({"t": "swap", "id": cy.state["me"]})
+	await _frames(8)
+	cy.say({"t": "answer", "id": ann.state["me"], "yes": true})
+	await _frames(8)
+	_check([cy.me()["role"], ann.me()["role"]] == was, "and yes swaps them")
+	cy.say({"t": "swap", "id": ann.state["me"]})
+	await _frames(8)
+	ann.say({"t": "answer", "id": cy.state["me"], "yes": true})
+	await _frames(8)
+
 	print("nonsense")
 	for text: String in ["", "{", "[]", "{\"t\":5}", "{\"t\":\"seat\"}", "{\"t\":\"seat\",\"team\":\"x\",\"role\":[]}",
 			"{\"t\":\"swap\",\"id\":-1e300}", "{\"t\":\"name\",\"name\":{}}", "{\"t\":\"ready\",\"on\":1}", "{\"t\":\"vote\",\"again\":true}",
-			"{\"t\":\"next\"}", "{\"t\":\"pause\",\"on\":true}", "x".repeat(900)]:
+			"{\"t\":\"next\"}", "{\"t\":\"answer\",\"id\":{},\"yes\":true}", "{\"t\":\"answer\",\"id\":-1e300,\"yes\":1}", "{\"t\":\"pause\",\"on\":true}", "x".repeat(900)]:
 		bo.ws.send_text(text)
 	bo.ws.send(PackedByteArray([1]))
 	bo.ws.send(PackedByteArray([1, 2, 3, 4, 5, 6]))

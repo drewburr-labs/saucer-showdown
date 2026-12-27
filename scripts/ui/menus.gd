@@ -105,6 +105,7 @@ var _waiting: Label
 var _lobby_sig := ""
 
 const SEAT_H := 38 # a lobby seat row's height
+const ASKED_H := 64 # and with someone asking for the seat, in a local game
 const READY_GREEN := Color("7dff9a")
 
 var _pause_note: Label
@@ -392,7 +393,13 @@ func _escape() -> void:
 			_close_settings()
 		"howto":
 			_close_howto()
-		"local", "online":
+		"local":
+			# Asked for their seat, Player 1's B says no, like everyone's.
+			if game.asker(game.LOCAL) != 0:
+				game.answer_swap(game.LOCAL, game.asker(game.LOCAL), false)
+			elif not game.just_asked(game.LOCAL):
+				_back_home()
+		"online":
 			_back_home()
 		"match":
 			show_page(_match_from())
@@ -709,7 +716,12 @@ func _refresh_local() -> void:
 			ready += int(e["ready"])
 	_local_ready.text = "" if others == 0 else "%d / %d ready" % [ready, others]
 
-	var sig := "%s|%s|%d" % [str(game.lobby), str(here), game.greys_per_team]
+	var points := {}
+	var asks := {}
+	for e: Dictionary in game.lobby:
+		points[e["id"]] = [game.point_of(e["id"]), game.answer_keys(e["id"])]
+		asks[e["id"]] = game.asker(e["id"])
+	var sig := "%s|%s|%d|%s|%s" % [str(game.lobby), str(here), game.greys_per_team, points, asks]
 	if sig == _local_sig:
 		return
 	_local_sig = sig
@@ -718,8 +730,9 @@ func _refresh_local() -> void:
 	var at := Vector2i(-1, -1)
 	var owner := get_viewport().gui_get_focus_owner()
 	for team in 2:
-		if owner != null and owner.get_parent() == _local_lists[team]:
-			at = Vector2i(team, owner.get_index())
+		for row in _local_lists[team].get_children():
+			if owner != null and (owner == row or row.is_ancestor_of(owner)):
+				at = Vector2i(team, row.get_index())
 	for team in 2:
 		var per_team: int = 1 + game.greys_per_team
 		_local_heads[team].text = "%d / %d" % [game.team_count(team), per_team]
@@ -727,14 +740,11 @@ func _refresh_local() -> void:
 		for child in list.get_children():
 			list.remove_child(child)
 			child.queue_free()
-		for r: int in [game.OVERLORD, game.GREY]:
-			var shown := 0
-			for e: Dictionary in game.lobby:
-				if e["team"] == team and e["role"] == r:
-					list.add_child(_local_row(e))
-					shown += 1
-			for k in range(shown, game.seats_for(r)):
-				list.add_child(_open_seat(team, r))
+		var pointed := [] # open seats of a kind are all one to a marker: only the first shows it
+		for at_seat: Array in game.seats_of(team):
+			var by := [] if at_seat in pointed else _pointers(at_seat)
+			pointed.append(at_seat)
+			list.add_child(_open_seat(team, at_seat[1], by) if at_seat[2] == 0 else _local_row(game._entry(at_seat[2]), by))
 	_link_local()
 	if at.x >= 0:
 		_nearest_seat(at).grab_focus()
@@ -744,10 +754,10 @@ func _refresh_local() -> void:
 ## team's. Never Start match: a press meant for a seat mustn't start it.
 func _nearest_seat(at: Vector2i) -> Control:
 	for team: int in [at.x, 1 - at.x]:
-		var seats := _local_lists[team].get_children().filter(_usable)
+		var seats := _local_lists[team].get_children().filter(func(row: Control) -> bool: return _row_button(row) != null)
 		if not seats.is_empty():
 			seats.sort_custom(func(a: Node, b: Node) -> bool: return absi(a.get_index() - at.y) < absi(b.get_index() - at.y))
-			return seats[0]
+			return _row_button(seats[0])
 	return _local_match_btn
 
 
@@ -767,7 +777,7 @@ func _join_note() -> String:
 	var pad: String = Settings.Pads.all_names(JOY_BUTTON_A)
 	var key := func(d: String, action: String) -> String: return Settings.key_names(d, [Settings.keys(d, action)[0]])
 	var parts := PackedStringArray()
-	parts.append("Gamepads: the stick picks a seat, or asks to swap if it's taken. %s is ready, %s takes that back or leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
+	parts.append("Gamepads: point at a seat with the stick. %s picks it, or says you're ready. %s goes back, or leaves." % [pad, Settings.Pads.all_names(JOY_BUTTON_B)] if pads \
 			else "Press %s on another gamepad to join." % pad)
 	for d in halves:
 		var which := "Second keyboard player" if halves.size() == 1 else ("Keyboard, left side" if d == "kb1" else "Right side")
@@ -778,41 +788,96 @@ func _join_note() -> String:
 	return "  ".join(parts)
 
 
-## Player 1's row gives up the seat; anyone else's asks to swap, unless they're
-## ready or it's a phone that has dropped out.
-func _local_row(e: Dictionary) -> Control:
+## The players whose markers are on seat `at` (see main.gd's seats_of()).
+func _pointers(at: Array) -> Array:
+	return game.lobby.filter(func(e: Dictionary) -> bool: return game.point_of(e["id"]) == at)
+
+
+## The markers on a seat, and what the first of them can do there.
+func _add_pointers(h: HBoxContainer, at: Array, by: Array) -> void:
+	for e: Dictionary in by:
+		var l := UI.label("P%d" % e["num"], 13, UI.INK)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = UI.GOLD
+		sb.set_corner_radius_all(5)
+		sb.content_margin_left = 5
+		sb.content_margin_right = 5
+		l.add_theme_stylebox_override("normal", sb)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(l)
+	var first: Dictionary = by[0]
+	if first["wants"] != 0:
+		return # their own row says what they're waiting for
+	if at[2] != 0 and game.settled(at[2]):
+		return # READY says why not
+	if not game.can_pick(first, at):
+		h.add_child(UI.label("reconnecting…" if at[2] != 0 and not game.here(at[2]) else "already a Grey", 14, UI.DIM))
+	else:
+		_add_key(h, game.answer_keys(first["id"])[0], "take seat" if at[2] == 0 else "ask to swap")
+
+
+## A button's name in a chip, and what it does.
+func _add_key(h: HBoxContainer, key: String, does: String) -> void:
+	var l := UI.label(key, 13, UI.INK)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.WHITE
+	sb.set_corner_radius_all(9)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	l.add_theme_stylebox_override("normal", sb)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	h.add_child(UI.label(does, 14))
+
+
+## A player's seat, with the markers of those in `by` on it. Player 1's gives it
+## up, and anyone else's asks them to swap with Player 1. Someone who's asked
+## for their seat gets a second line with the question and how to answer, and
+## whoever asked sees who they're waiting for.
+func _local_row(e: Dictionary, by: Array) -> Control:
 	var team: int = e["team"]
-	var mine: bool = e["id"] == game.LOCAL
-	var asked: bool = game.my_entry().get("wants", 0) == e["id"]
-	var wants_mine: bool = e["wants"] == game.LOCAL
-	var can_swap: bool = not mine and not game.my_entry().is_empty() and game.here(e["id"]) and not game.settled(e["id"])
-	var r: Control = Button.new() if mine or can_swap else PanelContainer.new()
-	for state: String in (["normal", "hover", "pressed"] if r is Button else ["panel"]):
+	var id: int = e["id"]
+	var me: Dictionary = game.my_entry()
+	var mine: bool = id == game.LOCAL
+	var asked: bool = me.get("wants", 0) == id
+	var asker: Dictionary = game._entry(game.asker(id))
+	var at := [team, e["role"], id]
+	var can_swap: bool = not mine and not me.is_empty() and game.can_pick(me, at)
+	var is_button: bool = can_swap or mine and asker.is_empty()
+	var r: Control = Button.new() if is_button else PanelContainer.new()
+	for state: String in (["normal", "hover", "pressed"] if is_button else ["panel"]):
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.28 if mine or state == "hover" else 0.18)
 		sb.set_corner_radius_all(8)
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
-		if wants_mine or asked:
-			sb.border_color = Color(UI.GOLD, 0.6)
+		if not asker.is_empty() or not by.is_empty():
+			sb.border_color = UI.GOLD
 			sb.set_border_width_all(2)
 		r.add_theme_stylebox_override(state, sb)
-	r.custom_minimum_size = Vector2(0, SEAT_H)
+	r.custom_minimum_size = Vector2(0, SEAT_H if asker.is_empty() else ASKED_H)
+	var lines := UI.column(0)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(lines)
 	var h := UI.row(8)
-	r.add_child(h)
+	lines.add_child(h)
 	var hint := ""
-	if r is Button:
-		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		h.offset_left = 12
-		h.offset_right = -12
-		hint = "Leave ›" if mine else ("asked · Cancel ›" if asked else "Swap ›")
-		if mine:
+	if is_button:
+		lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lines.offset_left = 12
+		lines.offset_right = -12
+		if mine and e["wants"] != 0:
+			hint = "Cancel ›"
+			r.pressed.connect(func() -> void: game.ask_swap(0))
+		elif mine:
+			hint = "Leave ›"
 			r.tooltip_text = "Give up your seat; a bot plays it unless someone takes it"
 			r.pressed.connect(func() -> void: game.leave_seat())
 		else:
-			r.tooltip_text = "%s wants your seat" % e["name"] if wants_mine else "Ask %s to swap seats with you" % e["name"]
+			hint = "Cancel ›" if asked else "Swap ›"
+			r.tooltip_text = "Take back your ask to swap with %s" % e["name"] if asked else "Ask %s to swap seats with you" % e["name"]
 			r.pressed.connect(func() -> void:
-				var err: String = game.ask_swap(0 if asked else e["id"])
+				var err: String = game.ask_swap(0 if asked else id)
 				if err != "":
 					game._say(err))
 	h.add_child(_role_icon(e["role"], team))
@@ -820,41 +885,68 @@ func _local_row(e: Dictionary) -> Control:
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.clip_text = true
 	h.add_child(n)
-	var ask := "" if wants_mine else _ask_note(e)
-	if ask != "":
-		h.add_child(UI.label(ask, 14, UI.GOLD))
+	var keys: Array = game.answer_keys(id)
+	if not by.is_empty():
+		_add_pointers(h, at, by)
 		hint = ""
+	elif e["wants"] != 0:
+		h.add_child(UI.label("asked %s" % _short(game._entry(e["wants"]).get("name", "")), 14, UI.GOLD))
+		if not keys.is_empty() and asker.is_empty():
+			_add_key(h, keys[1], "cancel")
+		if not mine:
+			hint = ""
 	else:
-		h.add_child(UI.label("reconnecting…" if not game.here(e["id"]) else ("wants your seat" if wants_mine else game.device_label(e["id"])), 14, UI.DIM))
+		h.add_child(UI.label(game.device_label(id) if game.here(id) else "reconnecting…", 14, UI.DIM))
 	if e["ready"]:
 		h.add_child(UI.label("READY", 14, READY_GREEN))
 	elif hint != "":
 		h.add_child(UI.label(hint, 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
-	for c in [h] + h.get_children():
-		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not asker.is_empty():
+		var q := UI.row(8)
+		lines.add_child(q)
+		var what := UI.label("%s wants this seat" % _short(asker["name"]), 14, UI.GOLD)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		q.add_child(what)
+		if mine:
+			for yes: bool in [true, false]:
+				q.add_child(_answer_button(asker["id"], yes))
+		elif keys.is_empty():
+			q.add_child(UI.label("answer on the phone", 14, UI.DIM))
+		else:
+			_add_key(q, keys[0], "swap")
+			_add_key(q, keys[1], "no")
+	_ignore_mouse(lines)
 	return r
 
 
-## What a lobby row says about swapping: who wants this player's seat and what
-## accepts, or whose seat they've asked for. Player 1's own asks and answers
-## are on the buttons.
-func _ask_note(e: Dictionary) -> String:
-	if e["id"] == game.LOCAL:
-		return ""
-	for o: Dictionary in game.lobby:
-		if o["wants"] != e["id"]:
-			continue
-		var kind: String = game.device_name(e["id"])
-		if kind == "gamepad":
-			var way: Vector2i = game.way_to(e, o)
-			return "%s asks: push %s" % [_short(o["name"]), {Vector2i.LEFT: "left", Vector2i.RIGHT: "right", Vector2i.UP: "up"}.get(way, "down")]
-		if kind == "keyboard":
-			return "%s asks: press %s" % [_short(o["name"]), _guest_key(e["id"])]
-		return "%s asks to swap" % _short(o["name"])
-	for o: Dictionary in game.lobby:
-		if o["id"] == e["wants"]:
-			return "asking %s" % ("Player 1" if o["id"] == game.LOCAL else _short(o["name"]))
-	return ""
+## Player 1's answer to `who`, who asked for their seat.
+func _answer_button(who: int, yes: bool) -> Button:
+	var b := UI.button("Swap" if yes else "No", func() -> void: game.answer_swap(game.LOCAL, who, yes))
+	b.add_theme_font_size_override("font_size", 14)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := b.get_theme_stylebox(state).duplicate() as StyleBox
+		sb.content_margin_top = 2
+		sb.content_margin_bottom = 2
+		b.add_theme_stylebox_override(state, sb)
+	b.custom_minimum_size = Vector2(62, 26)
+	return b
+
+
+## A lobby row's button: the row itself, or the first one in it, or null.
+static func _row_button(row: Control) -> Button:
+	if row is Button:
+		return row
+	var inside := row.find_children("*", "Button", true, false)
+	return inside[0] if not inside.is_empty() else null
+
+
+## Let clicks through to the row's button, but not those on buttons inside it.
+static func _ignore_mouse(c: Control) -> void:
+	if c is Button:
+		return
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in c.get_children():
+		_ignore_mouse(child)
 
 
 ## A name cut to leave room for the row's own.
@@ -862,23 +954,26 @@ static func _short(name: String) -> String:
 	return name if name.length() <= 10 else name.left(9).strip_edges() + "…"
 
 
-## The fire key of the half of the keyboard that player `id` has.
-func _guest_key(id: int) -> String:
-	var d := "kb1" if game.is_guest("kb1") and id - game.DEVICE_ID == game.guest_place("kb1") else "kb2"
-	return Settings.key_names(d, [Settings.keys(d, "action")[0]])
-
-
 ## As _link_seats() does for the online lobby: rows that aren't buttons would
 ## throw off Godot's guess at what's next to what.
 func _link_local() -> void:
 	for team in 2:
-		var seats := _local_lists[team].get_children().filter(func(c: Node) -> bool: return c is Button)
+		# (Player 1's row, when someone asks for their seat, has two buttons in it.)
+		var seats := []
+		for row in _local_lists[team].get_children():
+			var first := _row_button(row)
+			if first != null:
+				seats.append(first)
 		for i in seats.size():
 			var b: Button = seats[i]
 			var up: Control = seats[i - 1] if i > 0 else _local_match_btn
 			var down: Control = seats[i + 1] if i + 1 < seats.size() else ([_local_back, _local_start][team] as Control)
 			b.focus_neighbor_top = b.get_path_to(up)
 			b.focus_neighbor_bottom = b.get_path_to(down)
+			if not b.get_parent() == _local_lists[team]:
+				var no: Button = b.get_parent().get_child(b.get_index() + 1)
+				no.focus_neighbor_top = no.get_path_to(up)
+				no.focus_neighbor_bottom = no.get_path_to(down)
 		if not seats.is_empty():
 			if team == 1:
 				_local_start.focus_neighbor_top = _local_start.get_path_to(seats.back())
@@ -1322,7 +1417,8 @@ func _player_row(e: Dictionary, mine: bool, is_host: bool, team: int) -> Control
 
 
 ## An open seat: a bot plays it unless someone takes it with this button.
-func _open_seat(team: int, r: int) -> Button:
+## In a local game, `by` are the players whose markers are on it.
+func _open_seat(team: int, r: int, by := []) -> Button:
 	var b := _role_button(r, team)
 	b.text = "%s · open, a bot plays" % game.ROLE_NAMES[r]
 	b.tooltip_text = "Play %s for %s" % ["the Overlord" if r == game.OVERLORD else "a Grey", Cfg.TEAM_NAMES[team]]
@@ -1339,7 +1435,20 @@ func _open_seat(team: int, r: int) -> Button:
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
 		b.add_theme_stylebox_override(state, sb)
-	var take := UI.label("Take seat ›", 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
+	if not by.is_empty():
+		b.text = "%s · open" % game.ROLE_NAMES[r]
+		var sb: StyleBoxFlat = b.get_theme_stylebox("normal").duplicate()
+		sb.border_color = UI.GOLD
+		sb.set_border_width_all(2)
+		b.add_theme_stylebox_override("normal", sb)
+		var h := UI.row(8)
+		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		h.offset_right = -12
+		h.alignment = BoxContainer.ALIGNMENT_END
+		b.add_child(h)
+		_add_pointers(h, [team, r, 0], by)
+		_ignore_mouse(h)
+	var take := UI.label("" if not by.is_empty() else "Take seat ›", 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
 	take.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	take.offset_left = -110
 	take.offset_right = -12

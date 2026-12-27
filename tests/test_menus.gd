@@ -543,11 +543,19 @@ func _eight_players() -> void:
 	_reachable("local", "with a gamepad in")
 	var was := m.get_viewport().gui_get_focus_owner()
 	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
-	_check(g._entry(id)["role"] == g.GREY and g._entry(id)["team"] == 1, "its stick down takes a Grey")
+	_check(g.point_of(id) == [1, g.GREY, 0] and g._entry(id)["role"] == g.OVERLORD, "its stick down points at a Grey, and moves nobody")
+	await _press_on(5, JOY_BUTTON_B)
+	_check(g.point_of(id) == [] and g.lobby.size() == 2, "B brings the marker home, and doesn't leave")
+	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
+	await _press_on(5, JOY_BUTTON_A)
+	_check(g._entry(id)["role"] == g.GREY and g._entry(id)["team"] == 1 and not g._entry(id)["ready"], "A takes the seat")
 	await _flick(5, JOY_AXIS_LEFT_X, -1.0)
-	_check(g._entry(id)["team"] == 0, "left changes team")
+	await _press_on(5, JOY_BUTTON_A)
+	_check(g._entry(id)["team"] == 0, "left and A changes team")
 	await _flick(5, JOY_AXIS_LEFT_Y, -1.0)
-	_check(g._entry(id)["role"] == g.GREY, "up can't take Player 1's saucer")
+	_check(g.point_of(id) == [0, g.OVERLORD, g.LOCAL] and g._entry(id)["wants"] == 0, "up points at Player 1's saucer, and asks nothing yet")
+	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
+	_check(g.point_of(id) == [], "down again is home")
 	_check(m.get_viewport().gui_get_focus_owner() == was, "and none of it moves Player 1's focus")
 	await _press_on(5, JOY_BUTTON_A)
 	_check(g._entry(id)["ready"] and not g.in_match and m._local_ready.text == "1 / 1 ready", "A again says it's ready (%s)" % m._local_ready.text)
@@ -561,8 +569,9 @@ func _eight_players() -> void:
 	await _press_on(5, JOY_BUTTON_B)
 	_check(g.lobby.size() == 2 and not g._entry(id)["ready"] and _row_says("Swap ›"), "B takes ready back, and Swap returns")
 	g.ask_swap(id)
-	await _press_on(5, JOY_BUTTON_A)
+	g._set_ready(id, true) # (as a phone can; a gamepad's A would answer)
 	_check(g.my_entry()["wants"] == 0, "getting ready turns down who was asking")
+	await _settle()
 	await _press_on(5, JOY_BUTTON_B)
 	for b: Button in m._local_lists[0].get_children().filter(func(c: Node) -> bool: return c is Button):
 		if b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Swap ›"):
@@ -657,40 +666,90 @@ func _eight_players() -> void:
 	await _frames(2)
 
 
-## With every seat taken, gamepads trade them by asking.
+## With every seat taken, players trade them by asking: whoever's asked says yes
+## with A and no with B, wherever the two are.
 func _swaps() -> void:
 	var on := func(team: int, r: int) -> Array: # the pads there, Player 1's (3) left out
 		return range(8).filter(func(i: int) -> bool:
 			var e: Dictionary = g._entry(_pad_id(i))
 			return i != 3 and e["team"] == team and e["role"] == r)
+	var a := func(i: int) -> JoyButton: return JOY_BUTTON_B if i % 4 == 3 else JOY_BUTTON_A # (Switch pads' are swapped)
+	var b := func(i: int) -> JoyButton: return JOY_BUTTON_A if i % 4 == 3 else JOY_BUTTON_B
 	var team: int = 1 - g._entry(g.LOCAL)["team"]
 	var boss: int = on.call(team, g.OVERLORD)[0]
-	var grey: int = on.call(team, g.GREY)[1]
+	var grey: int = on.call(team, g.GREY)[0]
+	var bid := _pad_id(boss)
+	var gid := _pad_id(grey)
 	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
-	_check(g._entry(_pad_id(grey))["wants"] == _pad_id(boss) and g._entry(_pad_id(grey))["role"] == g.GREY, "a Grey's stick up asks the Overlord to swap")
-	_check(m._ask_note(g._entry(_pad_id(boss))) == "%s asks: push down" % g._entry(_pad_id(grey))["name"], "whose row says how to accept (%s)" % m._ask_note(g._entry(_pad_id(boss))))
+	_check(g.point_of(gid) == [team, g.OVERLORD, bid] and g._entry(gid)["wants"] == 0, "a Grey's stick up points at the Overlord")
+	await _press_on(grey, a.call(grey))
+	_check(g._entry(gid)["wants"] == bid and g.asker(bid) == gid, "A asks to swap")
 	_reachable("local", "with a swap asked for")
-	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
-	_check(g._entry(_pad_id(grey))["wants"] == 0, "up again takes it back")
-	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
-	await _flick(boss, JOY_AXIS_LEFT_Y, 1.0)
-	_check(g._entry(_pad_id(grey))["role"] == g.OVERLORD and g._entry(_pad_id(boss))["role"] == g.GREY, "the Overlord's stick down swaps them")
-	_check(g.lobby.all(func(e: Dictionary) -> bool: return e["wants"] == 0), "and nobody is left asking")
+	await _press_on(boss, b.call(boss))
+	_check(g.lobby.size() == 8 and g._entry(gid)["wants"] == bid, "a B pressed just as the question comes does nothing")
+	await _settle()
+	await _press_on(grey, b.call(grey))
+	_check(g._entry(gid)["wants"] == 0 and g.point_of(gid) == [] and g.lobby.size() == 8, "the asker's B takes it back")
 
-	# Across teams: the other team's players one by one, its Greys before its Overlord.
-	var side := 1.0 if team == 0 else -1.0
-	var asked := []
-	for i in 5:
-		await _flick(boss, JOY_AXIS_LEFT_X, side)
-		asked.append(g._entry(_pad_id(boss))["wants"])
-	var roles := asked.slice(0, 4).map(func(id: int) -> int: return g._entry(id)["role"])
-	_check(roles == [g.GREY, g.GREY, g.GREY, g.OVERLORD] and asked[4] == 0, "sideways asks each player on the other team in turn, then nobody (%s)" % [asked])
+	var ask := func() -> void:
+		await _settle()
+		await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
+		await _press_on(grey, a.call(grey))
+		await _settle()
+	await ask.call()
+	await _press_on(boss, b.call(boss))
+	_check(g._entry(gid)["wants"] == 0 and g._entry(gid)["role"] == g.GREY and g.lobby.size() == 8, "B says no, and doesn't leave")
+	await _press_on(boss, b.call(boss))
+	_check(g.lobby.size() == 8, "nor does a second B right after")
+	await _press_on(grey, b.call(grey))
+	await ask.call()
+	await _press_on(boss, a.call(boss))
+	_check(g._entry(gid)["role"] == g.OVERLORD and g._entry(bid)["role"] == g.GREY, "A swaps them")
+	_check(not g._entry(bid)["ready"] and g.point_of(gid) == [] and g.lobby.all(func(e: Dictionary) -> bool: return e["wants"] == 0), "and nobody is left asking, pointing or ready")
+
+	# A teammate who's a Grey too has nothing to trade.
+	await _settle()
+	var other := 1 if g.seats_of(team).find([team, g.GREY, bid]) < 3 else -1
+	await _flick(boss, JOY_AXIS_LEFT_Y, other)
+	await _press_on(boss, a.call(boss))
+	_check(not g.point_of(bid).is_empty() and g._entry(bid)["wants"] == 0, "a Grey can't ask another on their team")
+	await _press_on(boss, b.call(boss))
 
 	# Player 1 asks with their row's button, and a pad answers.
 	var mine: Array = [g._entry(g.LOCAL)["team"], g._entry(g.LOCAL)["role"]]
-	g.ask_swap(_pad_id(boss))
-	await _flick(boss, JOY_AXIS_LEFT_X, side)
-	_check([g._entry(_pad_id(boss))["team"], g._entry(_pad_id(boss))["role"]] == mine and g._entry(g.LOCAL)["team"] == team, "a pad can accept Player 1's ask")
+	g.ask_swap(gid)
+	await _settle()
+	await _press_on(grey, a.call(grey))
+	_check([g._entry(gid)["team"], g._entry(gid)["role"]] == mine and g._entry(g.LOCAL)["team"] == team, "a pad can accept Player 1's ask")
+
+	# And the other way round: Player 1 has buttons for it, and their B is no.
+	g._ask_swap(gid, g.LOCAL)
+	await _settle()
+	_reachable("local", "with Player 1 asked")
+	await _press_on(3, b.call(3))
+	_check(m.page() == "local" and g.local_lobby and g._entry(gid)["wants"] == 0, "Player 1's B says no, and stays on the page")
+	await _press_on(3, b.call(3))
+	_check(m.page() == "local", "even pressed twice")
+	g._ask_swap(gid, g.LOCAL)
+	await _settle()
+	var row: Control = null
+	for list: Control in m._local_lists:
+		for c in list.get_children():
+			if not c is Button and m._row_button(c) != null:
+				row = c
+	_check(row != null, "Player 1's row has the answers")
+	if row != null:
+		m._row_button(row).grab_focus()
+		await _press_on(3, a.call(3))
+	_check([g._entry(g.LOCAL)["team"], g._entry(g.LOCAL)["role"]] == mine, "Swap on it swaps")
+	await _settle()
+
+
+## Make out that ANSWER_DELAY has passed since any question came or went.
+func _settle() -> void:
+	await _frames(2)
+	for id: int in g._questions:
+		g._questions[id][1] -= g.ANSWER_DELAY
 
 
 func _pad_id(i: int) -> int:
