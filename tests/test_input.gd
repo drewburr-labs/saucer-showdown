@@ -215,7 +215,12 @@ func _eight_pads() -> void:
 	print("a single Joy-Con, and pads that already go by the label")
 	Pads.fake[0] = ["Nintendo Switch Joy-Con (R)", {"vendor_id": "1406", "product_id": "8199"}]
 	Pads.fake[1] = ["Nintendo SNES Controller", {"vendor_id": "1406", "product_id": "8215"}]
-	_check(Pads.kind(0) == Pads.Kind.JOYCON and Pads.button_at(0, JOY_BUTTON_A) == JOY_BUTTON_A, "a sideways Joy-Con keeps its bottom button")
+	# Sideways, Godot's X (left) is the button marked B, and its B (right) the one marked X.
+	_check(Pads.kind(0) == Pads.Kind.JOYCON_R and Pads.button_at(0, JOY_BUTTON_A) == JOY_BUTTON_A
+			and Pads.button_at(0, JOY_BUTTON_B) == JOY_BUTTON_X and Pads.button_at(0, JOY_BUTTON_X) == JOY_BUTTON_B, "a sideways right Joy-Con goes by its letters")
+	_check(Pads.button_name(JOY_BUTTON_B, Pads.Kind.JOYCON_R) == "B", "and is named by them")
+	Pads.fake[2] = ["Nintendo Switch Joy-Con (L)", {"vendor_id": "1406", "product_id": "8198"}]
+	_check(Pads.kind(2) == Pads.Kind.JOYCON_L and Pads.button_at(2, JOY_BUTTON_B) == JOY_BUTTON_B, "a left one goes by position")
 	_check(Pads.button_at(1, JOY_BUTTON_A) == JOY_BUTTON_A, "an SNES pad's A isn't swapped twice")
 	Pads.fake.clear()
 

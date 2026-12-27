@@ -2,12 +2,14 @@ extends RefCounted
 ## The gamepads plugged in, and what their buttons are called. Godot reports
 ## every pad's buttons by where they are, under Xbox names: JOY_BUTTON_A is the
 ## bottom face button, which a PlayStation pad calls Cross. So every pad plays
-## the same and only the names shown differ, but for a full Switch pad's A and
-## B: Switch players expect A to accept and B to go back, and there they sit
-## the other way round. button_at() trades them, so the game's A is its A.
+## the same and only the names shown differ, but for a Switch pad's A and B:
+## Switch players expect A to accept and B to go back, and they sit elsewhere.
+## button_at() trades buttons so the game's A and B are the ones marked so.
 
-enum Kind { XBOX, PS3, PS, SWITCH, JOYCON } # PS is a PS4 or PS5 pad, JOYCON a single one held sideways; anything unknown counts as XBOX
-const KIND_NAMES := ["Xbox", "PS3", "PS4", "Switch", "Joy-Con"]
+## PS is a PS4 or PS5 pad, the JOYCONs single ones held sideways. Anything
+## unknown counts as XBOX.
+enum Kind { XBOX, PS3, PS, SWITCH, JOYCON_L, JOYCON_R }
+const KIND_NAMES := ["Xbox", "PS3", "PS4", "Switch", "Joy-Con L", "Joy-Con R"]
 
 ## Triggers are axes, not buttons; bindings name them with these.
 const LT := 100
@@ -37,11 +39,16 @@ const SWITCH_NAMES := {
 	JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R", LT: "ZL", RT: "ZR",
 }
 
-## By where they are: the left one's buttons have arrows, and the right one's
-## letters turn with it.
-const JOYCON_NAMES := {
+## The left one's buttons have arrows, which turn with it, so they go by where
+## they are.
+const JOYCON_L_NAMES := {
 	JOY_BUTTON_A: "Bottom", JOY_BUTTON_B: "Right", JOY_BUTTON_X: "Left", JOY_BUTTON_Y: "Top",
-	JOY_BUTTON_START: "Plus / Minus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR",
+	JOY_BUTTON_START: "Minus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR",
+}
+## The right one's have letters. Sideways, A is at the bottom, X on the right,
+## B on the left and Y at the top, so button_at() trades B and X.
+const JOYCON_R_NAMES := {
+	JOY_BUTTON_START: "Plus", JOY_BUTTON_LEFT_SHOULDER: "SL", JOY_BUTTON_RIGHT_SHOULDER: "SR",
 }
 
 ## The kind of the pad last used in the menus, whose names the menus show.
@@ -64,7 +71,12 @@ static func info(id: int) -> Dictionary:
 
 ## The button on pad `id` that plays the part of `code`, or the other way round.
 static func button_at(id: int, code: int) -> int:
-	if code != JOY_BUTTON_A and code != JOY_BUTTON_B or kind(id) != Kind.SWITCH:
+	if not code in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X]:
+		return code
+	var k := kind(id)
+	if k == Kind.JOYCON_R:
+		return {JOY_BUTTON_B: JOY_BUTTON_X, JOY_BUTTON_X: JOY_BUTTON_B}.get(code, code)
+	if k != Kind.SWITCH or code == JOY_BUTTON_X:
 		return code
 	var about := info(id)
 	if int(about.get("vendor_id", 0)) == VENDOR_NINTENDO and not int(about.get("product_id", 0)) in AB_BY_POSITION:
@@ -83,7 +95,7 @@ static func kind_of(name: String, about: Dictionary) -> int:
 	var vendor := int(about.get("vendor_id", 0))
 	var n := name.to_lower()
 	if vendor == VENDOR_NINTENDO:
-		return Kind.JOYCON if int(about.get("product_id", 0)) in [PRODUCT_JOYCON_LEFT, PRODUCT_JOYCON_RIGHT] else Kind.SWITCH
+		return {PRODUCT_JOYCON_LEFT: Kind.JOYCON_L, PRODUCT_JOYCON_RIGHT: Kind.JOYCON_R}.get(int(about.get("product_id", 0)), Kind.SWITCH)
 	if vendor == VENDOR_SONY and int(about.get("product_id", 0)) == PRODUCT_DS3:
 		return Kind.PS3
 	for word: String in ["ps3", "playstation(r)3", "playstation 3", "dualshock 3", "sixaxis"]:
@@ -117,7 +129,8 @@ static func button_name(code: int, on_kind: int) -> String:
 		return "Start"
 	if on_kind == Kind.PS3 and code == JOY_BUTTON_BACK:
 		return "Select"
-	var own := {Kind.PS3: PS_NAMES, Kind.PS: PS_NAMES, Kind.SWITCH: SWITCH_NAMES, Kind.JOYCON: JOYCON_NAMES}
+	var own := {Kind.PS3: PS_NAMES, Kind.PS: PS_NAMES, Kind.SWITCH: SWITCH_NAMES,
+			Kind.JOYCON_L: JOYCON_L_NAMES, Kind.JOYCON_R: JOYCON_R_NAMES}
 	if own.has(on_kind) and own[on_kind].has(code):
 		return own[on_kind][code]
 	if code == LT:

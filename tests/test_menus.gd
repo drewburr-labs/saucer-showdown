@@ -492,6 +492,14 @@ func _eight_players() -> void:
 	_check(g._entry(id)["ready"] and not g.in_match and m._local_ready.text == "1 / 1 ready", "A again says it's ready (%s)" % m._local_ready.text)
 	await _press_on(5, JOY_BUTTON_B)
 	_check(g.lobby.size() == 1 and m.page() == "local", "B leaves its seat, not the page")
+	var ps3: Array = Pads.fake[5]
+	Pads.fake[5] = ["Nintendo Switch Joy-Con (R)", {"vendor_id": "1406", "product_id": "8199"}]
+	await _press_on(5, JOY_BUTTON_A)
+	await _press_on(5, JOY_BUTTON_B) # Godot's B is on the right: marked X on a sideways right Joy-Con
+	_check(g.lobby.size() == 2, "a Joy-Con's X doesn't leave")
+	await _press_on(5, JOY_BUTTON_X) # and its X on the left, marked B
+	_check(g.lobby.size() == 1, "its B does")
+	Pads.fake[5] = ps3
 	await _key_press(KEY_PERIOD)
 	_check(g.lobby.size() == 2 and g.device_name(g.lobby[1]["id"]) == "keyboard", "half the keyboard joins with its fire key")
 	var before: Dictionary = g.lobby[1].duplicate()

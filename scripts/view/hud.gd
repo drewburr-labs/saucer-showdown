@@ -326,7 +326,7 @@ static func _pad_help() -> Array:
 	for k: int in kinds:
 		rows.append([Pads.KIND_NAMES[k] if kinds.size() > 1 else "Pad",
 				"Stick move  ·  %s%s jump / join  ·  %s fire / use  ·  %s tractor beam  ·  %s menu" % [
-				"" if k == Pads.Kind.JOYCON else "right stick aim  ·  ",
+				"" if k in [Pads.Kind.JOYCON_L, Pads.Kind.JOYCON_R] else "right stick aim  ·  ",
 				_pad_bound("jump", k), _pad_bound("action", k), _pad_bound("beam", k), Pads.button_name(JOY_BUTTON_START, k)]])
 	return rows
 
@@ -374,14 +374,14 @@ func _draw_help() -> void:
 		var y := r.position.y + 30.0 + row * i
 		var tag: String = help[i][0]
 		if tag != "":
-			var tw := 64.0
+			var tw := 84.0
 			var kr := Rect2(r.position.x + 22.0, y - 16.0, tw, 21.0)
 			var ks := StyleBoxFlat.new()
 			ks.bg_color = Color("ffd84a") if tag == "Win" else Color(1, 1, 1, 0.14)
 			ks.set_corner_radius_all(6)
 			draw_style_box(ks, kr)
 			_text(_title, Vector2(kr.position.x, y), tag, 15, INK if tag == "Win" else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tw)
-		_text(_font, Vector2(r.position.x + 98.0, y), help[i][1], 15, Color(1, 1, 1, 0.92))
+		_text(_font, Vector2(r.position.x + 118.0, y), help[i][1], 15, Color(1, 1, 1, 0.92))
 
 
 func _draw_update() -> void:
