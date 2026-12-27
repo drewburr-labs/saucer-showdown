@@ -27,6 +27,8 @@ func _init() -> void:
 	_watchdog = Watchdog.new(TIME_LIMIT, func() -> String: return _current)
 	_run("nav graph reaches every platform", _test_nav)
 	_run("jumps forgive early and late presses", _test_jump_timing)
+	_run("a held down + jump drops a warrior", _test_warrior_drop)
+	_run("platforms don't cut a warrior's flight short", _test_warrior_flight)
 	_run("tractor win", _test_tractor_win)
 	_run("tractor flattens enemy greys", _test_tractor_flattens)
 	_run("bull is herded into a pen by one grey", _test_bull_herd)
@@ -170,6 +172,82 @@ func _test_jump_timing() -> void:
 	_check(_jumped_off_edge(0), "a press as the feet leave an edge jumps")
 	_check(_jumped_off_edge(4), "so does one a few ticks later")
 	_check(not _jumped_off_edge(15), "but not once the grey is properly falling")
+
+
+func _warrior_at(pos: Vector2) -> Array:
+	var sim := _sim(1, 2)
+	var u: E.Unit = sim.units[1]
+	u.warrior = true
+	u.pos = pos
+	u.shield_t = 99.0
+	return [sim, u]
+
+
+func _test_warrior_drop() -> void:
+	# From the top middle deck, onto the one 95 px below.
+	var top := MapData.T4 - Cfg.GREY_HALF.y
+	for hold in [1, 4, 12, 60]:
+		var a := _warrior_at(Vector2(640.0, top))
+		var sim: Sim = a[0]
+		var u: E.Unit = a[1]
+		_steps(sim, 3)
+		for t in 60:
+			u.in_move = Vector2.DOWN if t < hold else Vector2.ZERO
+			u.in_jump = t < hold
+			sim.step()
+		_check(u.grounded and u.pos.y > top + 90.0, "held for %d ticks, it lands one deck down" % hold)
+	# Pressed a few ticks before landing on the top deck, it still goes through.
+	var b := _warrior_at(Vector2(640.0, top - 40.0))
+	var bu: E.Unit = b[1]
+	for t in 70:
+		bu.in_move = Vector2.DOWN if t >= 9 else Vector2.ZERO
+		bu.in_jump = t >= 9
+		b[0].step()
+	_check(bu.grounded and bu.pos.y > top + 90.0, "pressed just before landing, it drops through")
+	# A fresh press on the way down hovers.
+	var c := _warrior_at(Vector2(640.0, top))
+	var cu: E.Unit = c[1]
+	_steps(c[0], 3)
+	for t in 20:
+		cu.in_move = Vector2.DOWN if t < 5 else Vector2.ZERO
+		cu.in_jump = t < 5 or t >= 8
+		c[0].step()
+	_check(cu.hovering() and cu.vel.y < 0.0, "a new press after dropping hovers")
+
+
+## Hold jump from all over the map, going straight up and to each side. A
+## flight may only end well clear of the last platform passed, never by
+## settling onto one the feet have only just cleared.
+func _test_warrior_flight() -> void:
+	var plats := MapData.new().platforms
+	var a := _warrior_at(Vector2.ZERO)
+	var sim: Sim = a[0]
+	var u: E.Unit = a[1]
+	var caught := 0
+	var flights := 0
+	for p in plats:
+		for dir in [-1.0, 0.0, 1.0]:
+			for x in range(int(p.x0) + 10, int(p.x1), 20):
+				u.pos = Vector2(x, p.y - Cfg.GREY_HALF.y)
+				u.vel = Vector2.ZERO
+				u.in_jump = false
+				u.prev_jump = false
+				u.in_move = Vector2.ZERO
+				for t in 3:
+					sim._step_grey(u, Cfg.TICK) # only this grey, to keep it quick
+				u.in_jump = true
+				u.in_move = Vector2(dir, 0.0)
+				var apex := u.pos.y
+				for t in 240:
+					sim._step_grey(u, Cfg.TICK)
+					u.prev_jump = u.in_jump
+					apex = minf(apex, u.pos.y)
+					if t > 3 and u.grounded:
+						break
+				flights += 1
+				if u.grounded and u.pos.y - apex < 30.0:
+					caught += 1
+	_check(caught == 0, "%d of %d flights were caught by a platform" % [caught, flights])
 
 
 func _test_tractor_win() -> void:

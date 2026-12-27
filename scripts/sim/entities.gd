@@ -34,6 +34,7 @@ class Unit extends RefCounted:
 	var riding := false
 	var held_by = null # Overlord beaming this grey
 	var drop_t := 0.0
+	var drop_held := false # jump is still down from dropping through a platform
 	var jump_buf := 0.0 # time left on a jump pressed in the air
 	var coyote_t := 0.0 # time left to jump after leaving the ground
 	var gate_t := 0.0
@@ -46,6 +47,12 @@ class Unit extends RefCounted:
 	var in_beam := false
 	var prev_jump := false
 	var prev_action := false
+
+	## Whether a warrior's jets are firing, or would be once a jump slows down.
+	## The press that dropped it through a platform doesn't count, or the jets
+	## would lift it straight back up.
+	func hovering() -> bool:
+		return warrior and not grounded and in_jump and not drop_held and hover_fuel > 0.0
 
 
 class Cow extends RefCounted:

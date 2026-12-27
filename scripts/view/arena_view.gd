@@ -320,7 +320,7 @@ func _draw_glow() -> void:
 			if u.in_beam:
 				_light(g, p + Vector2(0, 10), 30.0, Color(c.lightened(0.5), 0.6))
 		else:
-			if u.warrior and not u.grounded and u.in_jump and u.hover_fuel > 0.0:
+			if u.hovering():
 				_light(g, u.pos + Vector2(0, 20), 26.0, Color(1.0, 0.6, 0.2, 0.7))
 			if u.speedy:
 				_light(g, u.pos + Vector2(0, 12), 18.0, Color(CYAN, 0.25))
@@ -760,7 +760,7 @@ func _draw_grey(u: E.Unit) -> void:
 		var gun := xf * (hands[1] as Vector2)
 		_tex("raygun", u.team, gun, Vector2(5, 7), face < 0.0, rot, 0.9)
 
-	if u.warrior and not u.grounded and u.in_jump and u.hover_fuel > 0.0:
+	if u.hovering():
 		var fl := 8.0 + 4.0 * sin(_t * 40.0)
 		draw_colored_polygon(PackedVector2Array([
 			feet + Vector2(-5, -2), feet + Vector2(5, -2), feet + Vector2(0, fl)]), Color("ffb347"))
@@ -984,7 +984,7 @@ func _spawn_ambient(dt: float) -> void:
 			continue
 		if u.kind == E.Kind.GREY and u.speedy and u.grounded and absf(u.vel.x) > 60.0 and _rng.randf() < 0.5 * rate:
 			_part(u.pos + Vector2(-u.facing * 8.0, 10.0), Vector2(-u.facing * 30.0, -10.0), 0.35, 2.0, CYAN, true)
-		if u.kind == E.Kind.GREY and u.warrior and not u.grounded and u.in_jump and u.hover_fuel > 0.0 and _rng.randf() < 0.6 * rate:
+		if u.hovering() and _rng.randf() < 0.6 * rate:
 			_part(u.pos + Vector2(0, 22), Vector2(_rng.randf_range(-20.0, 20.0), 120.0), 0.3, 2.0, Color(1.0, 0.6, 0.2), true)
 		if u.kind == E.Kind.OVERLORD and u.hp < Cfg.OV_HP:
 			_damage_trail(u, rate)

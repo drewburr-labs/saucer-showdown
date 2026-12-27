@@ -30,6 +30,8 @@ const PROBED_SLOW := 0.65
 const GREY_RESPAWN := 3.0
 const HOVER_TIME := 0.7
 const HOVER_RISE := 120.0
+const HOVER_REFUEL := 12.0 # a warrior flying this close above a platform refuels, as if it had landed
+const HOVER_CATCH := 200.0 # unless it's falling faster than this; then it lands
 const GATE_DWELL := 0.5
 
 # Overlords
