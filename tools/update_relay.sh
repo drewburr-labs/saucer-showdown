@@ -34,9 +34,22 @@ esac
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# Straight from git, as CI's checkout does; raw.githubusercontent.com turns some
+# CI runners away with 503s for minutes at a time, so it's only the fallback.
+# autocrlf off keeps the files byte for byte the same on Windows.
+clone() {
+	GIT_TERMINAL_PROMPT=0 git -c core.autocrlf=false -c advice.detachedHead=false \
+		clone -q --depth 1 --branch "$tag" "https://github.com/$REPO.git" "$tmp/repo"
+}
+cloned=
 fetch() {
+	if [ -z "$cloned" ]; then
+		cloned=no
+		if clone; then cloned=yes; else echo "can't clone $REPO at $tag; trying its raw files" >&2; fi
+	fi
 	for f in "$@"; do
 		[ -f "$tmp/$f" ] && continue
+		[ "$cloned" = yes ] && cp "$tmp/repo/$f" "$tmp/$f" && continue
 		curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 -o "$tmp/$f" "https://raw.githubusercontent.com/$REPO/$tag/$f" \
 			|| { echo "can't fetch $f from $REPO at $tag" >&2; exit 1; }
 	done
