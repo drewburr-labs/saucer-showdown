@@ -14,6 +14,9 @@ const DIR := "res://assets/sounds/"
 const VOICES := 24
 const QUIET_DB := -18.0 # the bots' match behind the menus
 const MUSIC_DB := -4.0
+## The songs a match can play, one per map, and each one's level in dB (on top
+## of MUSIC_DB) so they all sound as loud as each other.
+const SONGS := {"battle": 0.0, "hoedown": 0.4, "showdown": -1.0, "tractor": -1.2}
 const FADE := 1.2 # seconds to cross-fade between tracks
 const REPEAT_MS := 45 # the same effect can't start more often than this
 ## How loud each sound plays, in dB (every file is normalised).
@@ -37,8 +40,10 @@ var _last := {} # sound -> msec it last started
 var _silent := false
 var _music: Array[AudioStreamPlayer] = []
 var _music_vol := [0.0, 0.0]
+var _music_db := [MUSIC_DB, MUSIC_DB]
 var _cur := 0 # which of _music is the track playing now
 var _track := ""
+var _song := "" # the last song a match played
 var _fanfare: AudioStreamPlayer
 var _loops := {} # key -> {"name", "player", "vol"}
 var _seen_sim = null
@@ -147,7 +152,19 @@ func add_events(events: Array) -> void:
 			# "win" sounds once the win is confirmed; see win().
 
 
-## The music to play: "menu", "battle", or "" for none.
+## Music for a match: a new map gets a song at random, but never the last one
+## again. Rejoining a map that's under way keeps the song that's playing.
+func match_music(new_map: bool) -> void:
+	if not new_map and SONGS.has(_track):
+		return
+	var picks: Array = SONGS.keys()
+	if picks.size() > 1:
+		picks.erase(_song)
+	_song = picks[_rng.randi() % picks.size()]
+	music(_song)
+
+
+## The music to play: "menu", one of SONGS, or "" for none.
 func music(track: String) -> void:
 	if track == _track:
 		return
@@ -157,6 +174,7 @@ func music(track: String) -> void:
 	m.stop()
 	m.stream = _stream("music_" + track) if track != "" else null
 	_music_vol[_cur] = 0.0
+	_music_db[_cur] = MUSIC_DB + SONGS.get(track, 0.0)
 	m.volume_db = -80.0
 	if m.stream != null:
 		m.play()
@@ -295,7 +313,7 @@ func _update_music(delta: float) -> void:
 			continue
 		if _music_vol[i] <= 0.0 and i != _cur:
 			m.stop()
-		m.volume_db = MUSIC_DB + linear_to_db(maxf(_music_vol[i], 0.0001))
+		m.volume_db = _music_db[i] + linear_to_db(maxf(_music_vol[i], 0.0001))
 
 
 # --- Menus -----------------------------------------------------------------

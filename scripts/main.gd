@@ -677,7 +677,7 @@ func _begin(p_seed: int, greys: int, skill: int, objective: int, snapshot: Packe
 	_view.sim = sim
 	_sound.sim = sim
 	_sound.quiet = false
-	_sound.music("battle")
+	_sound.match_music(sim.tick < 30)
 	if sim.tick < 30: # not a late join or a resync
 		_sound.go()
 		_say(map_intro())

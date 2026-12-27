@@ -181,6 +181,7 @@ tests/
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
   test_phones.gd       phones over real sockets: joining, playing, dropping out, pausing, voting
   test_discord.gd      the Discord status for each state, and its IPC against a fake Discord
+  test_sound.gd        every battle song loops, and each map gets a different one from the last
   bot_stats.gd         balance probe: how bot-only matches end
 relay/                 a copy of the relay's client scripts from drewburr-labs/game-relay (see relay/README.md)
   relay_protocol.gd    the wire format and the relay's address
@@ -255,9 +256,9 @@ With no names it makes all of them. A recorded or hand-made file can replace any
 
 - `scripts/audio/sound.gd` plays them. Effects come from the sim's events (hits, kills, banked cows, heists, power-ups, claims) and from watching its state each tick (shots, jumps, respawns, pickups, beams, the tractor), panned to where they happen. How loud each one plays is its `GAIN` there.
 - Like the view, it only reads the sim. A rolled-back tick doesn't repeat its events' sounds, and the win fanfare waits for the win to be confirmed.
-- The bots' match behind the menus plays quietly; the menus have their own music, and a match has another.
+- The bots' match behind the menus plays quietly; the menus have their own music, and each map of a match gets one of the four battle songs (`SONGS` in `sound.gd`) at random, never the same one twice in a row. Players in an online match may hear different songs.
 - Every button clicks, and moving the focus with keys or a gamepad ticks.
-- The loops (`beam_loop`, `tractor_loop`, and both music tracks) are set to loop in their `.import` files.
+- The loops (`beam_loop`, `tractor_loop`, and every music track) are set to loop in their `.import` files.
 
 ## Tests
 
@@ -291,6 +292,10 @@ godot --headless --path . --script tests/test_phones.gd
 
 ```bash
 godot --headless --path . --script tests/test_discord.gd
+```
+
+```bash
+godot --headless --path . --script tests/test_sound.gd
 ```
 
 ```bash

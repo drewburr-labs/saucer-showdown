@@ -35,6 +35,7 @@ godot --headless --path . --script tests/test_input.gd
 godot --headless --path . --script tests/test_menus.gd
 godot --headless --path . --script tests/test_phones.gd
 godot --headless --path . --script tests/test_discord.gd
+godot --headless --path . --script tests/test_sound.gd
 ```
 
 Visual checks (this machine has no display, so wrap screenshots in `xvfb-run`):
