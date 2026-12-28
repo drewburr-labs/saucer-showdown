@@ -164,6 +164,7 @@ scripts/
     win_screen.gd      the win pop-up and the match board after it
     art.gd             loads and team-colours the sprites, and the fonts
   ui/
+    lineup.gd          a lobby team as a lineup: its saucer above, its Greys on the ground
     menus.gd           home, the local lobby, play online, the lobby, the in-game menu, how to play
     settings_page.gd   the sound / songs / display / controls tabs
     how_to_play.gd     the how to play page: a section per element, with its rules

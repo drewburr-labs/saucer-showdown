@@ -105,14 +105,10 @@ func _draw_team(sim: Sim, team: int) -> void:
 
 	# Overlord lives, as little saucers
 	var lives: int = sim.overlord(team).lives
-	var saucer := Art.tex("saucer", team)
 	for i in Cfg.OVERLORD_LIVES:
 		var px := (x + 20.0 + 34.0 * i) if left else (x + 420.0 - 20.0 - 34.0 * i)
 		var alive := i < lives
-		var s := 0.36 / Art.RS
-		draw_set_transform(Vector2(px, 45), 0.0, Vector2(s, s))
-		draw_texture(saucer, -Vector2(44, 30) * Art.RS, Color.WHITE if alive else Color(0.45, 0.45, 0.55, 0.4))
-		draw_set_transform(Vector2.ZERO)
+		Art.draw(self, "saucer", team, 0, Vector2(px, 46), Vector2(0.36, 0.36), 0.0, Color.WHITE if alive else Color(0.45, 0.45, 0.55, 0.4))
 		if not alive:
 			draw_line(Vector2(px - 9, 39), Vector2(px + 9, 51), Color("ff5a7a"), 2.5, true)
 
@@ -129,11 +125,8 @@ func _draw_team(sim: Sim, team: int) -> void:
 			draw_rect(Rect2(px + 1, 38, 3, 14), Color(1, 1, 1, 0.35))
 		else:
 			draw_rect(r, Color(c, 0.18))
-	var cow := Art.tex("cow")
 	var cx := (x + 322.0) if left else (x + 420.0 - 322.0 - 30.0)
-	draw_set_transform(Vector2(cx + 15, 45), 0.0, Vector2(0.55, 0.55) / Art.RS)
-	draw_texture(cow, -Vector2(22, 22) * Art.RS)
-	draw_set_transform(Vector2.ZERO)
+	Art.draw(self, "cow", -1, Art.COW["stand"][0], Vector2(cx + 17, 48), Vector2(0.58, 0.58))
 	var count := "%d/%d" % [banked, Cfg.SILO_GOAL]
 	var tx := (cx + 34.0) if left else (cx - 74.0)
 	_text(_title, Vector2(tx, 53), count, 19, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT, 70.0, true)
@@ -207,10 +200,8 @@ func _draw_route(sim: Sim) -> void:
 	if bl.mode == E.Bull.CALM and absf(bl.vel) > 1.0:
 		draw_circle(tp + Vector2(0, -4), 15.0, Color(Cfg.TEAM_COLORS[0 if bl.vel < 0.0 else 1], 0.35 * pulse), true, -1.0, true)
 	var heat := 1.0 if bl.mode in [E.Bull.WINDUP, E.Bull.CHARGE] else bl.temper
-	var s := 0.4 / Art.RS
-	draw_set_transform(tp + Vector2(0, -6), 0.0, Vector2(s * bl.facing, s))
-	draw_texture(Art.tex("bull"), -Vector2(34, 30) * Art.RS, Color.WHITE.lerp(Color(1.0, 0.45, 0.4), heat))
-	draw_set_transform(Vector2.ZERO)
+	Art.draw(self, "bull", -1, Art.BULL["stand"][0], tp + Vector2(0, -6), Vector2(0.4 * bl.facing, 0.4), 0.0,
+			Color.WHITE.lerp(Color(1.0, 0.45, 0.4), heat))
 	_draw_score(x0, x1)
 	var clock := "%d:%02d" % [int(sim.time) / 60, int(sim.time) % 60]
 	_text(_font, Vector2(x0, 31), clock, 13, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, x1 - x0 - 4.0)

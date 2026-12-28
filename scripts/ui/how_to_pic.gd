@@ -22,6 +22,7 @@ const PROBE_GREEN := Color("b8ff4a") # a probed cow's antenna, as the arena draw
 const GREY_SCALE := WinScreen.GREY_SCALE
 const US := 1
 const THEM := 0
+const LOOKS := [2, 0] # which Grey each team sends
 
 var kind := ""
 var _t := 0.0
@@ -35,6 +36,7 @@ static func make(what: String, size: Vector2) -> Control:
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.clip_contents = true
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return p
 
 
@@ -203,7 +205,7 @@ func _grey_jump(w: float, h: float) -> void:
 		var label := "down + jump"
 		var tw := Art.title_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		_word(Vector2(w * 0.68 - 22.0 - tw, py - 14.0), label, 16, Color(GOLD, 1.0 - clampf((k - 2.6) / 0.3, 0.0, 1.0)))
-	_grey(feet, 0.95, US, walk)
+	_grey(feet, 0.95, US, walk, false, 1.0, "rise" if k >= 0.8 and k < 1.3 else ("fall" if k >= 2.4 and k < 2.8 else ""))
 
 
 ## Banking, both ways in turn: a Grey carries a cow onto the silo ledge,
@@ -226,7 +228,7 @@ func _bank_by_grey(w: float, h: float, k: float) -> void:
 	var hop := sin(clampf((run - 0.6) / 0.4, 0.0, 1.0) * PI * 0.5) * 24.0
 	var feet := Vector2(x, gy - hop if run < 1.0 else ledge)
 	var a := 1.0 - clampf((k - 2.7) / 0.3, 0.0, 1.0)
-	_grey(feet, 0.95, US, _t * 11.0 if run < 1.0 else 0.0, false, a)
+	_grey(feet, 0.95, US, _t * 11.0 if run < 1.0 else 0.0, false, a, "lift" if k < 2.0 else "")
 	if k < 2.0:
 		_carried(feet, 0.95)
 	else:
@@ -287,12 +289,12 @@ func _cow_pick(w: float, h: float) -> void:
 		feet = Vector2(lerpf(cow_x - reach, 14.0, clampf((k - 1.5) / 1.5, 0.0, 1.0)), gy)
 	var moving := k < 1.2 or k > 1.5
 	var a := 1.0 - clampf((k - 2.9) / 0.3, 0.0, 1.0)
-	_grey(feet, 1.0, US, _t * 10.0 if moving else 0.0, k > 1.5, a)
+	_grey(feet, 1.0, US, _t * 10.0 if moving else 0.0, k > 1.5, a, "lift" if k >= 1.2 else "")
 	if k < 1.2:
 		_cow_walking(Vector2(cow_x + sin(_t * 0.7) * 6.0, gy - 12.0), 0.95, _t * 2.0)
 	else:
 		var up := clampf((k - 1.2) / 0.25, 0.0, 1.0)
-		var held := feet + Vector2(0, -44.0)
+		var held := feet + Vector2(0, -52.0)
 		var from := Vector2(cow_x, gy - 12.0)
 		if up < 1.0:
 			_cow(from.lerp(held, up), 0.95 * lerpf(1.0, 0.65, up))
@@ -341,13 +343,13 @@ func _station(w: float, h: float) -> void:
 	var feet := Vector2(lerpf(-10.0, st.x, clampf(k / here, 0.0, 1.0)), gy)
 	if up < 0.0:
 		_station_at(st, US, sc)
-		_grey(feet, sc, US, _t * 11.0)
+		_grey(feet, sc, US, _t * 11.0, false, 1.0, "lift")
 		_carried(feet, sc)
 	elif up < 1.0:
 		_station_at(st, US, sc, 0.0, up)
 		feet.y -= ArenaView.upgrade_lift(up) * sc
 		var g := sc * GREY_SCALE
-		_grey(feet, sc, US, 0.0)
+		_grey(feet, sc, US, 0.0, false, 1.0, "wide")
 		ArenaView.draw_upgrade_gear(self, st, US, feet + Vector2(0, -15.0) * g, feet + Vector2(11.0, -15.0) * g,
 				up, 1.0, Vector2(g, g), sc)
 	else:
@@ -373,7 +375,7 @@ func _st_recharge(w: float, h: float) -> void:
 	if pop > 0.0 and pop < 1.0:
 		draw_arc(st, 26.0 + 26.0 * pop, 0.0, TAU, 32, Color(Cfg.TEAM_COLORS[US].lightened(0.3), 1.0 - pop), 4.0, true)
 	var feet := Vector2(st.x - 62.0, gy)
-	_grey(feet, sc, US, 0.0)
+	_grey(feet, sc, US, 0.0, false, 1.0, "lift")
 	_carried(feet, sc)
 
 
@@ -396,14 +398,14 @@ func _wh_enter(w: float, h: float) -> void:
 		for i in 3:
 			var ly := gy - 10.0 - i * 9.0
 			draw_line(Vector2(x - 50.0, ly), Vector2(x - 16.0 - 6.0 * i, ly), Color(CYAN, 0.6), 3.0, true)
-	_grey(Vector2(x, gy), 0.9, US, _t * (18.0 if fast else 11.0) if k < 1.0 or fast else 0.0)
+	_grey(Vector2(x, gy), 0.9, US, _t * (18.0 if fast else 11.0) if k < 1.0 or fast else 0.0, false, 1.0, "lift" if k < 1.0 else "")
 	if k < 1.0:
 		_carried(Vector2(x, gy), 0.9)
 	elif k < 1.6:
 		var s := (k - 1.0) / 0.6
-		var held := Vector2(x, gy) + Vector2(0, -44.0 * 0.9)
+		var held := Vector2(x, gy) + Vector2(0, -52.0 * 0.9)
 		var spot := held.lerp(wp, s)
-		WinScreen._tex(self, "cow", -1, spot, Vector2(22, 22), 0.55 * (1.0 - s), s * 9.0)
+		Art.draw(self, "cow", -1, Art.COW["held"][0], spot, Vector2.ONE * 0.55 * (1.0 - s), s * 9.0)
 
 
 ## Two Greys race: the boosted one pulls ahead.
@@ -447,13 +449,13 @@ func _grey_shot(w: float, h: float) -> void:
 	if fly >= 0.0 and fly < 1.0:
 		_bolt(muzzle.lerp(Vector2(foe_x, muzzle.y), fly), 1.0, US, 1.0)
 	if fly < 1.0:
-		_grey(Vector2(foe_x, gy), 0.9, THEM, _t * 10.0 if k < 1.2 else 0.0, true)
-		_carried(Vector2(foe_x, gy), 0.9)
+		_grey(Vector2(foe_x, gy), 0.9, THEM, _t * 10.0 if k < 1.2 else 0.0, true, 1.0, "lift")
+		_carried(Vector2(foe_x, gy), 0.9, 1.0, THEM)
 	else:
 		var since := (k - shot - reach)
 		_poof(Vector2(foe_x, gy - 16.0), since / 0.5)
 		var fall := clampf(since / 0.4, 0.0, 1.0)
-		var top := gy - 44.0 * 0.9
+		var top := gy - 58.0 * 0.9
 		_cow(Vector2(foe_x + 12.0 * fall, lerpf(top, gy - 10.0, fall * fall)), lerpf(0.56, 0.75, fall), fall * 0.2)
 
 
@@ -560,8 +562,8 @@ func _cow_wrong_silo(w: float, h: float) -> void:
 	var drop := 1.1
 	var x := lerpf(20.0, silo_x - 70.0, minf(k / drop, 1.0))
 	var feet := Vector2(x, gy)
-	_grey(feet, 0.95, US, _t * 11.0 if k < drop else 0.0)
-	var held := feet + Vector2(0, -44.0 * 0.95)
+	_grey(feet, 0.95, US, _t * 11.0 if k < drop else 0.0, false, 1.0, "lift" if k < drop else "")
+	var held := feet + Vector2(0, -52.0 * 0.95)
 	if k < drop:
 		_carried(feet, 0.95)
 	else:
@@ -591,11 +593,11 @@ func _heist(w: float, h: float) -> void:
 		x = sp.x + 6.0 + (k - grab) * 90.0
 	var jump := sin(clampf((k - (grab - 0.3)) / 0.5, 0.0, 1.0) * PI) * 12.0
 	var feet := Vector2(x, gy - jump)
-	_grey(feet, 0.9, THEM, _t * 11.0, k < grab)
+	_grey(feet, 0.9, THEM, _t * 11.0, k < grab, 1.0, "" if k < grab else "lift")
 	if k < grab:
 		_cow(hang, 0.72, sin(_t * 3.0) * 0.08)
 	else:
-		_carried(feet, 0.9)
+		_carried(feet, 0.9, 1.0, THEM)
 		var a := 1.0 - clampf((k - grab) / 0.8, 0.0, 1.0)
 		_word(Vector2(sp.x + 30.0, hang.y - 14.0), "!", 30, Color(GOLD, a))
 	if k > grab - 0.3 and k < grab + 0.5:
@@ -820,27 +822,14 @@ func _bull_flag(w: float, h: float) -> void:
 ## stride, `heat` how red its temper has it (0 to 1), and `mode` 0 calm, 1 pawing
 ## the ground or 2 charging.
 func _bull(o: Vector2, sc: float, face: float, walk: float, heat := 0.0, mode := 0) -> void:
-	var lean := 0.0
-	if mode == 1:
-		lean = 0.1 * face
-	elif mode == 2:
-		lean = 0.16 * face
-	var xf := Transform2D(lean, o)
-	var hide := Color("553024").lerp(Color("a8362c"), heat * 0.7)
-	var ground := o.y + (Cfg.BULL_HALF.y - 2.0) * sc
-	for i in 4:
-		var lx: float = [-17.0, -10.0, 9.0, 16.0][i] * face * sc
-		var swing := sin(walk + (PI if i % 2 == 0 else 0.0)) * (5.0 if mode == 2 else 3.0) * sc
-		if mode == 1 and i == 3:
-			swing = -absf(sin(_t * 14.0)) * 7.0 * face * sc
-		var hip := xf * Vector2(lx, 6.0 * sc)
-		var hoof := Vector2((xf * Vector2(lx + swing, 0.0)).x, ground)
-		draw_line(hip, hoof, INK, 8.0 * sc, true)
-		draw_line(hip, hoof, hide.darkened(0.25), 4.6 * sc, true)
-		draw_circle(hoof, 3.2 * sc, Color("20141a"), true, -1.0, true)
-	draw_set_transform(o, lean, Vector2(face * sc / Art.RS, sc / Art.RS))
-	draw_texture(Art.tex("bull"), -Vector2(34, 30) * Art.RS, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
-	draw_set_transform(Vector2.ZERO)
+	var anim: Array = Art.BULL["stand"]
+	if mode == 2:
+		anim = Art.BULL["charge"]
+	elif mode == 1:
+		anim = Art.BULL["windup"] if fmod(_t, 0.44) < 0.22 else Art.BULL["charge"]
+	elif walk != 0.0:
+		anim = Art.BULL["walk"]
+	Art.draw(self, "bull", -1, Art.frame(anim, walk / TAU), o, Vector2(face * sc, sc), 0.0, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
 
 
 ## The bull's temper ring, `heat` full (0 to 1); it flashes when about to go.
@@ -875,7 +864,7 @@ func _st_locked(w: float, h: float) -> void:
 	_station_at(st, THEM, 0.9)
 	var gy := st.y + 24.0 * 0.9
 	var x := lerpf(-10.0, st.x, clampf(k / 1.1, 0.0, 1.0))
-	_grey(Vector2(x, gy), 0.9, US, _t * 11.0 if k < 1.1 else 0.0)
+	_grey(Vector2(x, gy), 0.9, US, _t * 11.0 if k < 1.1 else 0.0, false, 1.0, "lift")
 	_carried(Vector2(x, gy), 0.9)
 	if k > 1.3:
 		var a := clampf((k - 1.3) / 0.2, 0.0, 1.0) * (0.75 + 0.25 * sin(_t * 10.0))
@@ -976,7 +965,7 @@ func _ov_down(w: float, h: float) -> void:
 	for i in Cfg.OVERLORD_LIVES:
 		var on := i < Cfg.OVERLORD_LIVES - lost
 		var lp := Vector2(16.0 + i * 24.0, 14.0)
-		WinScreen._tex(self, "saucer", THEM, lp, Vector2(44, 30), 0.26, 0.0, Color(1, 1, 1, 1.0 if on else 0.2))
+		Art.draw(self, "saucer", THEM, 0, lp, Vector2(0.26, 0.26), 0.0, Color(1, 1, 1, 1.0 if on else 0.2))
 
 
 ## The shield bubble round anyone just back, as the arena draws it.
@@ -1024,7 +1013,7 @@ func _map(w: float, h: float) -> void:
 	var at := func(p: Vector2) -> Vector2: return off + p * s
 	draw_rect(Rect2(at.call(Vector2(0, Cfg.GROUND_Y)), Vector2(Cfg.W, Cfg.H - Cfg.GROUND_Y) * s), Color("2a2140"))
 	draw_line(at.call(Vector2(0, Cfg.GROUND_Y)), at.call(Vector2(Cfg.W, Cfg.GROUND_Y)), Color("4f7a3a"), 3.0)
-	WinScreen._tex(self, "barn", -1, at.call(m.barn.position - Vector2(20, 0)), Vector2.ZERO, s)
+	Art.draw(self, "barn", -1, 0, at.call(m.barn.position - Vector2(20, 0)), Vector2(s, s))
 	for i in range(1, m.platforms.size()):
 		var p = m.platforms[i]
 		var a: Vector2 = at.call(Vector2(p.x0, p.y))
@@ -1099,7 +1088,7 @@ func _word(pos: Vector2, s: String, sz: int, c: Color) -> void:
 
 
 func _saucer(p: Vector2, sc: float, team: int, rot := 0.0) -> void:
-	WinScreen._tex(self, "saucer", team, p, Vector2(44, 30), sc, rot)
+	Art.draw(self, "saucer", team, 0, p, Vector2(sc, sc), rot)
 
 
 ## A saucer that has taken `dmg` hits: a scorched hole and crack for each (at
@@ -1122,7 +1111,7 @@ func _saucer_damaged(p: Vector2, sc: float, team: int, dmg: int, seed := 0.0) ->
 	_saucer(p, sc, team, rot)
 	# Its lights, with the ones by each hole shorting out.
 	var c: Color = Cfg.TEAM_COLORS[team]
-	var sockets := [Vector2(-28, 5.5), Vector2(-14, 8), Vector2(0, 8.8), Vector2(14, 8), Vector2(28, 5.5)]
+	var sockets := ArenaView.LAMPS
 	for k in sockets.size():
 		var on := int(t * 8.0) % sockets.size() == k
 		var la := 0.95 if on else 0.6
@@ -1184,10 +1173,10 @@ func _poof(p: Vector2, k: float) -> void:
 
 ## A cow sprite; a `probed` one is tinted and wears the probe antenna, as the
 ## arena draws it.
-func _cow(p: Vector2, sc: float, rot := 0.0, a := 1.0, probed := false) -> void:
+func _cow(p: Vector2, sc: float, rot := 0.0, a := 1.0, probed := false, at_frame := 0) -> void:
 	var mod := Color(0.85, 1.0, 0.7) if probed else Color.WHITE
 	mod.a = a
-	WinScreen._tex(self, "cow", -1, p, Vector2(22, 22), sc, rot, mod)
+	Art.draw(self, "cow", -1, at_frame, p, Vector2(sc, sc), rot, mod)
 	if probed:
 		var xf := Transform2D(rot, Vector2(sc, sc), 0.0, p)
 		var ant := xf * Vector2(16.0, -16.0)
@@ -1197,42 +1186,21 @@ func _cow(p: Vector2, sc: float, rot := 0.0, a := 1.0, probed := false) -> void:
 
 ## A cow on its legs, walking in place (`walk` is its stride's phase).
 func _cow_walking(p: Vector2, sc: float, walk: float) -> void:
-	var bob := -absf(sin(walk)) * 1.2
-	for kk in 4:
-		var lx: float = [-10.0, -5.0, 6.0, 11.0][kk]
-		var ph := walk + (PI if kk % 2 == 0 else 0.0)
-		var hip := p + Vector2(lx, 2.0 + bob) * sc
-		var hoof := p + Vector2(lx + sin(ph) * 2.0, 10.0) * sc
-		draw_line(hip, hoof, INK, 6.0 * sc, true)
-		draw_line(hip, hoof, Color("e6e8f0"), 3.4 * sc, true)
-		draw_circle(hoof, 2.6 * sc, Color("3a2f40"), true, -1.0, true)
-	_cow(p + Vector2(0, bob) * sc, sc)
+	_cow(p, sc, 0.0, 1.0, false, Art.frame(Art.COW["walk"], walk / TAU))
 
 
-## A cow held over a Grey's head, as it carries one.
-func _carried(feet: Vector2, sc: float, a := 1.0) -> void:
-	_cow(feet + Vector2(0, -44.0) * sc, 0.62 * sc, sin(_t * 8.0) * 0.06, a)
+## A cow held over a Grey's head, as it carries one: draw it with _grey()'s
+## `carry` on.
+func _carried(feet: Vector2, sc: float, a := 1.0, team := US) -> void:
+	_cow(feet - Vector2(0, Art.GREY_TOP[LOOKS[team]] * GREY_SCALE + 4.0) * sc, 0.62 * sc, sin(_t * 8.0) * 0.06, a, false, Art.COW["held"][0])
 
 
 ## A Grey standing at `feet`; `walk` is its stride's phase (0 for standing).
-func _grey(feet: Vector2, sc: float, team: int, walk: float, face_left := false, a := 1.0) -> void:
-	var c: Color = Cfg.TEAM_COLORS[team]
+func _grey(feet: Vector2, sc: float, team: int, walk: float, face_left := false, a := 1.0, pose := "") -> void:
 	var g := sc * GREY_SCALE
-	var moving := walk != 0.0
-	var bob := -absf(sin(walk)) * 1.5 if moving else 0.0
-	for side in [-1.0, 1.0]:
-		var swing: float = sin(walk + (PI if side > 0.0 else 0.0)) * 4.0 if moving else 0.0
-		var hip := feet + Vector2(side * 3.5, -7.0 + bob) * g
-		var foot := feet + Vector2(side * 3.5 + swing, 0.0) * g
-		draw_line(hip, foot, Color(INK, a), 6.0 * sc, true)
-		draw_line(hip, foot, Color(c.darkened(0.45), a), 3.2 * sc, true)
-	var body := feet + Vector2(0, -15.0 + bob) * g
-	if face_left:
-		draw_set_transform(body, 0.0, Vector2(-g / Art.RS, g / Art.RS))
-		draw_texture(Art.tex("grey", team), -Vector2(18, 24) * Art.RS, Color(1, 1, 1, a))
-		draw_set_transform(Vector2.ZERO)
-	else:
-		WinScreen._tex(self, "grey", team, body, Vector2(18, 24), g, 0.0, Color(1, 1, 1, a))
+	var anim: Array = Art.GREY[("lift_run" if pose == "lift" and walk != 0.0 else pose) if pose != "" else ("run" if walk != 0.0 else "idle")]
+	Art.draw(self, "grey%d" % LOOKS[team], team, Art.frame(anim, walk / TAU if walk != 0.0 else _t * 0.45), feet,
+			Vector2(-g if face_left else g, g), 0.0, Color(1, 1, 1, a))
 
 
 ## Sprite `name` with its `pivot` at `pos`, mirrored when `flip`.

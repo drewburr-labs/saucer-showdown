@@ -175,31 +175,14 @@ static func _tex(hud, name: String, team: int, pos: Vector2, pivot: Vector2, sca
 ## A grey of `team` shooing the bull along: the bull trots on the spot, snorting,
 ## with the grey waving its arms behind it.
 static func _bull_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
-	var c: Color = Cfg.TEAM_COLORS[team]
 	var g := sc * GREY_SCALE
 	var o := p + Vector2(12.0, 20.0 + absf(sin(t * 7.0)) * -1.5) * sc # the bull's centre
 	var ground := p.y + 37.0 * sc
-	# The grey, hopping behind it.
+	# The grey, hopping behind it with its arms going.
 	var hop := absf(sin(t * 6.0)) * 4.0
-	var gp := p + Vector2(-30.0, 22.0 - hop) * sc
-	for side in [-1.0, 1.0]:
-		var hip := gp + Vector2(side * 3.5, 9.0) * g
-		var foot := Vector2(gp.x + side * 4.0 * g, ground - hop * sc)
-		hud.draw_line(hip, foot, INK, 6.0 * sc, true)
-		hud.draw_line(hip, foot, c.darkened(0.45), 3.2 * sc, true)
-		var hand := gp + Vector2(side * 13.0, -14.0 + sin(t * 12.0 + side) * 5.0) * g
-		hud.draw_line(gp + Vector2(side * 7.0, 0.0) * g, hand, INK, 5.0 * sc, true)
-		hud.draw_line(gp + Vector2(side * 7.0, 0.0) * g, hand, c, 2.6 * sc, true)
-	_tex(hud, "grey", team, gp, Vector2(18, 24), g, sin(t * 6.0) * 0.06)
-	# The bull's legs, then its body.
-	for k in 4:
-		var lx: float = [-17.0, -10.0, 9.0, 16.0][k]
-		var swing := sin(t * 7.0 + (PI if k % 2 == 0 else 0.0)) * 3.0
-		var hip := o + Vector2(lx, 6.0) * sc
-		var hoof := Vector2(o.x + (lx + swing) * sc, ground)
-		hud.draw_line(hip, hoof, INK, 8.0 * sc, true)
-		hud.draw_line(hip, hoof, Color("3f241c"), 4.6 * sc, true)
-	_tex(hud, "bull", -1, o, Vector2(34, 30), sc)
+	var pose: Array = Art.GREY["rise"] if fmod(t, 0.5) < 0.25 else Art.GREY["wide"]
+	Art.draw(hud, "grey0", team, Art.frame(pose), Vector2(p.x - 32.0 * sc, ground - hop * sc), Vector2(g, g), sin(t * 6.0) * 0.06)
+	Art.draw(hud, "bull", -1, Art.frame(Art.BULL["walk"], t * 1.1), o, Vector2(sc, sc))
 	# Snorts from its nose.
 	for k in 2:
 		var ph := fmod(t * 1.8 + k * 0.5, 1.0)
@@ -257,23 +240,10 @@ static func _arm(hud, a: Vector2, b: Vector2, col: Color, sc: float) -> void:
 ## A plain cow walking on the spot in front of a glow in `team`'s colour: legs
 ## stepping, body bobbing and tail-end swaying.
 static func _cow_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
-	p += Vector2(0, 5) * sc # the cow reaches 22 px above its pivot but only 12 below (to its hooves)
+	p += Vector2(-2, 8) * sc # its horns reach further up than its hooves down
 	var c: Color = Cfg.TEAM_COLORS[team]
 	var pulse := 0.8 + 0.2 * sin(t * 5.0)
 	for i in 6:
 		var rr := (40.0 - i * 5.0) * sc
 		hud.draw_circle(p, rr, Color(c.lightened(0.3), 0.06 * pulse), true, -1.0, true)
-	var walk := t * 7.0
-	var bob := -absf(sin(walk)) * 1.5
-	var rot := sin(walk * 0.5) * 0.04
-	var body := p + Vector2(0, bob) * sc
-	var xf := Transform2D(rot, body)
-	for kk in 4:
-		var lx: float = [-10.0, -5.0, 6.0, 11.0][kk]
-		var swing := sin(walk + (PI if kk % 2 == 0 else 0.0)) * 2.5
-		var hip := xf * (Vector2(lx, 2.0) * sc)
-		var hoof := p + Vector2(lx + swing, 10.0 - maxf(0.0, -sin(walk + (PI if kk % 2 == 0 else 0.0))) * 1.5) * sc
-		hud.draw_line(hip, hoof, INK, 6.0 * sc, true)
-		hud.draw_line(hip, hoof, Color("e6e8f0"), 3.4 * sc, true)
-		hud.draw_circle(hoof, 2.6 * sc, Color("3a2f40"), true, -1.0, true)
-	_tex(hud, "cow", -1, body, Vector2(22, 22), sc, rot)
+	Art.draw(hud, "cow", -1, Art.frame(Art.COW["walk"], t * 1.1), p + Vector2(0, -absf(sin(t * 7.0)) * 1.5) * sc, Vector2(sc, sc), sin(t * 3.5) * 0.04)
