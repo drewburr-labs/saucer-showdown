@@ -30,6 +30,8 @@ const FRAME := [Vector2(31, 20), Vector2(31, -10), Vector2(27, -22), Vector2(16,
 const UP_COW := 0.32
 const UP_GUN := 0.52
 const UP_ARMED := 0.82
+const BOARD := 30.0 # a platform board's length
+const LAMPS := [Vector2(-32.8, 5.4), Vector2(-18.2, 6.8), Vector2(0, 7.3), Vector2(18.2, 6.8), Vector2(32.8, 5.4)] # on a saucer's rim, from its pivot
 const GREY_SCALE := 1.12 # drawn a touch larger than the hitbox so they read at a glance
 # Where a damaged saucer shows its hits: [scorch centre, crack] in pixels from its pivot.
 const SCORCHES := [
@@ -46,6 +48,7 @@ var _parts: Array = [] # particles
 var _stars: Array = []
 var _clouds: Array = []
 var _anim: Dictionary = {} # instance id -> per-thing animation state
+var _sheets: Array[Texture2D] = [] # held so they stay loaded
 var _seen_bolts: Dictionary = {}
 var _charging: Array[float] = [] # each station's recharge time left, last frame
 var _shake := 0.0
@@ -107,11 +110,13 @@ func _ready() -> void:
 			"v": _rng.randf_range(4.0, 10.0),
 		})
 	# Rasterise everything up front so the first frames don't hitch.
-	for n in ["backdrop", "barn", "ground", "plank", "station", "station_trim", "station_cow", "station_slot", "swirl", "cow", "bull"]:
+	for n in ["backdrop", "station_trim", "station_cow", "station_slot", "swirl"]:
 		Art.tex(n)
 	for team in 2:
-		for n in ["saucer", "grey", "warrior", "raygun", "wreck", "silo"]:
+		for n in ["grey", "warrior", "raygun", "wreck"]:
 			Art.tex(n, team)
+		for n: String in Art.SHEETS:
+			_sheets.append(Art.sheet(n, team))
 	Art.tex("raygun", Art.NO_TEAM)
 	for size: Vector2 in [Vector2(9, 6), Vector2(22, 2), Vector2(26, 5), Vector2(36, 2)]:
 		Art.ring(size.x, size.y)
@@ -221,7 +226,7 @@ func _draw() -> void:
 		return
 	_draw_backdrop()
 	_draw_silos()
-	_tex("barn", -1, sim.map.barn.position - Vector2(20, 0), Vector2.ZERO)
+	Art.draw(self, "barn", -1, 0, sim.map.barn.position - Vector2(20, 0))
 	_draw_ground()
 	_draw_platforms()
 	_draw_gates()
@@ -328,11 +333,10 @@ func _draw_glow() -> void:
 			var bob: float = a.get("bob", 0.0)
 			var p := u.pos + Vector2(0, bob)
 			_light(g, p + Vector2(0, 14), 46.0, Color(c, 0.35), Vector2(1.3, 0.55))
-			var sockets := [Vector2(-28, 5.5), Vector2(-14, 8), Vector2(0, 8.8), Vector2(14, 8), Vector2(28, 5.5)]
 			var dmg := Cfg.OV_HP - u.hp
-			for k in sockets.size():
-				var on := int(_t * 8.0) % sockets.size() == k
-				var q: Vector2 = p + (sockets[k] as Vector2).rotated(rot)
+			for k in LAMPS.size():
+				var on := int(_t * 8.0) % LAMPS.size() == k
+				var q: Vector2 = p + (LAMPS[k] as Vector2).rotated(rot)
 				var lc := GOLD if on else c.lightened(0.6)
 				var la := 0.95 if on else 0.6
 				# Hits short out the lights nearest each scorch.
@@ -420,10 +424,7 @@ func _draw_silos() -> void:
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
 		var right := team == 1
-		if right:
-			_tex("silo", team, Vector2(Cfg.W + 8.0, 260.0), Vector2.ZERO, true)
-		else:
-			_tex("silo", team, Vector2(-8.0, 260.0), Vector2.ZERO)
+		Art.draw(self, "silo", team, 0, Vector2(Cfg.W - 72.0 if right else -8.0, 260.0))
 		# Gauge: one segment per cow banked
 		var gx := 20.0 if not right else Cfg.W - 44.0
 		var top := 334.0
@@ -456,10 +457,7 @@ func _draw_silos() -> void:
 
 
 func _draw_ground() -> void:
-	var gt := Art.tex("ground")
-	draw_set_transform(Vector2(0, Cfg.GROUND_Y - 8.0), 0.0, Vector2.ONE / RS)
-	draw_texture_rect(gt, Rect2(-16 * RS, 0, (Cfg.W + 32) * RS, gt.get_height()), true)
-	draw_set_transform(Vector2.ZERO)
+	Art.draw(self, "ground", -1, 0, Vector2(0, Cfg.GROUND_Y))
 	var m = sim.map
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
@@ -487,27 +485,18 @@ func _draw_ground() -> void:
 
 
 func _draw_platforms() -> void:
-	var pt := Art.tex("plank")
 	var m = sim.map
 	for i in range(1, m.platforms.size()):
 		var p = m.platforms[i]
 		var w: float = p.x1 - p.x0
-		# Braces underneath
-		var under := Color("2a1a14")
-		for bx in [p.x0 + 12.0, p.x1 - 12.0]:
-			var inward := 1.0 if bx < (p.x0 + p.x1) * 0.5 else -1.0
-			draw_line(Vector2(bx, p.y + 12), Vector2(bx + inward * 14.0, p.y + 26), under, 4.0, true)
-			draw_line(Vector2(bx, p.y + 12), Vector2(bx, p.y + 22), under, 4.0, true)
-		draw_rect(Rect2(p.x0 + 2, p.y + 12, w - 4, 4), Color(0, 0, 0, 0.25))
-		draw_set_transform(Vector2(p.x0, p.y - 2.0), 0.0, Vector2.ONE / RS)
-		draw_texture_rect(pt, Rect2(0, 0, w * RS, pt.get_height()), true)
-		draw_set_transform(Vector2.ZERO)
-		draw_rect(Rect2(p.x0, p.y - 1.5, w, 15), INK, false, 2.0)
-		# Little lanterns on the long decks
-		if w >= 180.0 and i % 3 == 0:
-			var lx: float = p.x0 + w * 0.5
-			draw_line(Vector2(lx, p.y + 12), Vector2(lx, p.y + 20), under, 2.0)
-			_disc(Vector2(lx, p.y + 23), 3.0, Color("ffcf6a"))
+		Art.draw(self, "brace", -1, 0, Vector2(p.x0 + 13.0, p.y))
+		Art.draw(self, "brace", -1, 1, Vector2(p.x1 - 35.0, p.y))
+		if w >= 180.0 and i % 3 == 0: # little lanterns on the long decks
+			Art.draw(self, "lantern", -1, 0, Vector2(p.x0 + w * 0.5, p.y))
+		# Boards about 30 px long, stretched a touch to fit.
+		var n := maxi(1, roundi(w / BOARD))
+		for k in n:
+			Art.draw(self, "board", -1, (i * 3 + k * 5) % 8, Vector2(p.x0 + w * (k + 0.5) / n, p.y), Vector2(w / n / BOARD, 1.0))
 
 
 func _draw_gates() -> void:
@@ -555,7 +544,7 @@ static func draw_station(ci: CanvasItem, p: Vector2, team: int, charge: float, t
 		up := -1.0, face := 1.0, sc := 1.0) -> void:
 	var c := station_color(team)
 	var ready := charge >= 1.0 or (up >= 0.0 and up < UP_GUN)
-	_station_part(ci, "station", p, sc, Color.WHITE if ready else Color(0.72, 0.72, 0.8))
+	Art.draw(ci, "station", -1, 0, p, Vector2(sc, sc), 0.0, Color.WHITE if ready else Color(0.72, 0.72, 0.8))
 	_station_part(ci, "station_trim", p, sc, c if ready else Color(c, 0.4))
 	if ready or up < 0.0:
 		ci.draw_set_transform(p + Vector2(0, -35) * sc, 0.0, Vector2(sc, sc) / Art.RS)
@@ -576,9 +565,7 @@ static func draw_station(ci: CanvasItem, p: Vector2, team: int, charge: float, t
 		_station_part(ci, "station_cow", p, sc, c.lightened(0.3 * k))
 		var at := Vector2(0, lerpf(-34.0, 2.0, k * k) - 26.0 * sin(k * PI))
 		var size := lerpf(1.0, 0.85, k)
-		ci.draw_set_transform(p + at * sc, face * TAU * k, Vector2(face * size, size) * sc / Art.RS)
-		ci.draw_texture(Art.tex("cow"), -Vector2(22, 22) * Art.RS, Color.WHITE)
-		ci.draw_set_transform(Vector2.ZERO)
+		Art.draw(ci, "cow", -1, Art.COW["held"][0], p + at * sc, Vector2(face * size, size) * sc, face * TAU * k)
 		return
 	# ...then its light drains up the frame to the sign.
 	var drain := clampf((up - UP_COW) / (UP_GUN - UP_COW), 0.0, 1.0)
@@ -649,7 +636,7 @@ func _draw_wreck(w: E.Wreck) -> void:
 	_tex("wreck", team, w.pos, Vector2(40, 24), tilt < 0.0, tilt)
 
 
-## The bull: legs drawn like a cow's, a body that reddens and shakes as its
+## The bull: it reddens and shakes as its
 ## temper rises, and a ring over its back that fills until it charges.
 func _draw_bull() -> void:
 	var b: E.Bull = sim.bull
@@ -665,24 +652,15 @@ func _draw_bull() -> void:
 		p.x += sin(_t * 60.0) * 1.5
 	elif heat > 0.6:
 		p.x += sin(_t * 45.0) * (heat - 0.6) * 2.0
-	var lean := 0.0
-	if b.mode == E.Bull.WINDUP:
-		lean = 0.1 * face # head down
-	elif b.mode == E.Bull.CHARGE:
-		lean = 0.16 * face
-	var xf := Transform2D(lean, p)
-	var hide := Color("553024").lerp(Color("a8362c"), heat * 0.7)
-	for k in 4:
-		var lx: float = [-17.0, -10.0, 9.0, 16.0][k] * face
-		var swing := sin(walk + (PI if k % 2 == 0 else 0.0)) * (5.0 if b.mode == E.Bull.CHARGE else 3.0)
-		if b.mode == E.Bull.WINDUP and k == 3:
-			swing = -absf(sin(_t * 14.0)) * 7.0 * face # pawing the ground
-		var hip := xf * Vector2(lx, 6.0)
-		var hoof := Vector2((xf * Vector2(lx + swing, 0.0)).x, b.pos.y + Cfg.BULL_HALF.y - 2.0)
-		draw_line(hip, hoof, INK, 8.0, true)
-		draw_line(hip, hoof, hide.darkened(0.25), 4.6, true)
-		_disc(hoof, 3.2, Color("20141a"))
-	_tex("bull", -1, p, Vector2(34, 30), face < 0.0, lean, 1.0, Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
+	var anim: Array = Art.BULL["stand"]
+	if b.mode == E.Bull.CHARGE:
+		anim = Art.BULL["charge"]
+	elif b.mode == E.Bull.WINDUP: # head down, pawing the ground
+		anim = Art.BULL["windup"] if fmod(_t, 0.44) < 0.22 else Art.BULL["charge"]
+	elif speed > 1.0:
+		anim = Art.BULL["walk"]
+	Art.draw(self, "bull", -1, Art.frame(anim, walk / TAU), p, Vector2(face, 1.0), 0.0,
+			Color.WHITE.lerp(Color(1.0, 0.55, 0.5), heat * 0.8))
 	# Temper ring: fills as it gets angrier, and flashes when it's about to go.
 	if heat > 0.02:
 		var c := Color("ffcc33").lerp(Color("ff4433"), heat)
@@ -731,43 +709,33 @@ func _draw_cow(c: E.Cow) -> void:
 	var face: float = a["face"]
 	var p := c.pos
 	var rot := 0.0
-	var dangle := false
-	var tucked := false
+	var anim: Array = Art.COW["stand"]
+	var phase := 0.0
 	match c.state:
 		E.CowState.CARRIED:
-			# Sat on top of the grey's head, legs tucked, rather than over its eyes.
-			p.y -= 9.0
+			# Sat on top of the grey's head, however tall it is.
+			anim = Art.COW["held"]
 			rot = sin(_t * 6.0 + id) * 0.08
-			tucked = true
 			if c.holder != null:
 				face = c.holder.facing
+				p.y = c.holder.pos.y + c.holder.half.y - Art.GREY_TOP[c.holder.slot] * GREY_SCALE - 7.0
 		E.CowState.BEAMED:
 			rot = sin(_t * 2.6 + id) * 0.35
-			dangle = true
+			anim = Art.COW["walk"]
+			phase = _t * 1.4
 		_:
-			if not c.grounded:
-				dangle = true
-	if c.grounded and absf(c.vel.x) > 2.0:
-		a["walk"] += absf(c.vel.x) * get_process_delta_time() * 0.35
-	var walk: float = a["walk"]
-	var leg_c := Color("e6e8f0")
+			if not c.grounded: # legs going in mid-air
+				anim = Art.COW["walk"]
+				phase = _t * 1.4
+			elif absf(c.vel.x) > 2.0:
+				a["walk"] += absf(c.vel.x) * get_process_delta_time() * 0.35
+				anim = Art.COW["walk"]
+				phase = a["walk"] / TAU
 	var xf := Transform2D(rot, p)
-	for k in 4:
-		var lx: float = [-10.0, -5.0, 6.0, 11.0][k] * face
-		var swing := 0.0
-		if dangle:
-			swing = sin(_t * 9.0 + k * 1.7) * 2.5
-		else:
-			swing = sin(walk + (PI if k % 2 == 0 else 0.0)) * 2.5
-		var hip := xf * Vector2(lx, 2.0)
-		var hoof := xf * Vector2(lx + swing, 7.0 if tucked else (11.0 if dangle else 10.0))
-		draw_line(hip, hoof, INK, 6.0, true)
-		draw_line(hip, hoof, leg_c, 3.4, true)
-		_disc(hoof, 2.6, Color("3a2f40"))
 	var mod := Color.WHITE
 	if c.probed:
 		mod = Color(0.85, 1.0, 0.7)
-	_tex("cow", -1, p, Vector2(22, 22), face < 0.0, rot, 1.0, mod)
+	Art.draw(self, "cow", -1, Art.frame(anim, phase), p, Vector2(face, 1.0), rot, mod)
 	if c.probed:
 		var ant := xf * Vector2(16.0 * face, -16.0)
 		draw_line(xf * Vector2(14.0 * face, -9.0), ant, INK, 2.0, true)
@@ -776,7 +744,7 @@ func _draw_cow(c: E.Cow) -> void:
 
 func _draw_grey(u: E.Unit) -> void:
 	var id := u.get_instance_id()
-	var a: Dictionary = _anim.get_or_add(id, {"walk": 0.0, "squash": 0.0, "was_grounded": true, "fuel": 1.0, "refill_t": 0.0})
+	var a: Dictionary = _anim.get_or_add(id, {"walk": 0.0, "squash": 0.0, "was_grounded": true, "fuel": 1.0, "refill_t": 0.0, "air_t": 0.0, "hold_t": 0.0})
 	var dt := get_process_delta_time()
 	var on_ground := u.grounded
 	if on_ground and not a["was_grounded"]:
@@ -784,6 +752,8 @@ func _draw_grey(u: E.Unit) -> void:
 		_dust(u.pos + Vector2(0, u.half.y), 5)
 	a["was_grounded"] = on_ground
 	a["squash"] = maxf(0.0, a["squash"] - dt * 6.0)
+	a["air_t"] = 0.0 if on_ground else a["air_t"] + dt
+	a["hold_t"] = 0.0 if u.carrying == null else a["hold_t"] + dt
 	var running := u.grounded and absf(u.vel.x) > 20.0
 	if running:
 		a["walk"] += absf(u.vel.x) * dt * 0.075
@@ -817,7 +787,15 @@ func _draw_grey(u: E.Unit) -> void:
 		_disc(p, 22.0, Color(0.7, 0.9, 1.0, sa * 0.3))
 		_stamp(Art.ring(22.0, 2.0), p, Color(1, 1, 1, sa + 0.2))
 
-	# Legs
+	if not u.warrior:
+		Art.draw(self, "grey%d" % u.slot, u.team, _grey_frame(u, a, running, up >= 0.0), feet, Vector2(scale.x * face, scale.y), rot)
+		if up >= 0.0:
+			var held := xf * (_hand_targets(u, walk, running)[1] as Vector2)
+			draw_upgrade_gear(self, sim.map.stations[u.upgrade_at], u.team, body, held, up, face, scale)
+		_draw_gate(u)
+		return
+
+	# A warrior, still drawn from the old sprites and lines: legs first.
 	var pants := c.darkened(0.45)
 	for k in 2:
 		# Leg 0 is the near one, on the trailing side like the near arm; leg 1 the far one.
@@ -858,9 +836,6 @@ func _draw_grey(u: E.Unit) -> void:
 		var gun := xf * (hands[1] as Vector2)
 		_tex("raygun", u.team, gun, Vector2(5, 7), face < 0.0, rot, 0.9)
 
-	if up >= 0.0:
-		draw_upgrade_gear(self, sim.map.stations[u.upgrade_at], u.team, body, xf * (hands[1] as Vector2), up, face, scale)
-
 	if u.hovering():
 		# The jets shrink as the fuel goes, and sputter at the end.
 		var left := u.hover_fuel / Cfg.HOVER_TIME
@@ -872,6 +847,30 @@ func _draw_grey(u: E.Unit) -> void:
 			draw_colored_polygon(PackedVector2Array([
 				feet + Vector2(-2.5 * size, -2), feet + Vector2(2.5 * size, -2), feet + Vector2(0, fl * 0.6)]), Color("fff3b0"))
 	_draw_fuel(u, a, dt)
+	_draw_gate(u)
+
+
+## Which of its frames (Art.GREY) a Grey on foot is on.
+func _grey_frame(u: E.Unit, a: Dictionary, running: bool, upgrading: bool) -> int:
+	var stride: float = a["walk"] / TAU
+	if u.held_by != null or upgrading:
+		return Art.frame(Art.GREY["wide"])
+	if u.carrying != null:
+		if a["hold_t"] < 0.1: # up goes the cow
+			return Art.frame(Art.GREY["raise"], a["hold_t"] / 0.1)
+		return Art.frame(Art.GREY["lift_run"], stride) if running else Art.frame(Art.GREY["lift"])
+	if not u.grounded:
+		if a["air_t"] < 0.05:
+			return Art.frame(Art.GREY["launch"])
+		return Art.frame(Art.GREY["rise"] if u.vel.y < 0.0 else Art.GREY["fall"])
+	if running:
+		return Art.frame(Art.GREY["run"], stride)
+	return Art.frame(Art.GREY["idle"], _t * 0.45 + u.id * 0.37)
+
+
+## The ring that fills round a Grey while a wormhole takes the cow it carries.
+func _draw_gate(u: E.Unit) -> void:
+	var p := u.pos
 	if u.gate_t > 0.0 and sim.map.wormholes.any(func(wh: Vector2) -> bool: return wh.distance_to(p) < 60.0):
 		var k := u.gate_t / Cfg.GATE_DWELL
 		_stamp(Art.ring(26.0, 5.0), p, Color(0, 0, 0, 0.4))
@@ -980,10 +979,10 @@ func _draw_overlord(u: E.Unit) -> void:
 		var sa := 0.35 + 0.25 * sin(_t * 20.0)
 		_disc(p, 36.0, Color(0.7, 0.9, 1.0, sa * 0.25))
 		_stamp(Art.ring(36.0, 2.0), p, Color(1, 1, 1, sa + 0.2))
-	_tex("saucer", u.team, p, Vector2(44, 30), false, rot)
+	Art.draw(self, "saucer", u.team, 0, p, Vector2.ONE, rot)
 	_draw_damage(p, rot, dmg)
 	if a["hurt"] > 0.0: # white flash on a fresh hit
-		_tex("saucer", u.team, p, Vector2(44, 30), false, rot, 1.0, Color(3.0, 3.0, 3.0, a["hurt"] / 0.18))
+		Art.draw(self, "saucer", u.team, 0, p, Vector2.ONE, rot, Color(3.0, 3.0, 3.0, a["hurt"] / 0.18))
 	if u.guard_t > 0.0:
 		_draw_guard(p, u)
 	elif u.guard_cd > 0.0:
@@ -991,8 +990,7 @@ func _draw_overlord(u: E.Unit) -> void:
 	# Blaster pod on the facing side, or the side being aimed at
 	var side := signf(u.in_aim.x) if absf(u.in_aim.x) > 0.2 else u.facing
 	var pod := p + Vector2(side * 30.0, 6.0).rotated(rot)
-	draw_line(pod - Vector2(side * 6.0, 0).rotated(rot), pod + Vector2(side * 6.0, 0).rotated(rot), INK, 6.0, true)
-	draw_line(pod - Vector2(side * 6.0, 0).rotated(rot), pod + Vector2(side * 5.0, 0).rotated(rot), Color("b7bfd8"), 3.0, true)
+	Art.draw(self, "pod", -1, 0, pod, Vector2(side, 1.0), rot)
 
 
 ## The shield an Overlord raised: a solid ring in its team's colour, so it
@@ -1053,7 +1051,11 @@ func _saucer_hit(u: E.Unit, p: Vector2) -> void:
 
 func _draw_label(u: E.Unit) -> void:
 	var c: Color = Cfg.TEAM_COLORS[u.team].lightened(0.45)
-	var top := u.pos.y - u.half.y - (22.0 if u.kind == E.Kind.GREY else 18.0)
+	var top := u.pos.y - u.half.y - 18.0
+	if u.warrior:
+		top -= 4.0
+	elif u.kind == E.Kind.GREY:
+		top = u.pos.y + u.half.y - Art.GREY_TOP[u.slot] * GREY_SCALE - 5.0
 	if u.kind == E.Kind.GREY and u.carrying != null:
 		top -= 22.0
 	if u.warrior:

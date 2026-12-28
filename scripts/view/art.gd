@@ -1,8 +1,11 @@
 extends RefCounted
-## Loads the game's art: the SVG sprites in assets/sprites and the fonts in
-## assets/fonts.
+## Loads the game's art: the painted sprites in assets/art, the SVG ones in
+## assets/sprites, and the fonts in assets/fonts.
 ##
-## Sprites are plain SVG files, imported as "keep" so they ship as-is. At load
+## The painted ones are PNGs that tools/art draws (see draw() and SHEETS). To
+## change one, edit its shape there and run tools/art/render.sh.
+##
+## The rest are plain SVG files, imported as "keep" so they ship as-is. At load
 ## time the magenta placeholders (#ff00ff base, #800080 shade, #ff80ff
 ## highlight) are swapped for a team's colours, and the result is rasterised
 ## at RS× so it stays sharp when the window is scaled up. Draw them at 1/RS.
@@ -20,6 +23,37 @@ const NO_TEAM := 2 # pass as `team` to colour a sprite NEUTRAL
 const DISC_SIZE := 128
 const DISC_FILL := 0.96 # how much of the texture's half-width the circle reaches
 const FEATHER := 1.25 # width of the soft edge draw_circle adds (Godot's FEATHER_SIZE)
+
+const ART_DIR := "res://assets/art/"
+## Each painted sprite: a frame's size and pivot in game pixels, how many frames
+## go in a row, and whether there's a sheet for each team.
+const SHEETS := {
+	"cow": [Vector2(62, 48), Vector2(30, 32), 5, false],
+	"bull": [Vector2(96, 64), Vector2(44, 40), 6, false],
+	"saucer": [Vector2(96, 56), Vector2(48, 32), 1, true],
+	"pod": [Vector2(26, 16), Vector2(13, 8), 1, false],
+	"barn": [Vector2(284, 194), Vector2(2, 2), 1, false],
+	"silo": [Vector2(88, 406), Vector2(4, 4), 1, true],
+	"station": [Vector2(88, 92), Vector2(44, 60), 1, false],
+	"ground": [Vector2(1312, 74), Vector2(16, 14), 1, false],
+	"board": [Vector2(34, 20), Vector2(17, 4), 4, false],
+	"brace": [Vector2(34, 24), Vector2(6, -8), 2, false],
+	"lantern": [Vector2(14, 20), Vector2(7, -9), 1, false],
+	"grey0": [Vector2(46, 54), Vector2(23, 52), 10, true],
+	"grey1": [Vector2(46, 54), Vector2(23, 52), 10, true],
+	"grey2": [Vector2(46, 54), Vector2(23, 52), 10, true],
+	"grey0_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
+	"grey1_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
+	"grey2_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
+}
+## Frames of the animated ones: [first, how many].
+const COW := {"stand": [0, 1], "held": [1, 1], "walk": [2, 8]}
+const BULL := {"stand": [0, 1], "walk": [1, 8], "windup": [9, 1], "charge": [10, 8]}
+const GREY := {"idle": [0, 6], "run": [6, 10], "rise": [16, 1], "fall": [17, 1], "launch": [18, 1], "raise": [19, 2],
+		"lift": [21, 1], "lift_run": [22, 10], "wide": [32, 1], "wave": [33, 6]}
+const GREY_BIG := {"idle": [0, 1], "wave": [1, 6]}
+## How tall each Grey stands, by its slot on the team.
+const GREY_TOP: Array[float] = [43.0, 40.5, 48.5]
 
 static var _cache := {}
 static var _disc: Texture2D
@@ -40,6 +74,34 @@ static func tex(name: String, team: int = -1) -> Texture2D:
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
+
+
+## The sheet of painted sprite `name`, for `team` if it comes in team colours.
+static func sheet(name: String, team := 0) -> Texture2D:
+	return load(ART_DIR + (name + "_%d" % team if SHEETS[name][3] else name) + ".png")
+
+
+## The frame `phase` (0 to 1, and round again) of the way through an animation
+## from COW, BULL or GREY.
+static func frame(anim: Array, phase := 0.0) -> int:
+	return anim[0] + int(fposmod(phase, 1.0) * anim[1]) % anim[1]
+
+
+## Draws painted sprite `name` on `ci` with its pivot at `pos`. A negative
+## `scale.x` turns it round. `ci` needs a texture_filter that uses mipmaps.
+static func draw(ci: CanvasItem, name: String, team: int, at_frame: int, pos: Vector2,
+		scale := Vector2.ONE, rot := 0.0, mod := Color.WHITE) -> void:
+	var tex := sheet(name, team)
+	ci.draw_set_transform(pos, rot, scale)
+	ci.draw_texture_rect_region(tex, Rect2(-SHEETS[name][1], SHEETS[name][0]), cell(tex, name, at_frame), mod)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## Where frame `at_frame` of sprite `name` is on its sheet `tex`.
+static func cell(tex: Texture2D, name: String, at_frame: int) -> Rect2:
+	var cols: int = SHEETS[name][2]
+	var size: Vector2 = SHEETS[name][0] * (tex.get_width() / (SHEETS[name][0].x * cols))
+	return Rect2(Vector2(at_frame % cols, at_frame / cols) * size, size)
 
 
 ## A white circle to tint and scale, in place of an antialiased draw_circle.

@@ -2,7 +2,7 @@
 
 A team arcade brawler: two alien fleets fight over one farm, and there are three ways to win a round: by force, by cows, or by getting the bull home.
 
-This is the **prototype** (step 1 of the concept doc): one map, bots in every seat a human doesn't take, and all three win conditions working. The art is a first pass of hand-written SVG sprites, and the sound is synthesised by a script.
+This is the **prototype** (step 1 of the concept doc): one map, bots in every seat a human doesn't take, and all three win conditions working. The art is drawn by scripts (see [Art](#art)), and the sound is synthesised by a script.
 
 ![Screenshot](docs/screenshot.png)
 
@@ -170,6 +170,7 @@ scripts/
     how_to_pic.gd      its looping pictures, acted out with the game's sprites
     ui_kit.gd          the menus' theme and widget builders
 assets/
+  art/                 the painted sprites, rendered by tools/art
   sprites/             SVG art, one file per sprite
   phone/index.html     the controller page phones open
   fonts/               Lilita One and Fredoka (SIL Open Font License)
@@ -178,6 +179,7 @@ default_bus_layout.tres  the Master, Music and Effects buses (a limiter on Maste
 tools/
   screenshot.gd        runs the game and saves screenshots
   menu_shots.gd        saves a screenshot of every menu page
+  art/                 the shapes the painted sprites are rendered from, and render.sh
   sprite_sheet.gd      saves every sprite, in both team colours, on one sheet
   make_icon.gd         draws docs/icon.png, the game's icon (also the Discord app's), from the sprites
   make_sounds.gd       synthesises every sound in assets/sounds
@@ -235,7 +237,9 @@ A 4v4 tick with bots costs about 0.2 ms, so rewinding and replaying 7 ticks ever
 
 ## Art
 
-Every sprite is a plain SVG in `assets/sprites`, so it can be edited in Inkscape or any text editor. They are imported as "Keep File" and shipped as-is; `scripts/view/art.gd` rasterises them at 2× when the game starts.
+The Greys, cow, bull, saucers and the arena itself are PNG sheets in `assets/art`. They're rendered from small 3D shapes in `tools/art`, shaded flat with ink outlines, so to change one, edit its shape and run `tools/art/render.sh` (it needs `g++` and `ffmpeg`).
+
+Every other sprite is a plain SVG in `assets/sprites`, so it can be edited in Inkscape or any text editor. They are imported as "Keep File" and shipped as-is; `scripts/view/art.gd` rasterises them at 2× when the game starts.
 
 - **Team colours:** parts drawn in magenta are recoloured per team: `#ff00ff` becomes the team colour, `#800080` its shade and `#ff80ff` its highlight.
 - **Pivots:** each file's comment says which point sits on the sim's position (usually the hitbox centre) and which way it faces. Legs, arms, rings and lights are drawn in code so they can animate.
