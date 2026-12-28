@@ -119,7 +119,7 @@ static void build(Q q){P=Pose();P.mouth=q.mouth;F lz=(L.l1+L.l2)/.48f,az=(L.a1+L
 
 static const F PX=.035f;static int FW=46,FH=54;// a frame, in pixels; its feet stand 2 above the bottom, in the middle
 static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu),H=lroundf(FH*ppu),w=W*A,h=H*A;F yaw=yawd*.01745f,cyy=(FH*.5f-2)*PX;
- V T=team?hexc(0x5fd35f):hexc(0xa66bff),Tl=mix(T,V(1),.42f),Td=T*.55f,Tdd=T*.36f,INK=hexc(0x140f26);
+ V T=team==2?hexc(0xaab8e6):team?hexc(0x5fd35f):hexc(0xa66bff),Tl=mix(T,V(1),.42f),Td=T*.55f,Tdd=T*.36f,INK=hexc(0x140f26);
  V sk[3][3]={{hexc(0xe3e9f2),hexc(0xaab5c6),hexc(0x76819a)},{hexc(0xf0eaee),hexc(0xbfb5c1),hexc(0x877c91)},{hexc(0xc6d2e0),hexc(0x8b9bb1),hexc(0x5a6881)}};
  V tgt(0,cyy,0),cd=nrm(V(sinf(yaw),.05f,cosf(yaw)));V cam=tgt+cd*30.f,fw=cd*-1.f,ri=nrm(cross(fw,V(0,1,0))),up=cross(ri,fw);
  V Lg=nrm(ri*-.50f+up*.80f+cd*.62f);V ELT=nrm(ri*-.10f+up*.42f+cd*.86f);
@@ -157,6 +157,7 @@ static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){V a(0);F s=0;for(int j=0;j<A;j++)for(int i=0;i<A;i++){int k=(y*A+j)*w+x*A+i;a=a+o2[k]*al[k];s+=al[k];}if(s>0)a=a*(1/s);unsigned char*o=&I[(y*W+x)*4];o[0]=255*cl(a.x);o[1]=255*cl(a.y);o[2]=255*cl(a.z);o[3]=255*s/(A*A);}
  return {W,H,I};}
 int main(int,char**v){string o=string(v[1])+"/";const F T=6.28318f;
+ {vector<Img>f;for(int k=0;k<3;k++){look(k);build(idle(0));f.push_back(draw(k,2,-10,6));}sheet(o+"neutral.png",f,3);}// on neither side, for the lobby
  for(int k=0;k<3;k++)for(int t=0;t<2;t++){look(k);vector<Img>f;auto add=[&](Q q,F yaw,F ppu=4){build(q);f.push_back(draw(k,t,yaw,ppu));};string n=o+"grey"+to_string(k);
   // The order is GREY's in scripts/view/art.gd.
   for(int i=0;i<6;i++)add(idle(i*T/6),-28);for(int i=0;i<10;i++)add(run(i*T/10),-50);

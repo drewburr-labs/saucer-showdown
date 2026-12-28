@@ -76,7 +76,7 @@ Every menu works with a gamepad alone: the d-pad or left stick moves between con
 
 ### Gamepads
 
-Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: each presses A in the [Play local](#play-local) lobby to join. If the mouse or keyboard opened the lobby and nobody uses the keyboard, press Player 1's row to give up that seat, or leave it: the last gamepad to press A in the match takes it over.
+Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 and Switch: each presses A in the [Play local](#play-local) lobby to join. If the mouse or keyboard opened the lobby and nobody uses the keyboard, leave Player 1 on neutral ground, or on a side: the last gamepad to press A in the match takes it over.
 
 - Buttons go by position, and the game shows the names on the pads plugged in: jump is the bottom button, which is A on Xbox and Cross on PlayStation. The exception is a Switch Pro Controller or a pair of Joy-Cons, where jump and accept are A and fire and back are B, as they're labelled. A single right Joy-Con held sideways goes by its letters too; a left one, which has arrows instead, goes by position.
 - The triggers work too: right fires, left is the tractor beam. A single Joy-Con has none, so its SR fires and its SL beams. The left bumper raises an Overlord's shield, so the aiming thumb can stay on its stick; on a single Joy-Con only the top button does.
@@ -87,25 +87,25 @@ Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 
 
 ## Play local
 
-One lobby for every game on this machine. It shows both teams' seats: press an open one to take it, or your own to give it up. Bots play the seats nobody takes. Whatever opened the lobby is Player 1, and only Player 1 can work the menus and press **Start match**; everyone else joins from their own device:
+One lobby for every game on this machine. Everyone starts on **neutral ground** in the middle and picks an open spot on either side; picking your own again steps you back, which frees it. Bots play the spots nobody takes. Whatever opened the lobby is Player 1, and only Player 1 can work the menus and press **Start match**, which waits until everyone else has a side (Player 1 needn't: they can start a match for the others); everyone else joins from their own device:
 
 | | Join | Pick a seat | Ready | Leave |
 | --- | --- | --- | --- | --- |
-| Gamepad | A | Point your marker at it with the stick or d-pad, then A (B goes back) | A | B (once if you're not ready, twice if you are) |
-| Second keyboard player | `.` (their fire key) | `.` again tries the next one | | `/` (their beam key) |
+| Gamepad | A | Point your marker at it with the stick or d-pad, then A (B goes back) | A | B: takes back ready, then steps back, then leaves |
+| Second keyboard player | `.` (their fire key) | `.` again tries the next one | | `/` (their beam key) steps back, then leaves |
 | Phone | Scan the code | Tap it | Tap **Ready** | In its menu |
 
-- **Swapping seats:** picking a taken seat asks its player to swap. The question shows on their own row, with how to answer: A for yes and B for no on a gamepad, fire and beam on the second keyboard, and **Swap** and **No** buttons for Player 1 (whose B is also no) and phones. Until then, the asker's B takes it back. On the second keyboard, fire asks each player in turn once no seat is open, and beam takes it back.
+- **Swapping seats:** one player steps back to neutral ground and the other takes their spot.
 - **What each player has** is shown on their row: "Joy-Con R", "Xbox", "PS5", "iPhone". Long names are cut to 14 letters. Phones only say as much as their browser does: iPhones never give their model, and most Android browsers give just "Android" or "Samsung Galaxy".
-- **Ready** shows who's set, in place of **Swap** on their row, and settles their seat: to move or swap, a player takes it back first (B on a gamepad, **Cancel ready** on a phone), then readies up again. It doesn't start the match: Player 1 does.
-- **Match settings** has the team size (2v2, 3v3 or 4v4, growing by itself when more people join than fit), the bot difficulty (Easy, Normal or Hard) and the match length (a single round, best of 3 or best of 5). They're all saved, and so is Player 1's seat.
+- **Ready** shows who's set, beside what they play with, and settles their seat: to move or step back, a player takes it back first (B on a gamepad, **Cancel ready** on a phone), then readies up again. It doesn't start the match: Player 1 does.
+- **Match settings** has the team size (2v2, 3v3 or 4v4, growing by itself when more people join than fit), the bot difficulty (Easy, Normal or Hard) and the match length (a single round, best of 3 or best of 5). They're all saved.
 - **Alone**, every keyboard and gamepad here controls Player 1, and a stray press can't add a player.
 
 ### Phones as controllers
 
 Press **Let phones join** and scan the code, or type the address under it into the phone's browser. There's nothing to install. Phones have to be on the same network as this machine; it needs no internet. The choice is saved, and phones can only reach the game while the lobby, or a match from it, is open.
 
-- **Seats:** a phone gets a free seat, and can take another open one or ask any player to swap. Someone who joins mid-match takes over a bot.
+- **Seats:** a phone starts on neutral ground and taps an open spot to take it, or its own to step back. Someone who joins mid-match takes over a bot.
 - **Controls:** a stick under one thumb (its middle is wherever the thumb comes down, and stays there until it lifts; **Fixed stick** in the phone's menu keeps it in one place on the screen instead) and two buttons under the other. Greys have **Jump** and **Use**, which turns into **Fire** while they're a warrior; Overlords have **Beam** and **Fire**, with **Shield** above Beam. The phone can be held either way up.
 - **The phone's menu** (top right, while picking seats and in the match): turn **Fixed stick** on or off, move the stick to the other side, or leave; in a match, also pause for everyone (any phone can resume) or change name. The phone remembers both stick settings.
 - **Dropping out:** if a phone locks or loses its connection, a bot takes over, and the player gets their seat back when it returns.
@@ -121,7 +121,7 @@ If the page won't load on a phone:
 
 Pick **Play online** and type your name. One player picks **Host a game** and gets a five-letter room code; friends type it in and press **Join**. Games go through the Saucer Showdown relay server (`relay.drewburr.com`), so nobody has to forward ports.
 
-Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Newcomers go on the smaller team, flying its saucer if nobody is; anyone can take any open seat (on either team), and rename themselves. To trade places with someone, pick their seat to ask; when they pick yours too, you swap. That is how anyone moves once every seat is taken. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, block more shots with the saucer's shield, open fire from further off and rethink their plans sooner) and the match length (a single round, best of 3 or best of 5). Everyone, host included, presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size moves the newest extra Greys to a free seat. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
+Everyone lands in the **lobby**, which shows the room code and each team's seats: its Overlord, then its Greys. Everyone starts on neutral ground between the teams and picks any open seat on either side; they can also rename themselves. Picking your own seat steps you back to neutral ground, so someone else can have it. A seat nobody takes is played by a bot. The top of the lobby shows the match: its team size, bots and length (say, "3v3 · Normal bots · Best of 3"). Only the host has a **Match settings** button, which opens a page to pick 2v2, 3v3 or 4v4, how well the bots play (Easy, Normal or Hard: Easy bots aim wide, shoot less and fly slower saucers; Hard bots aim true, block more shots with the saucer's shield, open fire from further off and rethink their plans sooner) and the match length (a single round, best of 3 or best of 5). Everyone, host included, picks a side and presses **Ready** when they're set, and the match starts as soon as the whole room is ready (pressing it again takes it back; any change to the match settings asks everyone again); shrinking the team size sends Greys with no seat left back to neutral ground. A room holds as many players as the team size has seats (4, 6 or 8); anyone who tries to join a full room is told so, and the lobby says when it's full. The host can't pick a size too small for the players already in.
 
 In the match, whatever pressed Ready on each machine (a keyboard or a gamepad) plays the seat its player picked, for the whole match; with **More players** turned on in the lobby, anyone else at that machine joins with Enter or A, just like couch play. Bots fill every empty seat, and take over when someone leaves. Someone who joins while a match is on goes straight into a free seat. When the match is decided, each machine votes: if all of them want a rematch it starts over with the same seats, otherwise everyone goes back to the lobby.
 

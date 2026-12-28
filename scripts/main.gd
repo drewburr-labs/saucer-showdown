@@ -76,7 +76,7 @@ var in_match := false
 var humans: Dictionary = {} # host: "peer:device" -> {"team": int, "idx": int}; idx 0 is the Overlord
 var greys_per_team := 1 # 1 = 2v2, 2 = 3v3, 3 = 4v4
 var bot_skill: int = Bot.Skill.NORMAL # Bot.Skill: ours offline or hosting, the host's as a client
-var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": int, "role": OVERLORD or GREY, "slot": which Grey, "wants": peer id asked to swap seats with, or 0, "ready": bool}], in join order
+var lobby: Array = [] # online: [{"id": peer id, "name": String, "team": 0, 1 or -1 on neutral ground, "role": OVERLORD or GREY, "slot": which Grey, "ready": bool}], in join order
 var in_lobby := false # online: the host has us in its room
 var player_name := "" # what this machine's player is called online
 var maps_to_win := 2 # map wins that take the match: ours offline or hosting, the host's as a client
@@ -332,7 +332,7 @@ func _go_offline(reason: String) -> void:
 func _open_lobby() -> void:
 	_end_local_match()
 	in_lobby = true
-	lobby = [{"id": LOCAL, "name": player_name, "team": 0, "role": OVERLORD, "slot": 0, "wants": 0, "ready": false}]
+	lobby = [{"id": LOCAL, "name": player_name, "team": -1, "role": GREY, "slot": 0, "ready": false}]
 
 
 func _end_local_match() -> void:
@@ -361,6 +361,7 @@ func start_local(greys: int, as_role := -1) -> void:
 		Settings.set_value("role", as_role)
 	open_local(false)
 	greys_per_team = greys
+	pick_seat(clampi(Settings.value("team"), 0, 1), GREY if Settings.value("role") == GREY else OVERLORD)
 	start_local_match()
 
 
@@ -370,6 +371,8 @@ func start_match() -> void:
 		return
 	humans.clear()
 	for e: Dictionary in lobby:
+		if e["team"] < 0: # (nobody's ready without a side, but a test may not wait for that)
+			_place(e)
 		humans[_key(e["id"], "kb1")] = {"team": e["team"], "idx": unit_idx(e)}
 		e["ready"] = false # next time round, everyone says so again
 	_start_match()
@@ -419,18 +422,14 @@ func _stop_match() -> void:
 # n of "Player n".
 
 const DEVICE_ID := 200
-## How long after a question comes or goes on a player's row their A and B do
-## nothing, in ms: they were pressing them for something else.
-const ANSWER_DELAY := 400
 
-# The gamepads' markers in the lobby: player id -> [team, role, id of the
-# player in that seat or 0 if it's open]. With none, it's on their own seat.
+# The gamepads' markers in the lobby: player id -> an open seat, as in
+# seats_of(). With none, it's where they are.
 var _points := {}
-var _questions := {} # player id -> [who's asking for their seat or 0, since when in ms]
 
 
-## Open the Play local lobby, with Player 1 in the seat they had last time and
-## (if `with_phones`) phones let in if they were. Returns "" or what went wrong
+## Open the Play local lobby, with Player 1 on neutral ground and (if
+## `with_phones`) phones let in if they were. Returns "" or what went wrong
 ## with the phones; the lobby is open either way.
 func open_local(with_phones := true) -> String:
 	close_local()
@@ -442,9 +441,6 @@ func open_local(with_phones := true) -> String:
 	var greys: int = Settings.value("team_size")
 	greys_per_team = greys if greys in TEAM_SIZES else 2
 	lobby.clear()
-	var r: int = GREY if Settings.value("role") == GREY else OVERLORD
-	var mine := _add_player(LOCAL, "")
-	_put(mine, clampi(Settings.value("team"), 0, 1), r, Settings.value("slot"))
 	return open_phones() if with_phones and Settings.value("phones") else ""
 
 
@@ -456,7 +452,6 @@ func close_local() -> void:
 	_input.lead_joins = false
 	lobby.clear()
 	_points.clear()
-	_questions.clear()
 	_end_local_match()
 
 
@@ -488,7 +483,10 @@ func close_phones() -> void:
 func start_local_match() -> String:
 	var playing := lobby.filter(func(e: Dictionary) -> bool: return here(e["id"]))
 	if playing.is_empty():
-		return "Nobody has a seat yet: take one to play."
+		return "Pick a side first."
+	var waiting := undecided()
+	if not waiting.is_empty():
+		return "%s %s picked a side yet." % [Menus._names(waiting), "hasn't" if waiting.size() == 1 else "haven't"]
 	humans.clear()
 	_solo = _entry(LOCAL).size() > 0
 	for e: Dictionary in lobby:
@@ -497,11 +495,19 @@ func start_local_match() -> String:
 		if e["id"] >= DEVICE_ID:
 			_solo = false
 		e["ready"] = false
-		e["wants"] = 0
 	_points.clear()
-	_questions.clear()
 	_start_match()
 	return ""
+
+
+## Who in a local game still has to pick a side. Player 1 needn't: they're only
+## in the lobby once they do, so they can start a match they're not in.
+func undecided() -> PackedStringArray:
+	var out := PackedStringArray()
+	for e: Dictionary in lobby:
+		if e["team"] < 0 and here(e["id"]):
+			out.append(e["name"])
+	return out
 
 
 ## The humans key of player `id` in a local game.
@@ -539,14 +545,13 @@ func _add_player(id: int, name: String) -> Dictionary:
 	var num := 1 if id == LOCAL else 2
 	while lobby.any(func(e: Dictionary) -> bool: return e["num"] == num):
 		num += 1
-	var e := {"id": id, "name": name if name != "" else "Player %d" % num, "num": num, "team": -1, "role": GREY, "slot": 0, "wants": 0, "ready": false}
+	var e := {"id": id, "name": name if name != "" else "Player %d" % num, "num": num, "team": -1, "role": GREY, "slot": 0, "ready": false}
 	lobby.append(e)
 	return e
 
 
-## A phone or another device here joins: it gets a seat in the lobby, on a
-## bigger team size if every one is taken. Mid-match a phone picks an open seat
-## itself, so its team is -1 until then.
+## A phone or another device here joins, on neutral ground until it picks a side.
+## The teams grow if there aren't seats for everyone.
 func add_player(id: int, name := "") -> void:
 	var e := _add_player(id, name)
 	if not in_match:
@@ -557,44 +562,24 @@ func add_player(id: int, name := "") -> void:
 func remove_player(id: int) -> void:
 	unsit(id, false)
 	lobby.erase(_entry(id))
-	_drop_swaps(id)
 	_points.erase(id)
-	_questions.erase(id)
 
 
-## Player 1 gives up their seat, to a bot or whoever wants it. Picking an open
-## seat gets them back in.
-func leave_seat() -> void:
-	if local_lobby and not in_match:
-		remove_player(LOCAL)
-
-
-## Give every player a seat of their own: the one they had if it's still
-## theirs, else one on the smaller team, its Overlord first.
+## Make sure there's a seat for everyone, Player 1 included even before they
+## pick one. Anyone whose seat has gone is back on neutral ground.
 func _fit_lobby() -> void:
-	while lobby.size() > room_size() and greys_per_team < TEAM_SIZES.max():
+	while lobby.size() + int(_entry(LOCAL).is_empty()) > room_size() and greys_per_team < TEAM_SIZES.max():
 		greys_per_team += 1
-	var everyone := lobby
-	lobby = []
-	var seatless := []
-	for e: Dictionary in everyone:
-		if e["team"] >= 0 and seat_free(e["team"], e["role"], e["slot"]):
-			lobby.append(e)
-		else:
-			seatless.append(e)
-	for e: Dictionary in seatless:
-		var team := 0 if _team_count(0) <= _team_count(1) else 1
-		_put(e, team, _free_role(team, OVERLORD))
-		lobby.append(e)
-	lobby.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return everyone.find(a) < everyone.find(b))
+	for e: Dictionary in lobby:
+		if e["team"] >= 0 and not seat_free(e["team"], e["role"], e["slot"], e["id"]):
+			_neutral(e)
 
 
 ## What the devices here do in the lobby, besides Player 1's, which works the
-## menus. A gamepad's stick points its marker at a seat, and its buttons do the
-## rest (see pad_in_lobby()). Player 1 may be using Enter and the arrows, so
+## menus. A gamepad's stick points its marker at an open seat, and its buttons do
+## the rest (see pad_in_lobby()). Player 1 may be using Enter and the arrows, so
 ## half a keyboard makes do with its fire key, which joins and then tries the
-## next seat, and its beam key, which leaves. Asked for their seat, everyone
-## says yes with the first of their two buttons and no with the second.
+## next open seat, and its beam key, which steps back and then leaves.
 func _step_lobby() -> void:
 	for device: String in LocalInput.DEVICES:
 		var id: int = DEVICE_ID + _input.place(device)
@@ -605,13 +590,10 @@ func _step_lobby() -> void:
 			if _input.pressed(device, "action"):
 				if e.is_empty():
 					_join_lobby(id)
-				elif not _answered(id, true):
-					_next_seat(e)
-			elif not e.is_empty() and _input.pressed(device, "beam") and not _answered(id, false):
-				if e["wants"] != 0:
-					_ask_swap(id, 0)
 				else:
-					_leave_lobby(e)
+					_next_seat(e)
+			elif not e.is_empty() and _input.pressed(device, "beam"):
+				_back_out(e)
 		elif not e.is_empty():
 			if not _input.plugged(device):
 				_leave_lobby(e)
@@ -622,9 +604,8 @@ func _step_lobby() -> void:
 
 
 ## A gamepad other than Player 1's pressed the button that accepts, or the one
-## that goes back. They answer whoever asks for its player's seat; otherwise
-## they pick the seat it points at or bring the marker home; and with the
-## marker home they say ready, or take that back and then leave.
+## that goes back. The first takes the seat it points at or, with a seat, says
+## it's ready. The second undoes those one at a time, and then leaves.
 func pad_in_lobby(device: String, accept: bool) -> void:
 	var id: int = DEVICE_ID + _input.place(device)
 	var e := _entry(id)
@@ -632,30 +613,30 @@ func pad_in_lobby(device: String, accept: bool) -> void:
 		if accept:
 			_join_lobby(id)
 		return
-	if _answered(id, accept):
-		return
 	var at := point_of(id)
 	if accept:
-		if e["wants"] != 0:
-			return # still waiting for an answer
 		if at.is_empty():
 			_set_ready(id, true)
-		elif can_pick(e, at):
-			if at[2] == 0:
-				_set_seat(id, at[0], at[1], at[3])
-			else:
-				_ask_swap(id, at[2])
-	elif not at.is_empty() or e["wants"] != 0:
+		else:
+			_set_seat(id, at[0], at[1], at[3])
+	elif not at.is_empty():
 		_points.erase(id)
-		_ask_swap(id, 0)
 	elif settled(id):
 		_set_ready(id, false)
+	else:
+		_back_out(e)
+
+
+## A guest steps back to neutral ground, or leaves if that's where they are.
+func _back_out(e: Dictionary) -> void:
+	if e["team"] >= 0:
+		_step_back(e["id"])
 	else:
 		_leave_lobby(e)
 
 
 ## Whether player `id` of a local game is ready, which settles their seat: they
-## can't move or swap, or be asked to, until they take it back.
+## can't move until they take it back.
 func settled(id: int) -> bool:
 	return local_lobby and _entry(id).get("ready", false)
 
@@ -696,7 +677,7 @@ func pad_device(pad: int) -> String:
 	return _input.pad_device(pad)
 
 
-## What local player `id`'s buttons for yes and no are called, or [] if they
+## What local player `id`'s buttons to accept and go back are called, or [] if they
 ## have none (phones, and Player 1, who has the menus).
 func answer_keys(id: int) -> Array:
 	if id == LOCAL or is_phone(seat_key(id)):
@@ -738,116 +719,72 @@ func seats_of(team: int) -> Array:
 	return out
 
 
-## The seat player `id`'s marker is on, as in seats_of(), or [] if that's their
-## own, or the one they pointed at has changed hands.
+## The open seat player `id`'s marker is on, as in seats_of(), or [] if it isn't
+## out, or someone has taken the one it was on.
 func point_of(id: int) -> Array:
 	var at: Array = _points.get(id, [])
 	return at if not at.is_empty() and at in seats_of(at[0]) else []
 
 
-## A guest's stick went `way`: their marker moves one seat over in the lineup,
-## which has the saucers above and every Grey in a row below, the teams facing
-## each other. That takes back anything they'd asked.
+## A guest's stick went `way`: their marker moves to the next open seat that way
+## in the lineup, which has the saucers above and every Grey in a row below, the
+## teams facing each other across neutral ground.
 func _point_toward(e: Dictionary, way: Vector2i) -> void:
 	if settled(e["id"]):
 		return
 	var at := point_of(e["id"])
-	if at.is_empty():
+	if at.is_empty() and e["team"] >= 0:
 		at = [e["team"], e["role"], e["id"], e["slot"]]
+	var can := func(o: Array) -> bool: return o[2] == 0 or o[2] == e["id"]
 	var to := []
-	if way.y != 0:
-		var r := OVERLORD if way.y < 0 else GREY
-		if r == at[1]:
+	if at.is_empty(): # from neutral ground, onto the side the stick went
+		if way.x == 0:
 			return
-		var home: bool = r == GREY and e["role"] == GREY and e["team"] == at[0]
-		to = seats_of(at[0])[0 if r == OVERLORD else 1 + (e["slot"] if home else greys_per_team / 2)]
+		var seats := seats_of(0 if way.x < 0 else 1).filter(can)
+		seats.reverse() # its last Grey is the nearest
+		if not seats.is_empty():
+			to = seats[0]
+	elif way.y != 0:
+		var r := OVERLORD if way.y < 0 else GREY
+		if r != at[1]:
+			var seats := seats_of(at[0]).filter(func(o: Array) -> bool: return o[1] == r and can.call(o))
+			for o: Array in seats:
+				if to.is_empty() or o[2] == e["id"] or to[2] == 0 and o[3] == greys_per_team / 2:
+					to = o
 	else:
-		var theirs := seats_of(1).filter(func(o: Array) -> bool: return o[1] == at[1])
-		theirs.reverse()
-		var row := seats_of(0).filter(func(o: Array) -> bool: return o[1] == at[1]) + theirs
-		to = row[clampi(row.find(at) + way.x, 0, row.size() - 1)]
-	if to == at:
+		var row := []
+		for team in 2:
+			var part := seats_of(team).filter(func(o: Array) -> bool: return o[1] == at[1])
+			if team == 1:
+				part.reverse()
+			elif e["team"] < 0:
+				part.append([]) # neutral ground, where their marker comes home
+			row += part
+		var i := row.find(at) + way.x
+		while i >= 0 and i < row.size():
+			if row[i].is_empty() or can.call(row[i]):
+				to = row[i]
+				if to.is_empty():
+					_points.erase(e["id"])
+				break
+			i += way.x
+	if to.is_empty() or to == at:
 		return
 	if to[2] == e["id"]:
 		_points.erase(e["id"])
 	else:
 		_points[e["id"]] = to
-	_ask_swap(e["id"], 0)
 
 
-## Whether player `e` would gain anything from seat `at`, and can get it.
-func can_pick(e: Dictionary, at: Array) -> bool:
-	return at[2] != e["id"] and not settled(e["id"]) and (at[2] == 0 or here(at[2]) and not settled(at[2]))
-
-
-## Who's asking local player `id` for their seat, or 0. One at a time: the next
-## has to wait for an answer to the first.
-func asker(id: int) -> int:
-	return _question(id)[0]
-
-
-## Whether a question for player `id` has just come or gone.
-func just_asked(id: int) -> bool:
-	return Time.get_ticks_msec() - _question(id)[1] < ANSWER_DELAY
-
-
-func _question(id: int) -> Array:
-	var q: Array = _questions.get(id, [0, -ANSWER_DELAY])
-	if q[0] != 0 and _entry(q[0]).get("wants", 0) == id:
-		return q
-	var next := 0
-	for o: Dictionary in lobby:
-		if o["wants"] == id:
-			next = o["id"]
-			break
-	if next != q[0]:
-		q = [next, Time.get_ticks_msec()]
-		_questions[id] = q
-	return q
-
-
-## Player `id` pressed their button for yes or no. False if nobody's asking, so
-## it's for something else.
-func _answered(id: int, yes: bool) -> bool:
-	if just_asked(id):
-		return true
-	var who := asker(id)
-	if who == 0:
-		return false
-	answer_swap(id, who, yes)
-	return true
-
-
-## Local player `id` says whether they'll swap seats with `other`, who asked.
-func answer_swap(id: int, other: int, yes: bool) -> void:
-	var e := _entry(id)
-	var o := _entry(other)
-	if in_match or e.is_empty() or o.is_empty() or o["wants"] != id:
-		return
-	if yes:
-		_ask_swap(id, other)
-		_say("%s and %s swapped seats." % [e["name"], o["name"]])
-	else:
-		_ask_swap(other, 0)
-		_say("%s is keeping their seat." % e["name"])
-
-
-## Half a keyboard's fire key: the next open seat, or with none open, ask the
-## next player, and past the last nobody.
+## Half a keyboard's fire key: the next open seat, if there is one.
 func _next_seat(e: Dictionary) -> void:
 	var seats := seats_of(0) + seats_of(1)
 	var at := seats.find([e["team"], e["role"], e["id"], e["slot"]])
-	for k in range(1, seats.size()):
+	for k in range(1, seats.size() + 1):
 		var to: Array = seats[(at + k) % seats.size()]
 		if to[2] == 0:
 			_set_seat(e["id"], to[0], to[1], to[3])
 			return
-	var ids := []
-	for o: Dictionary in lobby:
-		if can_pick(e, [o["team"], o["role"], o["id"], o["slot"]]):
-			ids.append(o["id"])
-	var next: int = ids.find(e["wants"]) + 1
-	_ask_swap(e["id"], ids[next] if next < ids.size() else 0)
 
 
 ## Whether one more player fits in a local game. If not, a phone that has
@@ -1585,26 +1522,24 @@ func _host_msg(id: int, m: Array) -> void:
 			var name := Settings.clean_name(m[4])
 			if name == "":
 				name = "Player %d" % (lobby.size() + 1)
-			var team := 0 if _team_count(0) <= _team_count(1) else 1
-			var r := _free_role(team, OVERLORD, id)
-			var e := {"id": id, "name": name, "wants": 0, "ready": false}
-			_put(e, team, r)
+			var e := {"id": id, "name": name, "team": -1, "role": GREY, "slot": 0, "ready": false}
 			lobby.append(e)
 			p["greeted"] = true
 			p["from"] = _confirmed
 			if in_match:
 				# Mid-match: straight into a free seat on the smaller team.
 				_send_start(id)
-				_seat(_key(id, "kb1"), team, unit_idx(e))
+				_place(e)
+				_seat(_key(id, "kb1"), e["team"], unit_idx(e))
 				_refresh_labels()
 			_send_lobby()
 			_say("%s joined." % name)
 		Msg.TEAM:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_INT, TYPE_INT, TYPE_INT]):
-				_set_seat(id, m[1], m[2], m[3])
-		Msg.SWAP:
-			if p["greeted"] and NetPeer.valid(m, [TYPE_INT]):
-				_ask_swap(id, m[1])
+				if m[1] < 0:
+					_step_back(id)
+				else:
+					_set_seat(id, m[1], m[2], m[3])
 		Msg.NAME:
 			if p["greeted"] and NetPeer.valid(m, [TYPE_STRING]):
 				_rename(id, m[1])
@@ -1687,10 +1622,9 @@ func _client_msg(m: Array) -> void:
 				return
 			var list := []
 			for e in m[4]:
-				if e is Array and e.size() == 7 and e[0] is int and e[1] is String and e[2] is int and e[2] in [0, 1] \
-						and e[3] is int and e[3] in [OVERLORD, GREY] and e[4] is int and e[5] is bool \
-						and e[6] is int and e[6] >= 0 and e[6] < TEAM_SIZES.max():
-					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5], "slot": e[6]})
+				if e is Array and e.size() == 6 and e[0] is int and e[1] is String and e[2] is int and e[2] in [-1, 0, 1] \
+						and e[3] is int and e[3] in [OVERLORD, GREY] and e[4] is int and e[4] >= 0 and e[4] < TEAM_SIZES.max() and e[5] is bool:
+					list.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "slot": e[4], "ready": e[5]})
 			lobby = list
 			in_lobby = true
 			if not in_match:
@@ -1726,7 +1660,6 @@ func _drop_peer(id: int) -> void:
 	for i in range(lobby.size() - 1, -1, -1):
 		if lobby[i]["id"] == id:
 			lobby.remove_at(i)
-	_drop_swaps(id)
 	var prefix := "%d:" % id
 	for key: String in humans.keys():
 		if key.begins_with(prefix):
@@ -1804,6 +1737,20 @@ func _put(e: Dictionary, team: int, r: int, slot := 0) -> void:
 	e["slot"] = slot
 
 
+## Seat `e` on the smaller team, flying its saucer if nobody is.
+func _place(e: Dictionary) -> void:
+	var team := 0 if _team_count(0) <= _team_count(1) else 1
+	_put(e, team, _free_role(team, OVERLORD))
+
+
+## Take `e` off its team. Nobody's ready without a side.
+func _neutral(e: Dictionary) -> void:
+	e["team"] = -1
+	e["role"] = GREY
+	e["slot"] = 0
+	e["ready"] = false
+
+
 ## This machine's lobby entry, or {} when not in one.
 func my_entry() -> Dictionary:
 	var me := my_id()
@@ -1817,7 +1764,7 @@ func my_entry() -> Dictionary:
 ## host has the last word, and a full team says no.
 func pick_team(team: int) -> String:
 	var mine := my_entry()
-	var r := _free_role(team, mine.get("role", OVERLORD), my_id())
+	var r := _free_role(team, mine["role"] if mine.get("team", -1) >= 0 else OVERLORD, my_id())
 	if r < 0 and in_lobby and not in_match:
 		return "%s is full." % Cfg.TEAM_NAMES[team]
 	return pick_seat(team, r)
@@ -1842,7 +1789,6 @@ func pick_seat(team: int, r: int, slot := -1) -> String:
 			_set_seat(LOCAL, team, r, slot)
 			Settings.set_value("team", team)
 			Settings.set_value("role", r)
-			Settings.set_value("slot", _entry(LOCAL)["slot"])
 		else:
 			_set_seat(LOCAL, team, r, slot)
 	return ""
@@ -1856,66 +1802,29 @@ func _set_seat(id: int, team: int, r: int, slot := -1) -> void:
 	for e: Dictionary in lobby:
 		if e["id"] == id and (e["team"] != team or e["role"] != r or slot != -1 and e["slot"] != slot):
 			_put(e, team, r, maxi(0, slot))
-			_drop_swaps(id)
 			_points.erase(id)
 			_send_lobby()
 
 
-## Ask to trade seats with player `other`, or with 0 take the ask back. When
-## every seat is taken this is the only way to move: two players who each ask
-## for the other's seat swap. Returns "" or why not.
-func ask_swap(other: int) -> String:
+## Step back to neutral ground, which frees our seat for anyone else.
+func step_back() -> void:
 	if not (in_lobby or local_lobby) or in_match:
-		return ""
-	if other != 0 and _name_of(other) == "":
-		return "They've left."
+		return
 	if role == Role.CLIENT:
-		net.send(LOCAL, [Msg.SWAP, other])
+		net.send(LOCAL, [Msg.TEAM, -1, GREY, 0])
+	elif local_lobby:
+		remove_player(LOCAL) # (Player 1 isn't playing without a side)
 	else:
-		_ask_swap(LOCAL, other)
-	return ""
+		_step_back(LOCAL)
 
 
-## Host: `id` asks to swap with `other` (0 to take it back); if `other` has
-## already asked for `id`'s seat, they swap now.
-func _ask_swap(id: int, other: int) -> void:
-	if in_match or settled(id) or settled(other):
+func _step_back(id: int) -> void:
+	var e := _entry(id)
+	if in_match or e.is_empty() or e["team"] < 0 or settled(id):
 		return
-	var me: Dictionary = {}
-	var them: Dictionary = {}
-	for e: Dictionary in lobby:
-		if e["id"] == id:
-			me = e
-		elif e["id"] == other:
-			them = e
-	if me.is_empty():
-		return
-	if them.is_empty():
-		if me["wants"] != 0:
-			me["wants"] = 0
-			_send_lobby()
-		return
-	if them["wants"] == id:
-		for k: String in ["team", "role", "slot"]:
-			var was: int = me[k]
-			me[k] = them[k]
-			them[k] = was
-		_drop_swaps(id)
-		_drop_swaps(other)
-		_points.erase(id)
-		_points.erase(other)
-	elif me["wants"] != other:
-		me["wants"] = other
-	else:
-		return
+	_neutral(e)
+	_points.erase(id)
 	_send_lobby()
-
-
-## Forget the asks to swap with `id` and its own, now its seat has changed.
-func _drop_swaps(id: int) -> void:
-	for e: Dictionary in lobby:
-		if e["id"] == id or e["wants"] == id:
-			e["wants"] = 0
 
 
 ## Host: change the team size (greys per team). Returns "" or why not.
@@ -1929,25 +1838,10 @@ func set_team_size(greys: int) -> String:
 	greys_per_team = greys
 	if local_lobby:
 		Settings.set_value("team_size", greys)
+	# Greys the new size has no room for step back to neutral ground.
 	for e: Dictionary in lobby:
-		e["wants"] = 0
-	# Greys over the new size move, newest first: to their own team's Overlord
-	# seat if it's free, else to the other team.
-	for team in 2:
-		for i in range(lobby.size() - 1, -1, -1):
-			if _role_count(team, GREY) <= greys:
-				break
-			var e: Dictionary = lobby[i]
-			if e["team"] != team or e["role"] != GREY:
-				continue
-			if _role_count(team, OVERLORD) == 0:
-				_put(e, team, OVERLORD)
-			else:
-				_put(e, 1 - team, _free_role(1 - team, GREY, e["id"]))
-	# And those left close ranks.
-	for e: Dictionary in lobby:
-		if e["slot"] >= seats_for(e["role"]):
-			_put(e, e["team"], e["role"])
+		if e["team"] >= 0 and e["slot"] >= seats_for(e["role"]):
+			_neutral(e)
 	_send_lobby()
 	return ""
 
@@ -1967,10 +1861,9 @@ func _set_ready(id: int, on: bool) -> void:
 	if in_match:
 		return
 	for e: Dictionary in lobby:
-		if e["id"] == id and e.get("ready", false) != on:
+		if e["id"] == id and e["ready"] != on and (e["team"] >= 0 or not on):
 			e["ready"] = on
 			if settled(id):
-				_drop_swaps(id)
 				_points.erase(id)
 			_send_lobby()
 
@@ -2107,7 +2000,7 @@ func _send_lobby() -> void:
 		return
 	var entries := []
 	for e: Dictionary in lobby:
-		entries.append([e["id"], e["name"], e["team"], e["role"], e["wants"], e.get("ready", false), e["slot"]])
+		entries.append([e["id"], e["name"], e["team"], e["role"], e["slot"], e["ready"]])
 	net.send(0, [Msg.LOBBY, greys_per_team, bot_skill, in_match, entries, maps_to_win])
 
 

@@ -500,7 +500,7 @@ func _run() -> void:
 
 
 func _lobby_tests() -> void:
-	_current = "lobby: joiners are spread over the teams"
+	_current = "lobby: everyone starts on neutral ground, and picks a side"
 	var lh := _game(20, "Host")
 	var la := _game(21, "Ann")
 	var lb := _game(22, "Bo")
@@ -511,10 +511,17 @@ func _lobby_tests() -> void:
 	_check(await _until(func() -> bool: return la.in_lobby, 6.0), "Ann should get in")
 	lb.join(at)
 	_check(await _until(func() -> bool: return lb.in_lobby and la.lobby.size() == 3, 6.0), "Bo should get in, and Ann should see him")
-	_check(_teams(lh) == [0, 1, 0], "teams should alternate as people join (%s)" % [_teams(lh)])
-	_check(_teams(la) == _teams(lh) and _teams(lb) == _teams(lh), "everyone sees the same teams")
-	_check(_roles(lh) == [Main.OVERLORD, Main.OVERLORD, Main.GREY], "each team's first player gets its Overlord, the next a Grey (%s)" % [_roles(lh)])
-	_check(_roles(la) == _roles(lh) and _roles(lb) == _roles(lh), "everyone sees the same roles")
+	_check(_teams(lh) == [-1, -1, -1], "nobody has a side to begin with (%s)" % [_teams(lh)])
+	_check(_teams(la) == _teams(lh) and _teams(lb) == _teams(lh), "as everyone sees")
+	lh.set_ready(true)
+	la.set_ready(true)
+	await _frames(20)
+	_check(_ready_count(lh) == 0 and not lh.in_match, "and nobody can be ready without one")
+	lh.pick_seat(0, Main.OVERLORD)
+	la.pick_team(1)
+	await _until(func() -> bool: return _teams(lb) == [0, 1, -1], 3.0)
+	lb.pick_team(0)
+	_check(await _until(func() -> bool: return _seats(la) == [[0, 0], [1, 0], [0, 1]], 3.0), "picks reach everyone, a team's first taking its saucer (%s)" % [_seats(la)])
 	_report()
 
 	_current = "lobby: players pick teams, a full team says no"
@@ -556,30 +563,23 @@ func _lobby_tests() -> void:
 	_check(lh.lobby.size() == 4, "the room still holds four")
 	_report()
 
-	_current = "lobby: in a full room, players swap seats"
-	var seated := _seats(lh)
-	_check(la.pick_team(0).contains("full") and lb.pick_seat(1, Main.OVERLORD).contains("taken"), "every seat is taken, so no one can just move")
-	la.ask_swap(lb.net.id())
-	_check(await _until(func() -> bool: return _wants(lb, la) == lb.net.id(), 3.0), "Bo sees that Ann asked to swap")
-	_check(_seats(lh) == seated, "and nothing moves until Bo says yes")
-	la.ask_swap(0)
-	_check(await _until(func() -> bool: return _wants(lb, la) == 0, 3.0), "Ann can take her ask back")
-	la.ask_swap(lb.net.id())
-	await _until(func() -> bool: return _wants(lh, la) == lb.net.id(), 3.0)
-	lb.ask_swap(la.net.id())
-	var swapped := [seated[0], seated[2], seated[1], seated[3]]
-	_check(await _until(func() -> bool: return _seats(lc) == swapped, 3.0), "when Bo asks for Ann's seat too, they swap (%s)" % [_seats(lc)])
-	_check(_wants(lh, la) == 0 and _wants(lh, lb) == 0, "and their asks are done with")
-	lh.ask_swap(lc.net.id())
-	lc.ask_swap(lh.net.id())
-	_check(await _until(func() -> bool: return _seats(la) == [swapped[3], swapped[1], swapped[2], swapped[0]], 3.0), "the host swaps too (%s)" % [_seats(la)])
-	lc.ask_swap(lh.net.id())
-	await _until(func() -> bool: return _wants(lh, lc) == lh.net.id(), 3.0)
-	lh.ask_swap(lc.net.id())
-	lb.ask_swap(la.net.id())
-	await _until(func() -> bool: return _wants(lh, lb) == la.net.id(), 3.0)
-	la.ask_swap(lb.net.id())
-	_check(await _until(func() -> bool: return _seats(lc) == seated and _seats(lh) == seated, 3.0), "and everyone swaps back (%s)" % [_seats(lc)])
+	_current = "lobby: stepping back to neutral ground frees a seat"
+	lc.pick_seat(0, Main.GREY)
+	_check(await _until(func() -> bool: return _seats(lh) == [[0, 0], [1, 0], [1, 1], [0, 1]], 3.0), "Cy takes the last seat (%s)" % [_seats(lh)])
+	_check(la.pick_team(0).contains("full") and lb.pick_seat(1, Main.OVERLORD).contains("taken"), "with every seat taken no one can just move")
+	la.set_ready(true)
+	await _until(func() -> bool: return _ready_count(lh) == 1, 3.0)
+	la.step_back()
+	_check(await _until(func() -> bool: return _teams(lb) == [0, -1, 1, 0], 3.0), "Ann steps back (%s)" % [_teams(lb)])
+	_check(_ready_count(lb) == 0, "and isn't ready any more")
+	lb.pick_seat(1, Main.OVERLORD)
+	_check(await _until(func() -> bool: return _seats(la)[2] == [1, 0], 3.0), "so Bo can fly her saucer")
+	la.pick_seat(1, Main.GREY)
+	_check(await _until(func() -> bool: return _seats(lc) == [[0, 0], [1, 1], [1, 0], [0, 1]], 3.0), "and Ann takes his old seat (%s)" % [_seats(lc)])
+	lh.step_back()
+	_check(await _until(func() -> bool: return _teams(lc)[0] == -1, 3.0), "the host can step back too")
+	lh.pick_seat(0, Main.OVERLORD)
+	_check(await _until(func() -> bool: return _teams(lc)[0] == 0, 3.0), "and in again")
 	_report()
 
 	_current = "lobby: the host picks the team size"
@@ -597,12 +597,17 @@ func _lobby_tests() -> void:
 	lh.pick_seat(0, Main.OVERLORD)
 	await _frames(10)
 	_check(lh.set_team_size(1) == "", "4 players fit back in a 2v2")
-	_check(_role_count(lh, 1, Main.GREY) == 1 and _role_count(lh, 0, Main.GREY) == 1 and _role_count(lh, 0, Main.OVERLORD) == 1,
-			"shrinking moves the newest extra Grey to a free seat (%s)" % [_seats(lh)])
+	_check(_role_count(lh, 1, Main.GREY) == 1 and _teams(lh).count(-1) == 1,
+			"shrinking sends a Grey with no seat left to neutral ground (%s)" % [_seats(lh)])
 	_check(await _until(func() -> bool: return _seats(lc) == _seats(lh), 3.0), "and everyone sees where they went")
 	_check(lh.set_team_size(2) == "", "and back to 3v3")
+	for g in [la, lb, lc]:
+		if g.my_entry()["team"] < 0:
+			g.pick_team(0)
 	ld.join(at)
 	_check(await _until(func() -> bool: return ld.in_lobby and lh.lobby.size() == 5, 6.0), "now a fifth fits")
+	ld.pick_team(1)
+	_check(await _until(func() -> bool: return not -1 in _teams(lh), 3.0), "and everyone has a side (%s)" % [_teams(lh)])
 	_check(lh.set_team_size(1).contains("won't fit"), "and the host can't shrink below five players")
 	_check(lh.greys_per_team == 2, "so it stays 3v3")
 	_check(lh.bot_skill == Bot.Skill.NORMAL, "bots start on Normal")
@@ -756,14 +761,6 @@ func _role_count(g: Node, team: int, r: int) -> int:
 		if e["team"] == team and e["role"] == r:
 			n += 1
 	return n
-
-
-## Who `who` has asked to swap seats with, as `g` sees it (0 for no one).
-func _wants(g: Node, who: Node) -> int:
-	for e: Dictionary in g.lobby:
-		if e["id"] == who.net.id():
-			return e["wants"]
-	return -1
 
 
 func _teams(g: Node) -> Array:

@@ -51,6 +51,7 @@ const SHEETS := {
 	"armour2": [Vector2(56, 60), Vector2(28, 58), 1, true],
 	"raygun": [Vector2(30, 16), Vector2(6, 8), 1, true], # and one for NO_TEAM
 	"wreck": [Vector2(96, 48), Vector2(48, 26), 1, true],
+	"neutral": [Vector2(46, 54), Vector2(23, 52), 3, false], # each Grey before it picks a side
 	"grey0_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
 	"grey1_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
 	"grey2_big": [Vector2(46, 54), Vector2(23, 52), 7, true],

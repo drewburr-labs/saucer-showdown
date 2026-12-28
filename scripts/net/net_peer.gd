@@ -8,8 +8,7 @@ extends RefCounted
 ##
 ## Protocol (first element is the Msg):
 ##   client -> host  HELLO   protocol, version, sim fingerprint, player name
-##                   TEAM    team, role, slot       (lobby: wants this seat; role is Main.OVERLORD or GREY, slot which Grey or -1 for any)
-##                   SWAP    peer id                (lobby: wants to trade seats with them; 0 takes it back)
+##                   TEAM    team, role, slot       (lobby: wants this seat; role is Main.OVERLORD or GREY, slot which Grey or -1 for any; team -1 steps back to neutral ground)
 ##                   NAME    player name            (lobby: renamed)
 ##                   READY   ready                  (lobby: ready to start, or not any more)
 ##                   INPUT   epoch, tick, local input packet (LocalInput.packet())
@@ -20,7 +19,7 @@ extends RefCounted
 ##                   RESYNC                         (my link to the relay broke and came back: some
 ##                                                   messages may be lost, so send me everything again)
 ##   host -> client  REJECT  reason
-##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready, slot], ...], maps to win   (who's in the room; wants: who they asked to swap with, or 0)
+##                   LOBBY   greys, bot skill, in match, [[peer id, name, team or -1, role, slot, ready], ...], maps to win   (who's in the room)
 ##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused, maps to win, results so far
 ##                   FRAME   epoch, tick, InputFrame   (confirmed: everyone's real input)
 ##                   SEATS   [[unit id, label, peer id, device], ...]
@@ -37,16 +36,17 @@ extends RefCounted
 ## PROTOCOL 11 added the shield button to INPUT and FRAME.
 ## PROTOCOL 12 dropped the choice between two objectives from LOBBY and START.
 ## PROTOCOL 13 added which Grey each player is to TEAM and LOBBY.
+## PROTOCOL 14 added neutral ground, where everyone starts, in place of SWAP.
 
 const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 13
+const PROTOCOL := 14
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 
-enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, SWAP, READY, VOTE, VOTES, RESYNC }
+enum Msg { HELLO, REJECT, START, FRAME, INPUT, SEATS, NEXT, SUM, PAUSE, SYNC, PING, PONG, LOBBY, TEAM, NAME, READY, VOTE, VOTES, RESYNC }
 
 var is_host := false
 ## Testing aid: hold every outgoing packet this long before sending it.

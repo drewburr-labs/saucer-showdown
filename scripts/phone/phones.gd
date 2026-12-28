@@ -4,8 +4,8 @@ extends RefCounted
 ## keeps track of which phone is which player, passes on what they press as
 ## input packets, and tells every phone what to show.
 ##
-## A phone says (JSON): hello {token, name, device}, name {name}, seat {team, role},
-## swap {id}, answer {id, yes} (to one who asked to swap), ready {on},
+## A phone says (JSON): hello {token, name, device}, name {name}, seat {team, role,
+## slot} (team -1 steps back to neutral ground), ready {on},
 ## pause {on}, next, vote {again}, leave. And while it's
 ## open, at least every half second, 3 bytes: stick x and y (signed, -127 to
 ## 127) and InputFrame's buttons. It hears one thing: its whole state as JSON,
@@ -203,18 +203,13 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 			var team := _int(m.get("team"))
 			var role := _int(m.get("role"))
 			var slot := _int(m.get("slot"))
-			if team in [0, 1] and role in [game.OVERLORD, game.GREY] and slot >= 0:
+			if team == -1 and m.get("team") is float and not game.in_match: # (_int() says -1 for nonsense too)
+				game._step_back(id)
+			elif team in [0, 1] and role in [game.OVERLORD, game.GREY] and slot >= 0:
 				if not game.in_match:
 					game._set_seat(id, team, role, slot)
 				elif not game.humans.has(game.seat_key(id)):
 					game.sit_phone(id, team, role, slot)
-		"swap":
-			var other := _int(m.get("id"))
-			if other == 0 or (other != id and _swaps(other)):
-				game._ask_swap(id, other)
-		"answer":
-			if m.get("yes") is bool and not game.in_match:
-				game.answer_swap(id, _int(m.get("id")), m["yes"])
 		"ready":
 			if m.get("on") is bool:
 				game._set_ready(id, m["on"])
@@ -233,12 +228,6 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 			server.drop(client)
 			_forget(c["slot"])
 			game._say("%s left." % name)
-
-
-## Whether player `id` can be asked to swap seats: anyone but a player who's
-## ready or a phone that has dropped out.
-func _swaps(id: int) -> bool:
-	return not game._entry(id).is_empty() and game.here(id) and not game.settled(id)
 
 
 ## JSON's numbers are all floats. -1 if it isn't one.
@@ -292,7 +281,6 @@ func _lost(client: int) -> void:
 	_still(s)
 	var id := id_of(c["slot"])
 	game._entry(id)["ready"] = false
-	game._drop_swaps(id) # nobody's there to answer
 	game.unsit(id)
 
 
@@ -332,7 +320,7 @@ func _shared_state() -> Dictionary:
 	var players := []
 	for e: Dictionary in game.lobby:
 		players.append({"id": e["id"], "name": e["name"], "team": e["team"], "role": e["role"], "slot": e["slot"],
-				"ready": e["ready"], "wants": e["wants"], "here": game.here(e["id"]), "swaps": _swaps(e["id"])})
+				"ready": e["ready"], "here": game.here(e["id"])})
 	var out := {
 		"build": server.build, "phase": "lobby", "teams": Cfg.TEAM_NAMES, "greys": game.greys_per_team,
 		"players": players,
@@ -356,7 +344,6 @@ func _state(shared: Dictionary, id: int) -> Dictionary:
 	var out := shared.duplicate()
 	out["me"] = id
 	if not game.in_match:
-		out["asker"] = game.asker(id)
 		return out
 	var key: String = game.seat_key(id)
 	out["kind"] = ""

@@ -119,7 +119,7 @@ func snapshot() -> Dictionary:
 	var role: int = Settings.value("role")
 	if online:
 		var me: Dictionary = game.my_entry()
-		team = me.get("team", 0)
+		team = maxi(0, me.get("team", 0)) # (-1 before picking a side)
 		role = me.get("role", role)
 	if game.in_match and _match_start == 0:
 		_match_start = int(Time.get_unix_time_from_system())

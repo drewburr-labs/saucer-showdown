@@ -34,8 +34,12 @@ func _initialize() -> void:
 			m.add_player(205)
 			m.add_player(203)
 			m.add_player(201)
+			m.pick_seat(0, 1, 0)
+			for t in [[101, 1, 0, 0], [102, 0, 1, 2], [205, 1, 1, 1], [203, 0, 0, 0]]:
+				m._set_seat(t[0], t[1], t[2], t[3])
+			m._points[201] = [1, 1, 0, 2]
 			for e in m.lobby.slice(1):
-				e["ready"] = e["id"] in [101, 203]], # (keyboards never are)
+				e["ready"] = e["id"] in [102, 203]], # (keyboards never are)
 		["online", func() -> void:
 			m.get("_input").Pads.fake = {}
 			m.close_local()
@@ -54,15 +58,22 @@ func _initialize() -> void:
 			m.room_code = "KX4PZ"
 			m.greys_per_team = 2
 			for e in [[11, "Sam", 1, 0, 0, true, 0], [12, "Priya", 0, 1, 0, false, 1], [13, "Jo", 1, 1, 0, true, 0]]:
-				m.lobby.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5], "slot": e[6]})],
+				m.lobby.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "ready": e[5], "slot": e[6]})],
+		["lobby_start", func() -> void:
+			for e in m.lobby:
+				m._neutral(e)],
 		["lobby_steam", func() -> void: m.steam.on = true], # as if Steam were running
 		["match_settings", func() -> void: m._menu.show_page("match")],
 		["lobby_full", func() -> void:
 			m._menu.show_page("lobby")
 			m.steam.on = false
 			for e in [[14, "Marcus", 1, 1, m.LOCAL, false, 1], [15, "Lee", 0, 1, 0, true, 0]]:
-				m.lobby.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "wants": e[4], "ready": e[5], "slot": e[6]})
-			m.lobby[0]["ready"] = true],
+				m.lobby.append({"id": e[0], "name": e[1], "team": e[2], "role": e[3], "ready": e[5], "slot": e[6]})
+			m._put(m.lobby[0], 0, 0)
+			m._put(m.lobby[1], 1, 0)
+			m._put(m.lobby[2], 0, 1, 1)
+			m.lobby[0]["ready"] = true
+			m.lobby[1]["ready"] = true],
 		["match", func() -> void:
 			m.lobby.resize(1)
 			m.start_match()
