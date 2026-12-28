@@ -94,7 +94,9 @@ func _worker() -> void:
 		return
 	if u.carrying != null:
 		var dest: Vector2 = sim.map.silo_point[u.team]
-		if plan == "warrior":
+		if u.carrying.probed_by >= 0:
+			pass # too good to spend on anything else
+		elif plan == "warrior":
 			var s := _nearest_station()
 			if s >= 0:
 				dest = sim.map.stations[s]
@@ -214,13 +216,14 @@ func _pick_enemy():
 	return best
 
 
+## The cow to go for: the nearest, but one worth more is worth a longer walk.
 func _nearest_cow():
 	var best = null
 	var best_d := INF
 	for c: E.Cow in sim.cows:
 		if c.state != E.CowState.LOOSE:
 			continue
-		var d := u.pos.distance_to(c.pos)
+		var d: float = u.pos.distance_to(c.pos) / sim.cow_value(c, u.team)
 		if d < best_d:
 			best_d = d
 			best = c
@@ -388,7 +391,7 @@ func _haul() -> Vector2:
 		return Vector2.ZERO # picked up a teammate by accident: let go
 	u.in_beam = true
 	var hang := Vector2(0.0, Cfg.BEAM_HANG)
-	if via_station >= 0 and not t.probed and sim.station_ready(via_station, u.team, STATION_WAIT):
+	if via_station >= 0 and sim.station_ready(via_station, u.team, STATION_WAIT):
 		return _fly(sim.map.stations[via_station] - hang)
 	var zone: Rect2 = sim.map.silo_zone[u.team]
 	return _fly(zone.get_center() - hang)
@@ -403,7 +406,7 @@ func _task_ok() -> bool:
 		"haul":
 			if u.beam_target != null:
 				return true
-			return task_cow != null and task_cow.state == E.CowState.LOOSE and sim.cows.has(task_cow)
+			return task_cow != null and task_cow.state == E.CowState.LOOSE and task_cow.probed_by < 0 and sim.cows.has(task_cow)
 	return false
 
 
@@ -419,7 +422,7 @@ func _pick_task() -> void:
 		elif e.warrior:
 			options.append(["hunt", 3.0, e])
 		elif e.carrying != null:
-			options.append(["hunt", 2.0, e])
+			options.append(["hunt", 2.0 * sim.cow_value(e.carrying, e.team), e])
 	var st := -1
 	var st_d := INF
 	var rival: E.Unit = sim.overlord(1 - u.team)
@@ -435,7 +438,7 @@ func _pick_task() -> void:
 	var cow = null
 	var cow_d := INF
 	for c: E.Cow in sim.cows:
-		if c.state == E.CowState.LOOSE and u.pos.distance_to(c.pos) < cow_d:
+		if c.state == E.CowState.LOOSE and c.probed_by < 0 and u.pos.distance_to(c.pos) < cow_d:
 			cow_d = u.pos.distance_to(c.pos)
 			cow = c
 	if cow != null:

@@ -65,7 +65,8 @@ const COW_START := 3
 const COW_MAX_PASTURE := 5
 const COW_MAX_TOTAL := 12
 const COW_WANDER := 22.0
-const PROBED_VALUE := 2
+const PROBED_VALUE := 2 # in the silo of the team that probed it
+const STOLEN_VALUE := 3 # and in the other team's
 
 # Gates
 const GATE_RADIUS := 22.0

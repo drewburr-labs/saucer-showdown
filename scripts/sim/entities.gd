@@ -67,7 +67,7 @@ class Cow extends RefCounted:
 	var half := Vector2.ZERO
 	var state := 0 # CowState
 	var holder = null # Unit carrying or beaming it
-	var probed := false
+	var probed_by := -1 # the team whose Overlord probed it; only Greys can carry it from then on
 	var grounded := false
 	var on_plat := -1
 	var wander_t := 0.0

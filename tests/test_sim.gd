@@ -48,6 +48,7 @@ func _init() -> void:
 	_run("wormhole gives a speed boost", _test_wormhole)
 	_run("overlord beams a cow into the silo", _test_beam_deposit)
 	_run("probed cow is worth two", _test_probed_cow)
+	_run("a stolen probed cow is worth three", _test_stolen_cow)
 	_run("cow heist out of the beam", _test_heist)
 	_run("overlord beams a teammate", _test_beam_teammate)
 	_run("worker bot banks a cow on its own", _test_bot_runs_cow)
@@ -695,7 +696,7 @@ func _test_station_recharge() -> void:
 	o.beam_target = c
 	o.in_beam = true
 	_steps(sim, 10)
-	_check(not c.probed, "a used station doesn't probe")
+	_check(c.probed_by < 0, "a used station doesn't probe")
 	o.in_beam = false
 	sim.step()
 	o.pos = sim.spawn_point(o)
@@ -785,11 +786,39 @@ func _test_probed_cow() -> void:
 	_steps(sim, 30)
 	_fly_to(sim, o, sim.map.stations[0] - Vector2(0, Cfg.BEAM_HANG), 900)
 	_steps(sim, 10)
-	_check(c.probed, "cow beamed through a station should be probed")
+	_check(c.probed_by == 0, "cow beamed through a station should be probed")
 	_check(sim.station_cd[0] > 0.0, "probing uses the station up")
-	_fly_to(sim, o, sim.map.silo_zone[0].get_center() - Vector2(0, Cfg.BEAM_HANG), 900)
-	_steps(sim, 10)
+	_check(o.beam_target == null and c.state == E.CowState.LOOSE, "the beam drops it, and can't lift it again")
+	o.in_beam = false
+	_steps(sim, 60)
+	_check(c.grounded and absf(c.pos.y + c.half.y - MapData.T4) < 1.0, "it lands on the station's plank")
+	o.pos = sim.spawn_point(o)
+	# A Grey can carry it, and a station won't take it for a warrior.
+	var g := sim.unit_at(0, 1)
+	g.pos = Vector2(sim.map.stations[1].x, MapData.T4 - g.half.y)
+	c.pos = g.pos
+	_press_use(sim, g)
+	_check(g.carrying == c, "a grey picks it up")
+	_steps(sim, 60)
+	_check(g.carrying == c and not g.warrior, "a station leaves a probed cow alone")
+	g.pos = sim.map.silo_point[0]
+	_steps(sim, 3)
 	_check(sim.silo[0] == Cfg.PROBED_VALUE, "probed cow should bank for 2, silo has %d" % sim.silo[0])
+
+
+func _test_stolen_cow() -> void:
+	var sim := _sim(1, 1)
+	sim.cows.clear()
+	var thief := sim.unit_at(1, 1)
+	thief.pos = Vector2(sim.map.stations[0].x, MapData.T4 - thief.half.y)
+	var c := _give_cow(sim, thief)
+	c.probed_by = 0
+	var copy := _sim(9, 1)
+	copy.load_state(sim.save_state())
+	_check(copy.cows[0].probed_by == 0, "a snapshot keeps who probed it")
+	thief.pos = sim.map.silo_point[1]
+	_steps(sim, 3)
+	_check(sim.silo == [0, Cfg.STOLEN_VALUE], "a stolen probed cow should bank for 3, silos have %s" % [sim.silo])
 
 
 func _test_heist() -> void:

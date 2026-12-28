@@ -14,7 +14,7 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 7
+const STATE_VERSION := 8
 
 enum Win { NONE, MILITARY, ECONOMIC, BULL }
 const WIN_NAMES := ["", "Military", "Economic", "Bull"]
@@ -261,7 +261,7 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 	if u.speedy:
 		speed *= Cfg.SPEED_BOOST
 	if u.carrying != null:
-		speed *= Cfg.PROBED_SLOW if u.carrying.probed else Cfg.CARRY_SLOW
+		speed *= Cfg.PROBED_SLOW if u.carrying.probed_by >= 0 else Cfg.CARRY_SLOW
 	var mx := clampf(u.in_move.x, -1.0, 1.0)
 	u.vel.x = move_toward(u.vel.x, mx * speed, Cfg.GREY_ACCEL * dt)
 	if absf(mx) > 0.2:
@@ -409,12 +409,19 @@ func _step_beams(dt: float) -> void:
 		if not (t is E.Cow):
 			continue
 		var cow: E.Cow = t
-		if not cow.probed:
-			for i in map.stations.size():
-				if station_ready(i, u.team) and cow.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS:
-					cow.probed = true
-					station_cd[i] = Cfg.STATION_RECHARGE
-					events.append({"type": "probed", "pos": cow.pos, "team": u.team})
+		for i in map.stations.size():
+			if station_ready(i, u.team) and cow.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS:
+				cow.probed_by = u.team
+				# Over the middle of the pad, even if it came from under the plank.
+				var from := cow.pos
+				cow.pos = Vector2(map.stations[i].x, minf(cow.pos.y, map.stations[i].y))
+				station_cd[i] = Cfg.STATION_RECHARGE
+				events.append({"type": "probed", "pos": cow.pos, "team": u.team, "id": cow.id, "from": from})
+				break
+		if cow.probed_by >= 0: # the beam can't hold it any more: it drops onto the station
+			_release_beam(u)
+			cow.vel = Vector2.ZERO
+			continue
 		if map.silo_zone[u.team].has_point(cow.pos):
 			_deposit(cow, u.team)
 
@@ -423,7 +430,7 @@ func _grab_beam_target(u: E.Unit) -> void:
 	var best = null
 	var best_d := INF
 	for c: E.Cow in cows:
-		if c.state == E.CowState.LOOSE and _in_beam(u, c.pos, c.half) and u.pos.distance_to(c.pos) < best_d:
+		if c.state == E.CowState.LOOSE and c.probed_by < 0 and _in_beam(u, c.pos, c.half) and u.pos.distance_to(c.pos) < best_d:
 			best_d = u.pos.distance_to(c.pos)
 			best = c
 	if best != null:
@@ -650,8 +657,15 @@ func _remove_cow(c: E.Cow) -> void:
 	cows.erase(c)
 
 
+## What a cow is worth in `team`'s silo.
+func cow_value(c: E.Cow, team: int) -> int:
+	if c.probed_by < 0:
+		return 1
+	return Cfg.PROBED_VALUE if c.probed_by == team else Cfg.STOLEN_VALUE
+
+
 func _deposit(c: E.Cow, team: int) -> void:
-	var value := Cfg.PROBED_VALUE if c.probed else 1
+	var value := cow_value(c, team)
 	silo[team] += value
 	events.append({"type": "deposit", "pos": c.pos, "team": team, "value": value})
 	_remove_cow(c)
@@ -685,7 +699,7 @@ func _step_gates(dt: float) -> void:
 			continue
 		var station := -1
 		for i in map.stations.size():
-			if station_ready(i, u.team) and u.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS + 6.0:
+			if u.carrying.probed_by < 0 and station_ready(i, u.team) and u.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS + 6.0:
 				station = i
 		var wormhole := false
 		if not u.speedy:
@@ -833,7 +847,7 @@ func save_state() -> PackedByteArray:
 				u.guard_t, u.guard_cd, u.in_shield, u.prev_shield, u.upgrade_t, u.upgrade_at])
 	var cs := []
 	for c: E.Cow in cows:
-		cs.append([c.id, c.pos, c.vel, c.state, _ref(live, c.holder), c.probed,
+		cs.append([c.id, c.pos, c.vel, c.state, _ref(live, c.holder), c.probed_by,
 				c.grounded, c.on_plat, c.wander_t])
 	var bs := []
 	for b: E.Bolt in bolts:
@@ -950,7 +964,7 @@ func _restore(rows: Array, old: Dictionary, live: Dictionary, cls) -> Array:
 		out.append(o)
 		if cls == E.Cow:
 			o.half = Cfg.COW_HALF
-			o.pos = a[1]; o.vel = a[2]; o.state = a[3]; o.probed = a[5]
+			o.pos = a[1]; o.vel = a[2]; o.state = a[3]; o.probed_by = a[5]
 			o.grounded = a[6]; o.on_plat = a[7]; o.wander_t = a[8]
 		elif cls == E.Bolt:
 			o.pos = a[1]; o.vel = a[2]; o.team = a[3]; o.from_kind = a[4]; o.life = a[5]
