@@ -35,6 +35,7 @@ const DEFAULTS := {
 	"team_size": 2, # greys per team in local games: 1 is 2v2, 2 3v3, 3 4v4
 	"team": 0, # Player 1's team in local games
 	"role": 0, # what Player 1 plays in local games: 0 the Overlord, 1 a Grey (Main.OVERLORD / GREY)
+	"slot": 0, # and which of the team's Greys, 0 to 2
 	"bot_skill": 1, # how well bots play in games we start: Bot.Skill (0 Easy, 1 Normal, 2 Hard)
 	"maps_to_win": 2, # map wins that take a match we start: 1 a single map, 2 best of 3, 3 best of 5
 }

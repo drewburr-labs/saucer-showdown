@@ -333,7 +333,7 @@ func _run() -> void:
 	g.room_code = ""
 	await _frames(2)
 	var seat: Button = _first_seat(1)
-	_check(seat != null and seat.text.begins_with("Overlord"), "Kepler's open Overlord seat is a button")
+	_check(seat != null and seat.get_meta("seat") == [1, g.OVERLORD, 0, 0], "Kepler's open Overlord seat is a button")
 	seat.grab_focus()
 	await _pad(JOY_BUTTON_A)
 	await _frames(2)
@@ -385,7 +385,7 @@ func _first_seat(team: int) -> Button:
 
 ## The open seats' buttons on a local team.
 func _open_seats(team: int) -> Array:
-	return m._local_lists[team].get_children().filter(func(c: Node) -> bool: return c is Button and c.text.contains("open"))
+	return m._local_lists[team].get_children().filter(func(c: Node) -> bool: return c.get_meta("seat")[2] == 0)
 
 
 ## The row of the player called `name` on a local team.
@@ -562,7 +562,7 @@ func _eight_players() -> void:
 	_reachable("local", "with a gamepad in")
 	var was := m.get_viewport().gui_get_focus_owner()
 	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
-	_check(g.point_of(id) == [1, g.GREY, 0] and g._entry(id)["role"] == g.OVERLORD, "its stick down points at a Grey, and moves nobody")
+	_check(g.point_of(id) == [1, g.GREY, 0, 0] and g._entry(id)["role"] == g.OVERLORD, "its stick down points at a Grey, and moves nobody")
 	await _press_on(5, JOY_BUTTON_B)
 	_check(g.point_of(id) == [] and g.lobby.size() == 2, "B brings the marker home, and doesn't leave")
 	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
@@ -572,7 +572,7 @@ func _eight_players() -> void:
 	await _press_on(5, JOY_BUTTON_A)
 	_check(g._entry(id)["team"] == 0, "left and A changes team")
 	await _flick(5, JOY_AXIS_LEFT_Y, -1.0)
-	_check(g.point_of(id) == [0, g.OVERLORD, g.LOCAL] and g._entry(id)["wants"] == 0, "up points at Player 1's saucer, and asks nothing yet")
+	_check(g.point_of(id) == [0, g.OVERLORD, g.LOCAL, 0] and g._entry(id)["wants"] == 0, "up points at Player 1's saucer, and asks nothing yet")
 	await _flick(5, JOY_AXIS_LEFT_Y, 1.0)
 	_check(g.point_of(id) == [], "down again is home")
 	_check(m.get_viewport().gui_get_focus_owner() == was, "and none of it moves Player 1's focus")
@@ -700,7 +700,7 @@ func _swaps() -> void:
 	var bid := _pad_id(boss)
 	var gid := _pad_id(grey)
 	await _flick(grey, JOY_AXIS_LEFT_Y, -1.0)
-	_check(g.point_of(gid) == [team, g.OVERLORD, bid] and g._entry(gid)["wants"] == 0, "a Grey's stick up points at the Overlord")
+	_check(g.point_of(gid) == [team, g.OVERLORD, bid, 0] and g._entry(gid)["wants"] == 0, "a Grey's stick up points at the Overlord")
 	await _press_on(grey, a.call(grey))
 	_check(g._entry(gid)["wants"] == bid and g.asker(bid) == gid, "A asks to swap")
 	_reachable("local", "with a swap asked for")
@@ -726,12 +726,14 @@ func _swaps() -> void:
 	_check(g._entry(gid)["role"] == g.OVERLORD and g._entry(bid)["role"] == g.GREY, "A swaps them")
 	_check(not g._entry(bid)["ready"] and g.point_of(gid) == [] and g.lobby.all(func(e: Dictionary) -> bool: return e["wants"] == 0), "and nobody is left asking, pointing or ready")
 
-	# A teammate who's a Grey too has nothing to trade.
+	# Greys on a team can trade too, for the one they'd like to be.
 	await _settle()
-	var other := 1 if g.seats_of(team).find([team, g.GREY, bid]) < 3 else -1
-	await _flick(boss, JOY_AXIS_LEFT_Y, other)
+	var slot: int = g._entry(bid)["slot"]
+	await _flick(boss, JOY_AXIS_LEFT_X, 1.0 if (slot == 0) == (team == 0) else -1.0)
+	var at: Array = g.point_of(bid)
+	_check(at.size() == 4 and at[0] == team and at[1] == g.GREY and absi(at[3] - slot) == 1, "sideways points at the next Grey along (%s)" % [at])
 	await _press_on(boss, a.call(boss))
-	_check(not g.point_of(bid).is_empty() and g._entry(bid)["wants"] == 0, "a Grey can't ask another on their team")
+	_check(g._entry(bid)["wants"] == at[2], "and a Grey can ask a teammate to swap")
 	await _press_on(boss, b.call(boss))
 
 	# Player 1 asks with their row's button, and a pad answers.

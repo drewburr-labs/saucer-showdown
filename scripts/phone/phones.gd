@@ -202,11 +202,12 @@ func _heard(client: int, c: Dictionary, m: Dictionary) -> void:
 		"seat":
 			var team := _int(m.get("team"))
 			var role := _int(m.get("role"))
-			if team in [0, 1] and role in [game.OVERLORD, game.GREY]:
+			var slot := _int(m.get("slot"))
+			if team in [0, 1] and role in [game.OVERLORD, game.GREY] and slot >= 0:
 				if not game.in_match:
-					game._set_seat(id, team, role)
+					game._set_seat(id, team, role, slot)
 				elif not game.humans.has(game.seat_key(id)):
-					game.sit_phone(id, team, role)
+					game.sit_phone(id, team, role, slot)
 		"swap":
 			var other := _int(m.get("id"))
 			if other == 0 or (other != id and _swaps(other)):
@@ -262,7 +263,7 @@ func _hello(client: int, c: Dictionary, token: String, name: String, device: Str
 			c["slot"] = i
 			var e: Dictionary = game._entry(id_of(i))
 			if game.in_match and not game.humans.has(game.seat_key(id_of(i))) and e["team"] >= 0:
-				game.sit_phone(id_of(i), e["team"], e["role"], true)
+				game.sit_phone(id_of(i), e["team"], e["role"], e["slot"], true)
 				game._say("%s is back." % e["name"])
 			return
 	if not game.make_room() or not _slots.has(null):
@@ -330,7 +331,7 @@ func tell() -> void:
 func _shared_state() -> Dictionary:
 	var players := []
 	for e: Dictionary in game.lobby:
-		players.append({"id": e["id"], "name": e["name"], "team": e["team"], "role": e["role"],
+		players.append({"id": e["id"], "name": e["name"], "team": e["team"], "role": e["role"], "slot": e["slot"],
 				"ready": e["ready"], "wants": e["wants"], "here": game.here(e["id"]), "swaps": _swaps(e["id"])})
 	var out := {
 		"build": server.build, "phase": "lobby", "teams": Cfg.TEAM_NAMES, "greys": game.greys_per_team,

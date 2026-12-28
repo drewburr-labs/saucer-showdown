@@ -69,9 +69,11 @@ func _load_files() -> void:
 	for f: Array in [["/title.ttf", "LilitaOne-Regular"], ["/body.ttf", "Fredoka-Variable"]]:
 		var font: FontFile = load("res://assets/fonts/%s.ttf" % f[1])
 		_files[f[0]] = ["font/ttf", font.data]
-	for s: String in ["saucer", "grey", "raygun"]:
-		for team in 2:
-			_files["/%s%d.svg" % [s, team]] = ["image/svg+xml", Art.svg(s, team).to_utf8_buffer()]
+	for team in 2:
+		_files["/raygun%d.svg" % team] = ["image/svg+xml", Art.svg("raygun", team).to_utf8_buffer()]
+		for s: String in ["saucer", "grey0", "grey1", "grey2"]:
+			var name := "/%s%d.png" % [s, team]
+			_files[name] = ["image/png", FileAccess.get_file_as_bytes("res://assets/phone" + name)]
 
 
 ## What has happened since the last poll:

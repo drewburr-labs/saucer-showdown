@@ -588,6 +588,14 @@ func _lobby_tests() -> void:
 	_check(await _until(func() -> bool: return la.greys_per_team == 2 and lc.greys_per_team == 2, 3.0), "everyone sees 3v3")
 	lc.pick_seat(1, Main.GREY)
 	_check(await _until(func() -> bool: return _role_count(lh, 1, Main.GREY) == 2, 3.0), "3v3 has two Grey seats a team")
+	var slots := func(g: Node) -> Array: return g.lobby.map(func(e: Dictionary) -> int: return e["slot"])
+	_check(_distinct_seats(lh), "each Grey is one of its own (%s)" % [slots.call(lh)])
+	var cy_slot: int = lc.my_entry()["slot"]
+	_check(lc.pick_seat(1, Main.GREY, 1 - cy_slot).contains("taken"), "Cy can't be the Grey someone else is")
+	lh.pick_seat(0, Main.GREY, 1)
+	_check(await _until(func() -> bool: return slots.call(lc)[0] == 1 and slots.call(la)[0] == 1, 3.0), "the host picks the second Grey and everyone sees it (%s)" % [slots.call(lc)])
+	lh.pick_seat(0, Main.OVERLORD)
+	await _frames(10)
 	_check(lh.set_team_size(1) == "", "4 players fit back in a 2v2")
 	_check(_role_count(lh, 1, Main.GREY) == 1 and _role_count(lh, 0, Main.GREY) == 1 and _role_count(lh, 0, Main.OVERLORD) == 1,
 			"shrinking moves the newest extra Grey to a free seat (%s)" % [_seats(lh)])
@@ -641,9 +649,9 @@ func _lobby_tests() -> void:
 	for e: Dictionary in lh.lobby:
 		var key := "%d:kb1" % e["id"]
 		if not lh.humans.has(key) or lh.humans[key]["team"] != e["team"] \
-				or (lh.humans[key]["idx"] == 0) != (e["role"] == Main.OVERLORD):
+				or lh.humans[key]["idx"] != Main.unit_idx(e):
 			teams_ok = false
-	_check(teams_ok, "everyone plays the team and role they picked")
+	_check(teams_ok, "everyone plays the seat they picked")
 	await _settle()
 	_check(la._menu.page() == "", "the lobby gets out of the way")
 	var before: Array = _teams(lh)
@@ -733,6 +741,13 @@ func _seats(g: Node) -> Array:
 	for e: Dictionary in g.lobby:
 		out.append([e["team"], e["role"]])
 	return out
+
+
+func _distinct_seats(g: Node) -> bool:
+	var seen := {}
+	for e: Dictionary in g.lobby:
+		seen[[e["team"], e["role"], e["slot"]]] = true
+	return seen.size() == g.lobby.size()
 
 
 func _role_count(g: Node, team: int, r: int) -> int:

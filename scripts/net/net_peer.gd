@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Protocol (first element is the Msg):
 ##   client -> host  HELLO   protocol, version, sim fingerprint, player name
-##                   TEAM    team, role             (lobby: wants this seat; role is Main.OVERLORD or GREY)
+##                   TEAM    team, role, slot       (lobby: wants this seat; role is Main.OVERLORD or GREY, slot which Grey or -1 for any)
 ##                   SWAP    peer id                (lobby: wants to trade seats with them; 0 takes it back)
 ##                   NAME    player name            (lobby: renamed)
 ##                   READY   ready                  (lobby: ready to start, or not any more)
@@ -20,7 +20,7 @@ extends RefCounted
 ##                   RESYNC                         (my link to the relay broke and came back: some
 ##                                                   messages may be lost, so send me everything again)
 ##   host -> client  REJECT  reason
-##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready], ...], maps to win   (who's in the room; wants: who they asked to swap with, or 0)
+##                   LOBBY   greys, bot skill, in match, [[peer id, name, team, role, wants, ready, slot], ...], maps to win   (who's in the room; wants: who they asked to swap with, or 0)
 ##                   START   epoch, seed, greys, bot skill, wins0, wins1, match winner, snapshot, paused, maps to win, results so far
 ##                   FRAME   epoch, tick, InputFrame   (confirmed: everyone's real input)
 ##                   SEATS   [[unit id, label, peer id, device], ...]
@@ -36,12 +36,13 @@ extends RefCounted
 ## PROTOCOL 10 made room for eight gamepads in the local input packet.
 ## PROTOCOL 11 added the shield button to INPUT and FRAME.
 ## PROTOCOL 12 dropped the choice between two objectives from LOBBY and START.
+## PROTOCOL 13 added which Grey each player is to TEAM and LOBBY.
 
 const Sim = preload("res://scripts/sim/sim.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
 const PORT := 24680
-const PROTOCOL := 12
+const PROTOCOL := 13
 const MAX_CLIENTS := 7
 const HOST_ID := 1
 

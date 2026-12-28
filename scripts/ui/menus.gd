@@ -15,6 +15,7 @@ const UI = preload("res://scripts/ui/ui_kit.gd")
 const SettingsPage = preload("res://scripts/ui/settings_page.gd")
 const HowToPlay = preload("res://scripts/ui/how_to_play.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
+const Lineup = preload("res://scripts/ui/lineup.gd")
 const PadKeyboard = preload("res://scripts/ui/pad_keyboard.gd")
 const Qr = preload("res://scripts/phone/qr.gd")
 
@@ -35,8 +36,6 @@ const SKILL_BLURBS := [
 	"Normal bots play the game as it was balanced.",
 	"Hard bots aim true, open fire from further off and rethink their plans sooner.",
 ]
-## Each role's sprite, for the role buttons and the lobby's seats.
-const ROLE_SPRITES := ["saucer", "grey"]
 
 var game # Main
 
@@ -64,7 +63,7 @@ var _phones_on: Control # or the code to scan
 var _phones_btn: Button
 var _phones_stop: Button
 var _local_heads: Array[Label] = []
-var _local_lists: Array[VBoxContainer] = []
+var _local_lists: Array[Container] = []
 var _local_summary: Label
 var _local_note: Label
 var _local_ready: Label
@@ -88,7 +87,7 @@ var _match_btn: Button # the host's way into match settings
 var _match_skill_blurb: Label
 var _match_length_blurb: Label
 var _team_heads: Array[Label] = []
-var _team_lists: Array[VBoxContainer] = []
+var _team_lists: Array[Container] = []
 var _lobby_name: LineEdit
 var _count: Label
 var _room_note: Label
@@ -97,8 +96,6 @@ var _lobby_p2: Button
 var _waiting: Label
 var _lobby_sig := ""
 
-const SEAT_H := 38 # a lobby seat row's height
-const ASKED_H := 64 # and with someone asking for the seat, in a local game
 const READY_GREEN := Color("7dff9a")
 
 var _pause_note: Label
@@ -571,7 +568,7 @@ func _length_row() -> HBoxContainer:
 ## The local lobby: everyone's seats, with the code phones join by beside them.
 ## Player 1 works this page; the rest pick seats on their own devices.
 func _build_local() -> void:
-	var box := _add_page("local", 1080)
+	var box := _add_page("local", 1180)
 	var top := UI.row(24)
 	box.add_child(top)
 	var title := UI.title("PLAY LOCAL")
@@ -587,7 +584,7 @@ func _build_local() -> void:
 	var middle := UI.row(20)
 	box.add_child(middle)
 	var side := UI.column(0)
-	side.custom_minimum_size = Vector2(230, 330)
+	side.custom_minimum_size = Vector2(212, 330)
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	middle.add_child(side)
 	var off := UI.column(10)
@@ -712,11 +709,9 @@ func _refresh_local() -> void:
 		for child in list.get_children():
 			list.remove_child(child)
 			child.queue_free()
-		var pointed := [] # open seats of a kind are all one to a marker: only the first shows it
 		for at_seat: Array in game.seats_of(team):
-			var by := [] if at_seat in pointed else _pointers(at_seat)
-			pointed.append(at_seat)
-			list.add_child(_open_seat(team, at_seat[1], by) if at_seat[2] == 0 else _local_row(game._entry(at_seat[2]), by))
+			var by := _pointers(at_seat)
+			list.add_child(_open_seat(at_seat, by) if at_seat[2] == 0 else _local_seat(at_seat, by))
 	_link_local()
 	if at.x >= 0:
 		_nearest_seat(at).grab_focus()
@@ -766,7 +761,7 @@ func _pointers(at: Array) -> Array:
 
 
 ## The markers on a seat, and what the first of them can do there.
-func _add_pointers(h: HBoxContainer, at: Array, by: Array) -> void:
+func _add_pointers(lines: Array, at: Array, by: Array) -> void:
 	for e: Dictionary in by:
 		var l := UI.label("P%d" % e["num"], 13, UI.INK)
 		var sb := StyleBoxFlat.new()
@@ -776,16 +771,16 @@ func _add_pointers(h: HBoxContainer, at: Array, by: Array) -> void:
 		sb.content_margin_right = 5
 		l.add_theme_stylebox_override("normal", sb)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(l)
+		lines[0].add_child(l)
 	var first: Dictionary = by[0]
-	if first["wants"] != 0:
-		return # their own row says what they're waiting for
 	if at[2] != 0 and game.settled(at[2]):
-		return # READY says why not
-	if not game.can_pick(first, at):
-		h.add_child(UI.label("reconnecting…" if at[2] != 0 and not game.here(at[2]) else "already a Grey", 14, UI.DIM))
+		_say_on(lines[1], "READY", READY_GREEN)
+	elif first["wants"] != 0:
+		pass # their own seat says what they're waiting for
+	elif not game.can_pick(first, at):
+		_say_on(lines[1], "reconnecting…", UI.DIM)
 	else:
-		_add_key(h, game.answer_keys(first["id"])[0], "take seat" if at[2] == 0 else "ask to swap")
+		_add_key(lines[1], game.answer_keys(first["id"])[0], "take seat" if at[2] == 0 else "ask to swap")
 
 
 ## A button's name in a chip, and what it does.
@@ -802,42 +797,65 @@ func _add_key(h: HBoxContainer, key: String, does: String) -> void:
 	h.add_child(UI.label(does, 14))
 
 
-## A player's seat, with the markers of those in `by` on it. Player 1's gives it
-## up, and anyone else's asks them to swap with Player 1. Someone who's asked
-## for their seat gets a second line with the question and how to answer, and
-## whoever asked sees who they're waiting for.
-func _local_row(e: Dictionary, by: Array) -> Control:
-	var team: int = e["team"]
-	var id: int = e["id"]
+## A seat in the lineup: whoever's in it standing over their name and two lines
+## of small print, `lines`, which the caller fills in. It's a button if there's
+## something to press, else a panel. `at` is as in main.gd's seats_of().
+func _seat(at: Array, e: Dictionary, is_button: bool, gold: bool, mine := false) -> Control:
+	var team: int = at[0]
+	var c: Color = Cfg.TEAM_COLORS[team]
+	var r: Control = Button.new() if is_button else PanelContainer.new()
+	r.set_meta("seat", at)
+	for state: String in (["normal", "hover", "pressed"] if is_button else ["panel"]):
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(c, (0.22 if mine else 0.0) + (0.14 if state in ["hover", "pressed"] else 0.0))
+		sb.set_corner_radius_all(10)
+		if mine or gold:
+			sb.border_color = UI.GOLD if mine else Color(UI.GOLD, 0.6)
+			sb.set_border_width_all(2)
+		r.add_theme_stylebox_override(state, sb)
+	var col := UI.column(0)
+	r.add_child(col)
+	if is_button:
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.add_child(Lineup.Figure.new(team, -1 if at[1] == game.OVERLORD else at[3], e.get("ready", false), e.is_empty()))
+	var words := UI.column(0)
+	words.custom_minimum_size.y = Lineup.TEXT_H
+	col.add_child(words)
+	var n := UI.label(e.get("name", "Open"), 18, UI.GOLD if mine else (Color(1, 1, 1, 0.55) if e.is_empty() else Color.WHITE))
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(n)
+	for i in 2:
+		var line := UI.row(6)
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_child(line)
+	r.set_meta("lines", [words.get_child(1), words.get_child(2)])
+	return r
+
+
+## A word on one of a seat's lines, cut short if there isn't room.
+func _say_on(line: HBoxContainer, text: String, color: Color, size := 14) -> void:
+	var l := UI.label(text, size, color)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(l)
+
+
+## A player's seat in a local game, with the markers of those in `by` on it.
+## Player 1's gives it up, and anyone else's asks them to swap with Player 1.
+## Someone who's asked for their seat sees who by and how to answer, and whoever
+## asked sees who they're waiting for.
+func _local_seat(at: Array, by: Array) -> Control:
+	var e: Dictionary = game._entry(at[2])
+	var id: int = at[2]
 	var me: Dictionary = game.my_entry()
 	var mine: bool = id == game.LOCAL
 	var asked: bool = me.get("wants", 0) == id
 	var asker: Dictionary = game._entry(game.asker(id))
-	var at := [team, e["role"], id]
 	var can_swap: bool = not mine and not me.is_empty() and game.can_pick(me, at)
-	var is_button: bool = can_swap or mine and asker.is_empty()
-	var r: Control = Button.new() if is_button else PanelContainer.new()
-	for state: String in (["normal", "hover", "pressed"] if is_button else ["panel"]):
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.28 if mine or state == "hover" else 0.18)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		if not asker.is_empty() or not by.is_empty():
-			sb.border_color = UI.GOLD
-			sb.set_border_width_all(2)
-		r.add_theme_stylebox_override(state, sb)
-	r.custom_minimum_size = Vector2(0, SEAT_H if asker.is_empty() else ASKED_H)
-	var lines := UI.column(0)
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	r.add_child(lines)
-	var h := UI.row(8)
-	lines.add_child(h)
+	var r := _seat(at, e, can_swap or mine and asker.is_empty(), not asker.is_empty() or not by.is_empty(), mine)
 	var hint := ""
-	if is_button:
-		lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		lines.offset_left = 12
-		lines.offset_right = -12
+	if r is Button:
 		if mine and e["wants"] != 0:
 			hint = "Cancel ›"
 			r.pressed.connect(func() -> void: game.ask_swap(0))
@@ -852,42 +870,32 @@ func _local_row(e: Dictionary, by: Array) -> Control:
 				var err: String = game.ask_swap(0 if asked else id)
 				if err != "":
 					game._say(err))
-	h.add_child(_role_icon(e["role"], team))
-	var n := UI.label(e["name"], 18, UI.GOLD if mine else Color.WHITE)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.clip_text = true
-	h.add_child(n)
+	var lines: Array = r.get_meta("lines")
 	var keys: Array = game.answer_keys(id)
-	if not by.is_empty():
-		_add_pointers(h, at, by)
-		hint = ""
-	elif e["wants"] != 0:
-		h.add_child(UI.label("asked %s" % _short(game._entry(e["wants"]).get("name", "")), 14, UI.GOLD))
-		if not keys.is_empty() and asker.is_empty():
-			_add_key(h, keys[1], "cancel")
-		if not mine:
-			hint = ""
-	else:
-		h.add_child(UI.label(game.device_label(id) if game.here(id) else "reconnecting…", 14, UI.DIM))
-	if e["ready"]:
-		h.add_child(UI.label("READY", 14, READY_GREEN))
-	elif hint != "":
-		h.add_child(UI.label(hint, 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
 	if not asker.is_empty():
-		var q := UI.row(8)
-		lines.add_child(q)
-		var what := UI.label("%s wants this seat" % _short(asker["name"]), 14, UI.GOLD)
-		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		q.add_child(what)
+		_say_on(lines[0], "%s: swap?" % _short(asker["name"]), UI.GOLD)
 		if mine:
 			for yes: bool in [true, false]:
-				q.add_child(_answer_button(asker["id"], yes))
+				lines[1].add_child(_answer_button(asker["id"], yes))
 		elif keys.is_empty():
-			q.add_child(UI.label("answer on the phone", 14, UI.DIM))
+			_say_on(lines[1], "on the phone", UI.DIM)
 		else:
-			_add_key(q, keys[0], "swap")
-			_add_key(q, keys[1], "no")
-	_ignore_mouse(lines)
+			_add_key(lines[1], keys[0], "yes")
+			_add_key(lines[1], keys[1], "no")
+	elif not by.is_empty():
+		_add_pointers(lines, at, by)
+	else:
+		if e["wants"] != 0:
+			_say_on(lines[0], "asked %s" % _short(game._entry(e["wants"]).get("name", "")), UI.GOLD)
+			if not keys.is_empty():
+				_add_key(lines[1], keys[1], "cancel")
+		else:
+			_say_on(lines[0], _short(game.device_label(id), 15) if game.here(id) else "reconnecting…", UI.DIM)
+		if e["ready"]:
+			_say_on(lines[1], "READY", READY_GREEN)
+		elif hint != "" and lines[1].get_child_count() == 0:
+			_say_on(lines[1], hint, Color(Cfg.TEAM_COLORS[at[0]]).lightened(0.45))
+	_ignore_mouse(r.get_child(0))
 	return r
 
 
@@ -921,38 +929,16 @@ static func _ignore_mouse(c: Control) -> void:
 		_ignore_mouse(child)
 
 
-## A name cut to leave room for the row's own.
-static func _short(name: String) -> String:
-	return name if name.length() <= 10 else name.left(9).strip_edges() + "…"
+## A name cut to leave room beside it.
+static func _short(name: String, most := 10) -> String:
+	return name if name.length() <= most else name.left(most - 1).strip_edges() + "…"
 
 
-## As _link_seats() does for the online lobby: rows that aren't buttons would
-## throw off Godot's guess at what's next to what.
 func _link_local() -> void:
-	for team in 2:
-		# (Player 1's row, when someone asks for their seat, has two buttons in it.)
-		var seats := []
-		for row in _local_lists[team].get_children():
-			var first := _row_button(row)
-			if first != null:
-				seats.append(first)
-		for i in seats.size():
-			var b: Button = seats[i]
-			var up: Control = seats[i - 1] if i > 0 else _local_match_btn
-			var down: Control = seats[i + 1] if i + 1 < seats.size() else ([_local_back, _local_start][team] as Control)
-			b.focus_neighbor_top = b.get_path_to(up)
-			b.focus_neighbor_bottom = b.get_path_to(down)
-			if not b.get_parent() == _local_lists[team]:
-				var no: Button = b.get_parent().get_child(b.get_index() + 1)
-				no.focus_neighbor_top = no.get_path_to(up)
-				no.focus_neighbor_bottom = no.get_path_to(down)
-		if not seats.is_empty():
-			if team == 1:
-				_local_start.focus_neighbor_top = _local_start.get_path_to(seats.back())
-				_local_match_btn.focus_neighbor_bottom = _local_match_btn.get_path_to(seats.front())
-			else:
-				for b: Button in [_phones_btn, _phone_net_btn, _phones_stop]:
-					b.focus_neighbor_right = b.get_path_to(seats.front())
+	var first := _link_seats(_local_lists, _local_match_btn, [_local_back, _local_start])
+	if first != null:
+		for b: Button in [_phones_btn, _phone_net_btn, _phones_stop]:
+			b.focus_neighbor_right = b.get_path_to(first)
 
 
 func _build_online() -> void:
@@ -1011,7 +997,7 @@ func _on_join() -> void:
 
 
 func _build_lobby() -> void:
-	var box := _add_page("lobby", 960)
+	var box := _add_page("lobby", 1100)
 	var top := UI.row(24)
 	box.add_child(top)
 	var code_box := UI.column(0)
@@ -1064,14 +1050,14 @@ func _build_lobby() -> void:
 		_lobby_name.release_focus())
 	_lobby_name.focus_exited.connect(func() -> void: game.set_player_name(_lobby_name.text))
 	name_row.add_child(_lobby_name)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_row.add_child(gap)
+	_room_note = UI.label("", 15, UI.GOLD, true)
+	_room_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_room_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_room_note.custom_minimum_size.y = 42 # two lines, so the page doesn't jump
+	name_row.add_child(_room_note)
 	_count = UI.label("", 17, Color.WHITE)
 	name_row.add_child(_count)
-
-	_room_note = UI.label("", 15, UI.GOLD, true)
-	box.add_child(_room_note)
 
 	var bottom := UI.row()
 	box.add_child(bottom)
@@ -1097,7 +1083,7 @@ func _build_lobby() -> void:
 
 ## A team's panel for a lobby: its name, how many are on it, and a list of
 ## seats. The count's label and the list go on the end of `heads` and `lists`.
-func _add_team(teams: HBoxContainer, team: int, heads: Array[Label], lists: Array[VBoxContainer]) -> void:
+func _add_team(teams: HBoxContainer, team: int, heads: Array[Label], lists: Array[Container]) -> void:
 	var c: Color = Cfg.TEAM_COLORS[team]
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1108,9 +1094,10 @@ func _add_team(teams: HBoxContainer, team: int, heads: Array[Label], lists: Arra
 	sb.border_width_top = 5
 	sb.set_corner_radius_all(12)
 	sb.set_content_margin_all(16)
+	sb.content_margin_top = 10
 	panel.add_theme_stylebox_override("panel", sb)
 	teams.add_child(panel)
-	var col := UI.column(8)
+	var col := UI.column(0)
 	panel.add_child(col)
 	var head := UI.row()
 	col.add_child(head)
@@ -1122,8 +1109,8 @@ func _add_team(teams: HBoxContainer, team: int, heads: Array[Label], lists: Arra
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(count)
 	heads.append(count)
-	var list := UI.column(6)
-	list.custom_minimum_size = Vector2(0, 4 * SEAT_H + 3 * 6)
+	var list := Lineup.new()
+	list.team = team
 	col.add_child(list)
 	lists.append(list)
 
@@ -1226,11 +1213,10 @@ func _refresh_lobby() -> void:
 	_count.text = "%d / %d players" % [game.lobby.size(), game.room_size()]
 	_count.add_theme_color_override("font_color", UI.GOLD if full else Color.WHITE)
 	if full:
-		_room_note.text = "The room is full: to move, pick a player and ask to swap seats. Anyone else who tries to join will be told so%s." % (
-				", unless you pick a bigger team size" if host and game.greys_per_team < 3 else "")
+		_room_note.text = "The room is full: pick a player to ask them to swap.%s" % (
+				" A bigger team size makes more room." if host and game.greys_per_team < 3 else "")
 	else:
-		_room_note.text = "Pick an open seat to play it, or a player to ask to swap: the Overlord flies the saucer, Greys run the ground. %s bots fill every open seat, and the match starts when everyone is ready." % \
-				Bot.SKILL_NAMES[game.bot_skill]
+		_room_note.text = "Pick an open spot to play it, or a player to ask to swap. %s bots fill the open spots." % Bot.SKILL_NAMES[game.bot_skill]
 	var ready: bool = game.my_entry().get("ready", false)
 	_ready_btn.text = "Cancel ready" if ready else "Ready"
 	_ready_btn.tooltip_text = "Take it back: the match waits for you" if ready \
@@ -1269,16 +1255,10 @@ func _refresh_lobby() -> void:
 		for child in list.get_children():
 			list.remove_child(child)
 			child.queue_free()
-		list.custom_minimum_size.y = per_team * SEAT_H + (per_team - 1) * 6
-		for r: int in [game.OVERLORD, game.GREY]:
-			var shown := 0
-			for e: Dictionary in game.lobby:
-				if e["team"] == team and e["role"] == r:
-					list.add_child(_player_row(e, e["id"] == me, e["id"] == game.LOCAL, team))
-					shown += 1
-			for k in range(shown, game.seats_for(r)):
-				list.add_child(_open_seat(team, r))
-	_link_seats(host)
+		for at: Array in game.seats_of(team):
+			list.add_child(_open_seat(at) if at[2] == 0 else _online_seat(at))
+	_link_seats(_team_lists, _match_btn if host else null, [_lobby_name, _ready_btn])
+	_lobby_p2.focus_neighbor_right = _lobby_p2.get_path_to(_ready_btn)
 	if had >= 0:
 		for team: int in [had, 1 - had]:
 			var c := _first_usable(_team_lists[team])
@@ -1288,22 +1268,55 @@ func _refresh_lobby() -> void:
 		_focus_page.call_deferred()
 
 
-## Open seats can sit above a player's row, which takes no focus, and then
-## Godot's guess at what's below them skips the Start button. Chain each
-## team's seat buttons, and from the last go down to what's under its panel.
-func _link_seats(host: bool) -> void:
-	var under: Array[Control] = [_lobby_name, _ready_btn]
+## Seats nobody can press take no focus, and then Godot's guess at what's next to
+## what goes astray. So link them up as they stand: the saucers side by side,
+## with each team's Greys below and all the Greys in a row. `over` is what's
+## above them and `under` what's below each team. Returns the first seat.
+func _link_seats(lists: Array[Container], over: Control, under: Array) -> Button:
+	var rows := [[], []] # saucers and Greys, left to right
 	for team in 2:
-		var seats: Array[Button] = []
-		for c in _team_lists[team].get_children():
-			if c is Button:
-				seats.append(c)
+		var seats := lists[team].get_children()
 		for i in seats.size():
-			var b := seats[i]
-			b.focus_neighbor_bottom = b.get_path_to(seats[i + 1] if i + 1 < seats.size() else under[team])
+			var row: Array = rows[0 if i == 0 else 1]
+			var b := _row_button(seats[i])
+			if b != null:
+				row.insert(row.size() if team == 0 or i < 2 else rows[1].size() - _count_team(rows[1], 1), [b, team])
+	for r in 2:
+		for i in rows[r].size():
+			var b: Button = rows[r][i][0]
+			var team: int = rows[r][i][1]
+			var up: Control = over if r == 0 else _beside(rows[0], team, over)
+			var down: Control = under[team] if r == 1 else _beside(rows[1], team, under[team])
+			var group := [b] # (Player 1's seat, when someone asks for it, has two buttons in it)
+			if not b.get_parent() == lists[team]:
+				group.append(b.get_parent().get_child(b.get_index() + 1))
+			for g: Button in group:
+				if up != null:
+					g.focus_neighbor_top = g.get_path_to(up)
+				g.focus_neighbor_bottom = g.get_path_to(down)
 			if i > 0:
-				b.focus_neighbor_top = b.get_path_to(seats[i - 1])
-	_lobby_p2.focus_neighbor_right = _lobby_p2.get_path_to(_ready_btn)
+				b.focus_neighbor_left = b.get_path_to(rows[r][i - 1][0])
+			if i + 1 < rows[r].size():
+				group.back().focus_neighbor_right = group.back().get_path_to(rows[r][i + 1][0])
+	var all: Array = rows[0] + rows[1]
+	if all.is_empty():
+		return null
+	if over != null:
+		over.focus_neighbor_bottom = over.get_path_to(_beside(rows[0], 1, _beside(rows[1], 1, all[0][0])))
+	for team in 2:
+		var above := _beside(rows[1], team, _beside(rows[0], team, all.back()[0]))
+		under[team].focus_neighbor_top = under[team].get_path_to(above)
+	return all[0][0]
+
+
+static func _count_team(row: Array, team: int) -> int:
+	return row.filter(func(o: Array) -> bool: return o[1] == team).size()
+
+
+## The middle one of `team`'s buttons in a row for _link_seats(), or `other`.
+static func _beside(row: Array, team: int, other: Control) -> Control:
+	var own := row.filter(func(o: Array) -> bool: return o[1] == team)
+	return other if own.is_empty() else own[own.size() / 2][0]
 
 
 ## A button that lets (or stops) more players at this machine joining.
@@ -1325,132 +1338,62 @@ func _pad_join() -> String:
 	return Settings.Pads.all_names(Settings.keys("pad", "jump")[0])
 
 
-## A player's seat. Someone else's is a button: press it to ask them to swap
-## seats, which is how anyone moves once every seat is taken.
-func _player_row(e: Dictionary, mine: bool, is_host: bool, team: int) -> Control:
-	var r: Control
-	var wants_mine: bool = e.get("wants", 0) == game.my_id()
-	var asked: bool = not mine and game.my_entry().get("wants", 0) == e["id"]
-	if mine:
-		r = PanelContainer.new()
-	else:
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_ALL
-		b.tooltip_text = "Take back your ask to swap with %s" % e["name"] if asked \
+## A player's seat online. Someone else's is a button: press it to ask them to
+## swap seats, which is how anyone moves once every seat is taken.
+func _online_seat(at: Array) -> Control:
+	var e: Dictionary = {}
+	for o: Dictionary in game.lobby:
+		if o["id"] == at[2]:
+			e = o
+	var id: int = at[2]
+	var mine: bool = id == game.my_id()
+	var wants_mine: bool = not mine and e.get("wants", 0) == game.my_id()
+	var asked: bool = not mine and game.my_entry().get("wants", 0) == id
+	var r := _seat(at, e, not mine, wants_mine or asked, mine)
+	if not mine:
+		r.tooltip_text = "Take back your ask to swap with %s" % e["name"] if asked \
 				else "Ask %s to swap seats with you" % e["name"]
-		var id: int = e["id"]
-		b.pressed.connect(func() -> void:
+		r.pressed.connect(func() -> void:
 			var err: String = game.ask_swap(0 if asked else id)
 			if err != "":
 				game._say(err))
-		r = b
-	for state: String in (["panel"] if mine else ["normal", "hover", "pressed"]):
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(Cfg.TEAM_COLORS[team], 0.28 if mine else (0.24 if state != "normal" else 0.16))
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		sb.content_margin_top = 3
-		sb.content_margin_bottom = 3
-		if mine or wants_mine or asked:
-			sb.border_color = UI.GOLD if mine else Color(UI.GOLD, 0.6)
-			sb.set_border_width_all(2)
-		r.add_theme_stylebox_override(state, sb)
-	r.custom_minimum_size = Vector2(0, SEAT_H)
-	var h := UI.row(8)
-	if mine:
-		r.add_child(h)
+	var lines: Array = r.get_meta("lines")
+	if wants_mine:
+		_say_on(lines[0], "wants your seat", UI.GOLD)
+	elif asked:
+		_say_on(lines[0], "asked", UI.GOLD)
 	else:
-		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		h.offset_left = 12
-		h.offset_right = -12
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		r.add_child(h)
-	h.add_child(_role_icon(e["role"], team))
-	var tag := UI.label(game.ROLE_NAMES[e["role"]].to_upper(), 13, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
-	tag.custom_minimum_size.x = 74
-	h.add_child(tag)
-	var n := UI.label(e["name"], 18, UI.GOLD if mine else Color.WHITE)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.clip_text = true
-	h.add_child(n)
+		if id == game.LOCAL:
+			_say_on(lines[0], "HOST", UI.GOLD)
+		if e.get("ready", false):
+			_say_on(lines[0], "READY", READY_GREEN)
+		elif id != game.LOCAL:
+			_say_on(lines[0], "not ready", UI.DIM)
 	if mine:
-		h.add_child(UI.label("you", 14, UI.DIM))
-	if is_host:
-		h.add_child(UI.label("HOST", 14, UI.GOLD))
-	if e.get("ready", false):
-		h.add_child(UI.label("READY", 14, READY_GREEN))
-	if not mine:
-		var hint := "asked · Cancel ›" if asked else ("wants your seat · Swap ›" if wants_mine else "Swap ›")
-		h.add_child(UI.label(hint, 14, UI.GOLD if wants_mine or asked else Color(Cfg.TEAM_COLORS[team]).lightened(0.45)))
-	for c in h.get_children():
-		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_say_on(lines[1], "you", UI.DIM)
+	else:
+		_say_on(lines[1], "Cancel ›" if asked else "Swap ›", UI.GOLD if wants_mine or asked else Color(Cfg.TEAM_COLORS[at[0]]).lightened(0.45))
+	_ignore_mouse(r.get_child(0))
 	return r
 
 
 ## An open seat: a bot plays it unless someone takes it with this button.
 ## In a local game, `by` are the players whose markers are on it.
-func _open_seat(team: int, r: int, by := []) -> Button:
-	var b := _role_button(r, team)
-	b.text = "%s · open, a bot plays" % game.ROLE_NAMES[r]
-	b.tooltip_text = "Play %s for %s" % ["the Overlord" if r == game.OVERLORD else "a Grey", Cfg.TEAM_NAMES[team]]
-	b.custom_minimum_size = Vector2(0, SEAT_H)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 15)
-	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
-	for state in ["normal", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 1, 1, 0.03)
-		sb.border_color = Color(1, 1, 1, 0.1)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		b.add_theme_stylebox_override(state, sb)
-	if not by.is_empty():
-		b.text = "%s · open" % game.ROLE_NAMES[r]
-		var sb: StyleBoxFlat = b.get_theme_stylebox("normal").duplicate()
-		sb.border_color = UI.GOLD
-		sb.set_border_width_all(2)
-		b.add_theme_stylebox_override("normal", sb)
-		var h := UI.row(8)
-		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		h.offset_right = -12
-		h.alignment = BoxContainer.ALIGNMENT_END
-		b.add_child(h)
-		_add_pointers(h, [team, r, 0], by)
-		_ignore_mouse(h)
-	var take := UI.label("" if not by.is_empty() else "Take seat ›", 14, Color(Cfg.TEAM_COLORS[team]).lightened(0.45))
-	take.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	take.offset_left = -110
-	take.offset_right = -12
-	take.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	take.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	take.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(take)
+func _open_seat(at: Array, by := []) -> Button:
+	var b: Button = _seat(at, {}, true, not by.is_empty())
+	b.tooltip_text = "Play %s for %s. A bot does otherwise." % ["the Overlord" if at[1] == game.OVERLORD else "this Grey", Cfg.TEAM_NAMES[at[0]]]
+	var lines: Array = b.get_meta("lines")
+	if by.is_empty():
+		_say_on(lines[0], "a bot plays", UI.DIM)
+		_say_on(lines[1], "Take seat ›", Color(Cfg.TEAM_COLORS[at[0]]).lightened(0.45))
+	else:
+		_add_pointers(lines, at, by)
+	_ignore_mouse(b.get_child(0))
 	b.pressed.connect(func() -> void:
-		var err: String = game.pick_seat(team, r)
+		var err: String = game.pick_seat(at[0], at[1], at[3])
 		if err != "":
 			game._say(err))
 	return b
-
-
-## A button showing a role's sprite and name.
-func _role_button(r: int, team: int) -> Button:
-	var b := UI.button(game.ROLE_NAMES[r])
-	b.icon = UI.Art.tex(ROLE_SPRITES[r], team)
-	b.expand_icon = true
-	b.add_theme_constant_override("icon_max_width", 40 if r == 0 else 22)
-	return b
-
-
-func _role_icon(r: int, team: int) -> TextureRect:
-	var t := TextureRect.new()
-	t.texture = UI.Art.tex(ROLE_SPRITES[r], team)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.custom_minimum_size = Vector2(40, 28)
-	return t
 
 
 func _build_pause() -> void:

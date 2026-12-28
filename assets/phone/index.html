@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c0920">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Saucer Showdown</title>
-<link rel="icon" href="/saucer0.svg">
+<link rel="icon" href="/saucer0.png">
 <style>
 @font-face { font-family: Title; src: url(/title.ttf); }
 @font-face { font-family: Body; src: url(/body.ttf); font-weight: 300 700; }
@@ -229,17 +229,18 @@ function drawLobby() {
     ["--c", "--l", "--d"].forEach((v, i) => box.style.setProperty(v, COLORS[team][i]));
     box.append(make("h2", "", state.teams[team]));
     for (const role of [0, 1]) {
-      const here = playing ? [] : state.players.filter(p => p.team === team && p.role === role);
-      const free = playing ? (open.some(o => o[0] === team && o[1] === role) ? 1 : 0) : (role ? state.greys : 1) - here.length;
-      for (const p of here) box.append(seat(team, role, p));
-      for (let i = 0; i < free; i++) box.append(seat(team, role, null));
+      for (let slot = 0; slot < (role ? state.greys : 1); slot++) {
+        const here = playing ? null : state.players.find(p => p.team === team && p.role === role && p.slot === slot);
+        if (here || !playing || open.some(o => o[0] === team && o[1] === role && o[2] === slot)) box.append(seat(team, role, slot, here));
+      }
     }
     return box;
   }));
 }
-function seat(team, role, p) {
+const face = (role, slot, team) => "/" + (role ? "grey" + slot : "saucer") + team + ".png";
+function seat(team, role, slot, p) {
   const b = make("button", "seat"), text = make("span"), m = me();
-  const img = make("img"); img.src = "/" + (role ? "grey" : "saucer") + team + ".svg"; img.alt = "";
+  const img = make("img"); img.src = face(role, slot, team); img.alt = "";
   const mine = p && p.id === m.id, asked = p && m.wants === p.id, wants = p && p.wants === m.id;
   text.append(p ? p.name : role ? "Grey" : "Overlord");
   const note = make("small", p && p.ready ? "ok" : "", !p ? "Open" : asked ? "Asked to swap: tap to cancel" : wants ? "Wants your seat"
@@ -248,10 +249,9 @@ function seat(team, role, p) {
   b.append(img, text);
   if (mine) b.classList.add("me");
   if (asked || wants) b.classList.add("ask");
-  // (A teammate's Grey is the same as ours.)
-  b.disabled = !mine && ((m.ready && state.phase !== "match") || (!!p && (!p.swaps || p.team === m.team && p.role === m.role)));
+  b.disabled = !mine && ((m.ready && state.phase !== "match") || (!!p && !p.swaps));
   b.onclick = () => {
-    if (!p) say({ t: "seat", team, role });
+    if (!p) say({ t: "seat", team, role, slot });
     else if (!mine) say({ t: "swap", id: asked ? 0 : p.id });
   };
   return b;
@@ -312,7 +312,7 @@ function drawPad(before) {
   $("pad").classList.toggle("warrior", warrior);
   $("pad").classList.toggle("swap", swapped);
   $("pad").style.setProperty("--team", COLORS[m.team][0]);
-  setSrc("face", "/" + (state.kind === "overlord" ? "saucer" : "grey") + m.team + ".svg");
+  setSrc("face", face(state.kind !== "overlord", m.slot, m.team));
   setSrc("gun", "/raygun" + m.team + ".svg");
   $("whoText").textContent = m.name + ", " + { grey: "Grey", warrior: "warrior", overlord: "Overlord" }[state.kind];
   $("down").textContent = state.alive ? "" : "You're down. Back in a moment…";
