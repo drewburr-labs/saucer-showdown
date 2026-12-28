@@ -96,7 +96,7 @@ jobs:
 
       # All at once: they share no state, and it halves the wait.
       - name: Run tests
-        run: tools/run_tests.sh ~/godot/godot sim updater net relay_restart input menus phones discord sound
+        run: tools/run_tests.sh ~/godot/godot sim updater net relay_restart input menus phones discord steam sound
 
       - name: Export Linux
         run: |
@@ -143,6 +143,20 @@ jobs:
 
       # The same game with the "steam" feature, which leaves updating to Steam.
       # Last, so trouble here can't hold up a normal release.
+      # It also carries GodotSteam, which is only fetched here, after the normal
+      # builds are made, so it can't end up in them.
+      - name: Restore GodotSteam
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godotsteam
+          key: steam-plugin-${{ hashFiles('tools/fetch_godotsteam.sh') }}
+
+      - name: Add GodotSteam
+        run: |
+          tools/fetch_godotsteam.sh
+          ~/godot/godot --headless --path . --import
+          NEED_GODOTSTEAM=1 tools/run_tests.sh ~/godot/godot steam
+
       # Zipped so the Linux executable stays runnable (artifacts drop that).
       - name: Export and zip the Steam builds
         run: |
@@ -152,8 +166,13 @@ jobs:
           test -s "build/steam/linux/$GAME.x86_64"
           test -s "build/steam/windows/$GAME.exe"
           chmod +x "build/steam/linux/$GAME.x86_64"
-          (cd build/steam/linux && zip -9 -q "../$GAME-$VERSION-steam-linux.zip" "$GAME.x86_64")
-          (cd build/steam/windows && zip -9 -q "../$GAME-$VERSION-steam-windows.zip" "$GAME.exe")
+          test -s build/steam/linux/libsteam_api.so
+          test -s build/steam/windows/steam_api64.dll
+          # There's no Steam here, so a build that has the plugin says so and plays on.
+          "build/steam/linux/$GAME.x86_64" --headless --quit-after 60 2>&1 | tee steam-run.log
+          grep -F "Playing without Steam" steam-run.log
+          (cd build/steam/linux && zip -9 -q -r "../$GAME-$VERSION-steam-linux.zip" .)
+          (cd build/steam/windows && zip -9 -q -r "../$GAME-$VERSION-steam-windows.zip" .)
           ls -l build/steam/*.zip
 
       - name: Keep the Steam builds as an artifact

@@ -230,10 +230,14 @@ static func resolutions() -> Array:
 	return out
 
 
-## A name to show when the player hasn't picked one.
+## What to call a player who hasn't picked a name: their Steam name, with Steam.
+static var default_name := "Player"
+
+
+## The name the player picked, or the default one.
 static func player_name() -> String:
 	var n := clean_name(value("name"))
-	return n if n != "" else "Player"
+	return n if n != "" else default_name
 
 
 ## Trim a typed name to something safe to show: one line, at most 16 chars.

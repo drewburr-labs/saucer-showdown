@@ -22,6 +22,7 @@ Godot 4.7 (standard build, GL Compatibility) team arcade brawler. See README.md 
 - `scripts/view/` draws the sim's state each frame. `art.gd` loads the SVG sprites in `assets/sprites/` and recolours magenta placeholders (`#ff00ff`, `#800080`, `#ff80ff`) per team.
 - `relay/` is a copy of the two client scripts from the relay server's own repo, `drewburr-labs/game-relay`, at the tag in `relay/VERSION`. Never edit them here: change them in game-relay (checked out beside this repo at `../game-relay` on this machine), tag it, then run `tools/update_relay.sh <tag>` and commit. The game loads `relay/relay_protocol.gd` and `relay/relay_client.gd`. The server is not in this repo and must not be added back: `tests/test_net.gd` and `tests/test_relay_restart.gd` play through the real one, which `tools/update_relay.sh --server` fetches at the same tag into `tests/relay_server/` (ignored by git; the test fetches it itself when it's missing or from another tag, so the first run in a new checkout needs the network). `relay/` must never get its own `project.godot` (Godot would skip the folder in exports). The relay's image, metrics, probe and docs all live in game-relay.
 - `scripts/discord/presence.gd` shows the player's status on Discord through Discord's local IPC (a Unix socket, or a named pipe on Windows), on its own thread, as the Discord application in `APP_ID`. The status shows the Discord application's own icon, uploaded by hand in Discord's developer portal: it's `docs/icon.png`, drawn from the sprites by `tools/make_icon.gd` (which also draws `docs/icon_macos.png`, the Mac app's icon). `tests/test_discord.gd` covers the socket against a fake Discord; the Windows pipe has no test here.
+- `scripts/steam/steam.gd` is the player's Steam name, invites and status, through the GodotSteam plugin. Only the Steam builds carry the plugin: `tools/fetch_godotsteam.sh` puts it in `addons/godotsteam/` (ignored by git), so everything else must work without the `Steam` singleton. An invite is only a relay room code; never put the code in Steam's rich presence, where every friend could join by it. `tests/test_steam.gd` uses a fake Steam, and with the plugin fetched also checks that it has every call the game makes.
 - SVG sprites are imported as "keep" (each has a `.svg.import` with `importer="keep"`); new sprites need that file too. The SVG renderer ignores `<pattern>` fills.
 
 ## Commands
@@ -36,6 +37,7 @@ godot --headless --path . --script tests/test_input.gd
 godot --headless --path . --script tests/test_menus.gd
 godot --headless --path . --script tests/test_phones.gd
 godot --headless --path . --script tests/test_discord.gd
+godot --headless --path . --script tests/test_steam.gd
 godot --headless --path . --script tests/test_sound.gd
 ```
 

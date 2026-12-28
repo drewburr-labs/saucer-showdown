@@ -9,6 +9,9 @@
 *.exe
 *.dmg
 
+# GodotSteam, fetched by tools/fetch_godotsteam.sh for the Steam builds
+/addons/godotsteam/
+
 # OS noise
 .DS_Store
 Thumbs.db

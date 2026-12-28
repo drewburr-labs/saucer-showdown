@@ -43,6 +43,7 @@ const Menus = preload("res://scripts/ui/menus.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Updater = preload("res://scripts/update/updater.gd")
 const Presence = preload("res://scripts/discord/presence.gd")
+const SteamLink = preload("res://scripts/steam/steam.gd")
 const Phones = preload("res://scripts/phone/phones.gd")
 const DEVICE_LABEL_MAX := 14 # letters; a lobby row has to fit a name beside it
 
@@ -91,6 +92,7 @@ var local_lobby := false # offline: in the Play local lobby, or a match started 
 var phones: Phones # set while phones can join a local game
 var updater: Updater
 var presence: Presence
+var steam: SteamLink
 
 var role := Role.OFFLINE
 var net: NetPeer # a RelayLink when going through the relay
@@ -163,6 +165,9 @@ func _ready() -> void:
 	presence = Presence.new()
 	presence.game = self
 	add_child(presence)
+	steam = SteamLink.new()
+	steam.game = self
+	add_child(steam) # before the name below, which may be the Steam one
 	_menu = Menus.new()
 	_menu.game = self
 	add_child(_menu)
@@ -192,6 +197,8 @@ func _read_cmdline() -> void:
 		host_lan(_host_port)
 	elif _join_addr != "":
 		join(_join_addr)
+	else:
+		steam.join_launch_room()
 
 
 # --- Going online --------------------------------------------------------
@@ -275,6 +282,15 @@ func join(where: String) -> String:
 	ping_ms = -1
 	net_status = "Joining %s…" % (room_code if room_code != "" else where)
 	return ""
+
+
+## Join the room of an invite the player accepted outside the game, leaving
+## whatever is going on here for it.
+func join_invited(code: String) -> void:
+	var err := join(code)
+	_menu.show_page("online") # says how joining is going
+	if err != "":
+		_say(err)
 
 
 func _split_host(address: String) -> String:
@@ -2013,12 +2029,13 @@ func map_intro() -> String:
 	return "%s: first to %d round wins takes the match." % [lead, maps_to_win]
 
 
-## Set this player's name, for now and (if `save`) next time too.
+## Set this player's name, for now and (if `save`) next time too. The default
+## name isn't saved, so it keeps following the player's Steam name.
 func set_player_name(text: String, save := true) -> void:
 	var name := Settings.clean_name(text)
 	if save:
-		Settings.set_value("name", name)
-	player_name = name if name != "" else "Player"
+		Settings.set_value("name", name if name != Settings.default_name else "")
+	player_name = name if name != "" else Settings.default_name
 	if role == Role.CLIENT:
 		if in_lobby:
 			net.send(LOCAL, [Msg.NAME, player_name])

@@ -155,6 +155,7 @@ scripts/
   net/net_peer.gd      game message protocol, and the direct ENet transport
   net/relay_link.gd    the same, through the relay server
   update/updater.gd    update check and self-install from GitHub Releases
+  steam/steam.gd       Steam name, invites and status, in the Steam builds
   discord/presence.gd  Discord status (what you're playing), over Discord's local socket or pipe
   audio/sound.gd       effects, loops, menu clicks and music, from the sim's events and state
   view/
@@ -182,6 +183,7 @@ tools/
   make_sounds.gd       synthesises every sound in assets/sounds
   sim_trace.gd         plays fixed matches and writes the sim's checksums
   update_relay.sh      refreshes relay/ from a tag of drewburr-labs/game-relay, and fetches its server for test_net
+  fetch_godotsteam.sh  fetches GodotSteam, the plugin the Steam builds use, into addons/ (ignored by git)
   rehearse_update.sh   exports an old and a new debug build and updates one to the other through a local feed
   run_tests.sh         runs test scripts all at once, as CI does, and fails if any failed
 tests/
@@ -193,6 +195,7 @@ tests/
   test_menus.gd        every menu driven by a gamepad alone, the on-screen keyboard included
   test_phones.gd       phones over real sockets: joining, playing, dropping out, pausing, voting
   test_discord.gd      the Discord status for each state, and its IPC against a fake Discord
+  test_steam.gd        Steam name, invites and status in the real game, against a fake Steam
   test_sound.gd        every battle song loops, each map gets a different one from the last, and songs can be turned off or listened to
   bot_stats.gd         balance probe: how bot-only matches end
 relay/                 a copy of the relay's client scripts from drewburr-labs/game-relay (see relay/README.md)
@@ -328,6 +331,22 @@ Online games go through a small relay so players behind home routers can connect
 - **In the tests:** `tests/test_net.gd` and `tests/test_relay_restart.gd` play through a real relay over loopback. `tools/update_relay.sh --server` fetches the server's scripts at the same tag into `tests/relay_server/`, which git ignores; the test runs it for you if the folder is missing or from another tag.
 - **Run one locally:** `docker run -p 24680:24680/udp ghcr.io/drewburr-labs/game-relay`, then start the game with `-- --relay=127.0.0.1`.
 
+## Steam
+
+The Steam builds talk to Steam through [GodotSteam](https://codeberg.org/godotsteam/godotsteam). The other builds don't carry it, and the game plays the same without it or without Steam running.
+
+- **Name:** a player who hasn't typed a name goes by their Steam one.
+- **Invites:** an invite carries the room's code, so online play still goes through the relay. Accepting one leaves whatever the player was doing and joins; if the game isn't running, Steam starts it with `-- --join=CODE`. The code goes only to the friends who are invited, never on the player's profile.
+- **Status:** the Steam profile shows the same line as Discord.
+
+To try it from source with Steam running, on Linux or Windows, before the game has an app ID of its own (480 is Valve's test app):
+
+```bash
+tools/fetch_godotsteam.sh && godot --headless --path . --import && SteamAppId=480 godot --path .
+```
+
+Run `tools/fetch_godotsteam.sh --remove` before exporting a normal build, or Steam's libraries go into that too.
+
 ## Releases and updates
 
 Publishing a GitHub release runs `.github/workflows/release.yml`. It stamps the release's tag into the game as its version, runs the tests, exports Linux, Windows and macOS builds, and attaches them to the release as `saucer-showdown-<tag>-linux.zip`, `-windows.zip` and `-macos.zip`. The Linux and Windows zips hold one self-contained executable; the macOS one holds `Saucer Showdown.app`, which runs on Apple and Intel chips.
@@ -337,7 +356,7 @@ Use tags like `v0.2.0`. Running the workflow by hand from the Actions tab builds
 A released build checks the repo's latest release when it starts, and again whenever you press the update button on the home screen with nothing to install (it says whether the game is up to date). If that tag is newer than its own, the button offers the update; pressing it downloads the zip for the platform, checks it against the SHA-256 GitHub publishes for the asset, installs it over the running game and restarts. If that fails (say the release's builds are still being uploaded), pressing the button again asks GitHub again and installs whatever it finds. Pre-releases and drafts are never offered.
 
 - The check is off in the editor, in `dev` builds (anything not built by the workflow) and in builds exported with a `steam` feature tag, since Steam updates its own installs.
-- **Steam builds** come from the "Steam Linux" and "Steam Windows" export presets, which are the normal ones plus that tag. Every run of the Release workflow makes them and keeps them for 90 days as the run's `saucer-showdown-<tag>-steam` artifact. They must never be attached to a release: the updater would take one for a normal build. There is no Mac one yet, because Steam wants new Mac apps notarized.
+- **Steam builds** come from the "Steam Linux" and "Steam Windows" export presets, which are the normal ones plus that tag, and carry GodotSteam's libraries beside the executable (see [Steam](#steam)). Every run of the Release workflow makes them and keeps them for 90 days as the run's `saucer-showdown-<tag>-steam` artifact. They must never be attached to a release: the updater would take one for a normal build. There is no Mac one yet, because Steam wants new Mac apps notarized.
 - The releases must be publicly readable. While this repo is private the check gets a 404 and stays silent.
 - On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced. It retries for about 30 seconds while the old `.exe` stays locked (antivirus often holds it, especially in Downloads). If the restarted game isn't the version it installed, the HUD says the update failed instead of offering it again.
 - On macOS the whole `.app` is swapped for the new one, keeping the name the player gave it. macOS runs a freshly downloaded app from a read-only copy until it's moved, so there the update asks the player to move it to Applications.
