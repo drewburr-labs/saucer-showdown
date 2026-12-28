@@ -19,7 +19,7 @@ enum F { LP, BP, HP }
 
 const SOUNDS := [
 	"shot_saucer", "shot_ray", "hit", "shield_up", "shield_block", "boom_big", "boom_small", "jump", "land",
-	"moo1", "moo2", "pickup", "beam_loop", "tractor_loop", "tractor_start", "deposit",
+	"moo1", "moo2", "pickup", "beam_loop", "deposit",
 	"bull_snort", "bull_charge",
 	"heist", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
 	"ui_move", "ui_click", "go", "win_map", "win_match", "music_menu", "music_battle",
@@ -193,35 +193,6 @@ func _beam_loop() -> void:
 	var n := _tone(_buf(1.25), 0.0, 1.25, 1.0, 1.0, W.NOISE, 0.25, 0.0001, 0.0, {"rel": 0.0})
 	b = _mix(b, _filt(n, F.BP, 700.0, -1.0, 2.0))
 	_wav("beam_loop", _loopify(b, 1.0))
-
-
-## Putt-putt: fourteen chugs a second over a low drone, looped.
-func _tractor_loop() -> void:
-	var b := _buf(1.25)
-	var putts := _buf(1.25)
-	for k in 18:
-		var t := k / 14.0 + _rng.randf_range(-0.003, 0.003)
-		var a := 0.5 if k % 2 == 0 else 0.38
-		putts = _tone(putts, maxf(t, 0.0), 0.06, 55.0, 48.0, W.SQUARE, a, 0.001, 0.022)
-		putts = _tone(putts, maxf(t, 0.0), 0.04, 1.0, 1.0, W.NOISE, a * 0.5, 0.001, 0.012)
-	b = _mix(b, _filt(putts, F.LP, 900.0))
-	b = _tone(b, 0.0, 1.25, 42.0, 42.0, W.TRI, 0.15, 0.0001, 0.0, {"rel": 0.0})
-	_wav("tractor_loop", _loopify(b, 1.0))
-
-
-## The engine catching: a clunk, then chugs closing up.
-func _tractor_start() -> void:
-	var b := _tone(_buf(0.9), 0.0, 0.1, 1.0, 1.0, W.NOISE, 0.8, 0.001, 0.03)
-	b = _filt(b, F.LP, 500.0)
-	var putts := _buf(0.9)
-	var t := 0.12
-	var gap := 0.13
-	while t < 0.85:
-		putts = _tone(putts, t, 0.07, 60.0, 50.0, W.SQUARE, 0.5, 0.001, 0.025)
-		putts = _tone(putts, t, 0.04, 1.0, 1.0, W.NOISE, 0.25, 0.001, 0.012)
-		t += gap
-		gap = maxf(0.065, gap * 0.85)
-	_wav("tractor_start", _mix(b, _filt(putts, F.LP, 1000.0)))
 
 
 ## Cha-ching: two quick coin bleeps and a bell shimmer.

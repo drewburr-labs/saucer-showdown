@@ -29,14 +29,12 @@ func _init() -> void:
 	_run("jumps forgive early and late presses", _test_jump_timing)
 	_run("a held down + jump drops a warrior", _test_warrior_drop)
 	_run("hover fuel only comes back on landing", _test_hover_fuel)
-	_run("tractor win", _test_tractor_win)
-	_run("tractor flattens enemy greys", _test_tractor_flattens)
 	_run("bull is herded into a pen by one grey", _test_bull_herd)
 	_run("bull stands still between even sides", _test_bull_standoff)
 	_run("bull charges the bigger crowd", _test_bull_charge)
 	_run("a tractor beam pins the bull", _test_bull_pin)
 	_run("shooting the bull angers it", _test_bull_shot)
-	_run("bull round survives a snapshot", _test_bull_snapshot)
+	_run("bull survives a snapshot", _test_bull_snapshot)
 	_run("economic win", _test_economic_win)
 	_run("saucer takes three hits", _test_saucer_hp)
 	_run("saucer's shield blocks shots and recharges", _test_guard)
@@ -240,38 +238,8 @@ func _test_hover_fuel() -> void:
 	_check(u.hover_fuel == Cfg.HOVER_TIME, "and has a full one at once")
 
 
-func _test_tractor_win() -> void:
-	var sim := _sim(1, 1)
-	sim.cows.clear()
-	var g := sim.unit_at(1, 1)
-	g.pos = sim.tractor.pos
-	g.in_action = true
-	sim.step()
-	_check(g.riding, "grey should mount the tractor with the use button")
-	g.in_action = false
-	var ticks := 0
-	while sim.winner < 0 and ticks < 60 * 60:
-		sim.step()
-		ticks += 1
-	_check(sim.winner == 1 and sim.win_reason == Sim.Win.TRACTOR, "team 1 should win by tractor, got %d/%d" % [sim.winner, sim.win_reason])
-	_check(sim.tractor.pos.x >= sim.map.crop_x[1], "tractor should be in team 1's crop circle")
-
-
-func _test_tractor_flattens() -> void:
-	var sim := _sim(1, 1)
-	sim.cows.clear()
-	var rider := sim.unit_at(0, 1)
-	var victim := sim.unit_at(1, 1)
-	rider.pos = sim.tractor.pos
-	rider.in_action = true
-	victim.pos = Vector2(sim.tractor.pos.x - 70.0, Cfg.GROUND_Y - victim.half.y)
-	_steps(sim, 240)
-	_check(not victim.alive or victim.pos.x > Cfg.W / 2.0, "grey in the tractor's path should be flattened")
-	_check(rider.riding, "rider stays on")
-
-
 func _bull_sim(greys: int) -> Sim:
-	var s := Sim.new(1, greys, Bot.Skill.NORMAL, Sim.Objective.BULL)
+	var s := Sim.new(1, greys)
 	_sims.append(s)
 	s.cows.clear()
 	return s
@@ -286,11 +254,6 @@ func _beside_bull(sim: Sim, u: E.Unit, dx: float) -> void:
 func _test_bull_herd() -> void:
 	var sim := _bull_sim(1)
 	var g := sim.unit_at(1, 1)
-	g.pos = sim.tractor.pos
-	g.in_action = true
-	sim.step()
-	_check(not g.riding, "nobody rides the tractor on a bull round")
-	g.in_action = false
 	_check(not sim.herding(sim.unit_at(0, 1)), "a grey far from the bull isn't herding it")
 	var ticks := 0
 	while sim.winner < 0 and ticks < 60 * 90:
@@ -471,27 +434,18 @@ func _test_bull_shot() -> void:
 		_check(is_equal_approx(first, Cfg.BULL_TEMPER_SHOT), "a shot raises its temper (%.2f)" % first)
 		_check(sim.bull.mode == E.Bull.WINDUP and shots > 2, "enough of them set it off (%d shots)" % shots)
 		_check(sim.bull.charge_dir == side, "toward the shooter, with no grey near")
-	var tr := Sim.new(1, 1, Bot.Skill.NORMAL, Sim.Objective.TRACTOR)
-	_sims.append(tr)
-	var o := tr.unit_at(0, 0)
-	o.in_action = true
-	o.in_aim = Vector2.LEFT
-	for i in 60:
-		_over_bull(tr, o, 120.0, 0.0)
-		tr.step()
-	_check(tr.bull.temper == 0.0, "there's no bull to shoot on a tractor round")
 
 
 func _test_bull_snapshot() -> void:
-	var a := Sim.new(33, 3, Bot.Skill.NORMAL, Sim.Objective.BULL)
+	var a := Sim.new(33, 3)
 	_sims.append(a)
 	var frame := InputFrame.all_bots(a.units.size())
 	for i in 900:
 		a.step_frame(frame)
-	var b := Sim.new(33, 3, Bot.Skill.NORMAL, Sim.Objective.TRACTOR)
+	var b := Sim.new(33, 3)
 	_sims.append(b)
 	b.load_state(a.save_state())
-	_check(b.bull_round() and b.checksum() == a.checksum(), "a snapshot brings the bull round with it")
+	_check(b.bull.pos == a.bull.pos and b.checksum() == a.checksum(), "a snapshot brings the bull with it")
 	for i in 600:
 		a.step_frame(frame)
 		b.step_frame(frame)
@@ -679,21 +633,6 @@ func _test_pick_up() -> void:
 	g.in_action = true
 	_steps(sim, 5)
 	_check(g.carrying == null and c.state == E.CowState.LOOSE, "pressing again puts it down, and that press doesn't take it back")
-	# Beside the tractor with a cow in reach: cow, then tractor, then off.
-	g.in_action = false
-	sim.step()
-	g.pos = sim.tractor.pos
-	c.pos = g.pos
-	c.vel = Vector2.ZERO
-	_press_use(sim, g)
-	_check(g.carrying == c and not g.riding, "beside the tractor the first press takes the cow")
-	sim.step()
-	_press_use(sim, g)
-	_check(g.riding and g.carrying == null, "and the second boards, dropping it")
-	sim.step()
-	c.pos = g.pos
-	_press_use(sim, g)
-	_check(not g.riding and g.carrying == null, "hopping off with use doesn't grab a cow")
 
 
 func _test_station() -> void:
@@ -868,8 +807,7 @@ func _test_bot_soak() -> void:
 	for greys in [1, 3]:
 		for s in 6:
 			total += 1
-			# The last two of each size are bull rounds.
-			var sim := Sim.new(100 + s, greys, Bot.Skill.NORMAL, Sim.Objective.BULL if s >= 4 else Sim.Objective.TRACTOR)
+			var sim := Sim.new(100 + s, greys)
 			var frame := InputFrame.all_bots(sim.units.size())
 			var ticks := 0
 			while sim.winner < 0 and ticks < 60 * 60 * 8:
@@ -881,11 +819,11 @@ func _test_bot_soak() -> void:
 				finished += 1
 				var r: String = Sim.WIN_NAMES[sim.win_reason]
 				reasons[r] = reasons.get(r, 0) + 1
-			print("      %dv%d seed %d: %s after %d s  (silo %s, lives %d/%d, %s x %d)" % [
+			print("      %dv%d seed %d: %s after %d s  (silo %s, lives %d/%d, bull x %d)" % [
 				greys + 1, greys + 1, 100 + s,
 				("%s win for team %d" % [Sim.WIN_NAMES[sim.win_reason], sim.winner]) if sim.winner >= 0 else "no result",
 				int(sim.time), sim.silo, sim.overlord(0).lives, sim.overlord(1).lives,
-				"bull" if sim.bull_round() else "tractor", int(sim.bull.pos.x if sim.bull_round() else sim.tractor.pos.x)])
+				int(sim.bull.pos.x)])
 			sim.dispose()
 	print("      %d/%d finished inside 8 minutes; wins by type: %s" % [finished, total, reasons])
 	_check(finished >= total / 2, "at least half of bot matches should finish inside 8 minutes")

@@ -41,10 +41,10 @@ const ELEMENTS := [
 		"where": "Everyone on the team who isn't the Overlord. Greys start on the ground by their silo.",
 		"cards": [
 			["grey_jump", "Run and jump. Hold {down} and press {jump} to drop through a plank."],
-			["grey_bank", "Carry cows to your silo to bank them. Greys also drive the tractor and use Probe Stations and wormholes."],
+			["grey_bank", "Carry cows to your silo to bank them. Greys also herd the bull and use Probe Stations and wormholes."],
 			["grey_shot", "Greys have no gun, and one shot takes a Grey down. It respawns after a short wait."],
 			["warrior", "Bring a cow to a Probe Station to become a warrior: use {fire} to shoot and hold {jump} to hover. Hovering burns fuel, and landing refills it."],
-			["warrior_limits", "Warriors can't pick up cows or drive the tractor."],
+			["warrior_limits", "Warriors can't pick up cows or herd the bull."],
 		],
 	},
 	{
@@ -59,20 +59,8 @@ const ELEMENTS := [
 		],
 	},
 	{
-		"name": "Tractor",
-		"where": "Parked in the middle of the ground at the start of every round.",
-		"cards": [
-			["tr_board", "Press {use} next to the tractor to drive it. Warriors can't, and climbing on drops your cow."],
-			["tr_sides", "The tractor drives slowly toward the driver's crop circle: left for Zeta, right for Kepler."],
-			["tr_squash", "The tractor runs over enemy Greys in its way."],
-			["tr_steal", "Press {jump} or {use} to hop off the tractor. It stops, and an enemy can drive it back."],
-			["tr_shot", "The tractor's driver is exposed: one shot knocks them off."],
-			["tr_flag", "Drive the tractor into your crop circle, the one with your flag, to win the round."],
-		],
-	},
-	{
 		"name": "Bull",
-		"where": "Stands in the middle of the ground on bull rounds, in place of the tractor.",
+		"where": "Stands in the middle of the ground at the start of every round.",
 		"cards": [
 			["bull_shoo", "The bull walks away from Greys on the ground near it. Stand on the far side of the bull to send it toward your crop circle."],
 			["bull_more", "More Greys on one side move the bull faster. Greys on the other side cancel them out, one for one. Warriors, shielded Greys and Greys carrying a cow don't count."],
@@ -88,7 +76,7 @@ const ELEMENTS := [
 		"cards": [
 			["ov_claim", "An Overlord claims a station by touching it, and its ring turns their colour. Enemy stations can be taken the same way."],
 			["station", "Bring a cow to a neutral or friendly station to become a warrior. The cow is used up."],
-			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover until the fuel runs out. Land to refill it. Warriors can't carry cows or drive. Go down and the armour is gone."],
+			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover until the fuel runs out. Land to refill it. Warriors can't carry cows or herd the bull. Go down and the armour is gone."],
 			["cow_probe", "Your Overlord can beam a cow through a station to double its value."],
 			["st_locked", "Enemy stations don't work for you until your Overlord takes them back."],
 			["ov_carry", "Climb the planks to reach the stations, or get beamed up by your Overlord."],
@@ -111,7 +99,7 @@ const ELEMENTS := [
 			["grey_shot", "Greys go down in one hit, and drop what they carry."],
 			["damage", "Saucers take 3 hits: they smoke after one and spark after two."],
 			["wreck", "A downed saucer leaves a wreck you can stand on until its Overlord respawns."],
-			["shield", "Anyone who respawns is shielded for a moment: shots pass through them and the tractor can't run them over."],
+			["shield", "Anyone who respawns is shielded for a moment: shots pass through them and the bull can't run them over."],
 			["ov_down", "Down the enemy Overlord 3 times to win the round."],
 		],
 	},
@@ -203,11 +191,11 @@ func _goal() -> Control:
 	var c: Color = Cfg.TEAM_COLORS[Pic.US]
 	row.add_child(_card("military", "Military", "Shoot down the rival Overlord 3 times. A saucer takes 3 hits to bring down.", c))
 	row.add_child(_card("economic", "Economic", "Bank 12 cows in your silo. A probed cow counts for 2.", c))
-	row.add_child(_card("tractor", "Tractor", "Drive the farmer's tractor all the way into your crop circle.", c))
+	row.add_child(_card("bull_home", "Bull", "Herd the farmer's bull all the way into your crop circle.", c))
 	box.add_child(UI.spacer(2))
 	for line: String in [
-		"A match is a single round, best of 3 or best of 5, picked before it starts. Every round is on the same farm and starts afresh: cows, stations, the tractor and speed boosts all reset.",
-		"The top bar shows the round, each team's round wins, both Overlords' lives and hull, the silo counts and where the tractor is.",
+		"A match is a single round, best of 3 or best of 5, picked before it starts. Every round is on the same farm and starts afresh: cows, stations, the bull and speed boosts all reset.",
+		"The top bar shows the round, each team's round wins, both Overlords' lives and hull, the silo counts and where the bull is.",
 	]:
 		box.add_child(UI.label(line, 16, UI.DIM, true))
 	return box
@@ -279,7 +267,7 @@ func _fill_control_lines() -> void:
 		c.free()
 	var pad := func(code: int) -> String: return Settings.pad_button_name(code)
 	for line: String in [
-		"Fire and use are one button: Overlords and warriors shoot, Greys pick up cows or ride the tractor.",
+		"Fire and use are one button: Overlords and warriors shoot, Greys pick up cows.",
 		"Shots go where you're moving, or where a gamepad's right stick aims.",
 		"Esc or " + pad.call(JOY_BUTTON_START) + " opens the menu. F1 shows the controls during a match, and F3 hands your seat to a bot so you can watch (local games).",
 		"To play with friends at the same machine, open Play local: gamepads, a second keyboard and phones all join there, up to 8 players in a 4v4. Online, turn on More players in the lobby.",

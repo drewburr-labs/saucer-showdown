@@ -100,11 +100,6 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_A)
 	_check(Settings.value("maps_to_win") == 3 and g.maps_to_win == 3 and m._length_btns[2].button_pressed
 			and not m._length_btns[1].button_pressed, "A on Best of 5 picks it, and saves it")
-	_check(m._objectives_btns[0].button_pressed and g.objectives == g.Objectives.TAKE_TURNS, "rounds start out taking turns between the tractor and the bull")
-	m._objectives_btns[2].grab_focus()
-	await _pad(JOY_BUTTON_A)
-	_check(Settings.value("objectives") == g.Objectives.BULL and g.objectives == g.Objectives.BULL and m._objectives_btns[2].button_pressed
-			and not m._objectives_btns[0].button_pressed, "A on Bull picks it, and saves it")
 	await _pad(JOY_BUTTON_B)
 	_check(m.page() == "local" and m._local_summary.text == "2v2  ·  Hard bots  ·  Best of 5", "B goes back, and the lobby shows them (%s)" % m._local_summary.text)
 	m._phones_btn.grab_focus()

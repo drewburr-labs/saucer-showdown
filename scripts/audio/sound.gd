@@ -1,6 +1,6 @@
 extends Node2D
 ## The game's sound: effects for what happens in a match, loops for tractor
-## beams and the tractor, ticks and clicks for the menus, and the music. Like
+## beams, ticks and clicks for the menus, and the music. Like
 ## the view it only reads the sim (its events, and its state each tick) and
 ## never feeds back into it. The sounds are made by tools/make_sounds.gd.
 ##
@@ -29,7 +29,7 @@ const REPEAT_MS := 45 # the same effect can't start more often than this
 const GAIN := {
 	"shot_saucer": -11.0, "shot_ray": -12.0, "hit": -5.0, "shield_up": -11.0, "shield_block": -6.0, "boom_big": -1.0, "boom_small": -7.0,
 	"jump": -19.0, "land": -22.0, "moo1": -6.5, "moo2": -6.0, "pickup": -14.0,
-	"beam_loop": -17.0, "tractor_loop": -15.0, "tractor_start": -11.0, "deposit": -7.0,
+	"beam_loop": -17.0, "deposit": -7.0,
 	"heist": -8.0, "powerup": -8.0, "speed": -10.0, "probe": -9.0, "claim": -8.0,
 	"respawn_saucer": -12.0, "respawn_grey": -18.0, "ui_move": -16.0, "ui_click": -11.0,
 	"bull_snort": -6.0, "bull_charge": -6.0,
@@ -62,7 +62,6 @@ var _still := 0.0 # seconds since the sim last moved (paused, waiting, or a bann
 var _bolts := {}
 var _units := {} # unit id -> what it was doing last tick
 var _cows := {}
-var _rider := false
 var _moo_t := 6.0
 var _ready_ms := 0
 var _click_ms := -1000
@@ -94,7 +93,6 @@ func _process(delta: float) -> void:
 		_bolts.clear()
 		_units.clear()
 		_cows.clear()
-		_rider = false
 		if sim != null:
 			_silent = true
 			_watch()
@@ -260,7 +258,7 @@ func go() -> void:
 # --- Watching the sim ------------------------------------------------------
 
 ## Sounds for changes since the last tick that the sim doesn't report as
-## events: shots, jumps, respawns, cows picked up, the tractor starting.
+## events: shots, jumps, respawns, cows picked up.
 func _watch() -> void:
 	var live := {}
 	for b: E.Bolt in sim.bolts:
@@ -301,10 +299,6 @@ func _watch() -> void:
 		if not _cows.has(c.id):
 			_moo(c.pos, -5.0)
 	_cows = cows
-	var riding: bool = sim.tractor.rider != null
-	if riding and not _rider:
-		play("tractor_start", sim.tractor.pos)
-	_rider = riding
 
 
 ## Now and then a loose cow moos.
@@ -327,16 +321,13 @@ func _moo(pos: Vector2, db := 0.0) -> void:
 	play("moo1" if _rng.randf() < 0.5 else "moo2", pos, db, _rng.randf_range(0.9, 1.1))
 
 
-## Beams hum and the tractor chugs while they're in use and the sim is moving.
+## Beams hum while they're in use and the sim is moving.
 func _update_loops(delta: float) -> void:
 	var want := {} # key -> [sound, position, pitch]
 	if sim != null and _still < 0.2:
 		for u: E.Unit in sim.units:
 			if u.alive and u.kind == E.Kind.OVERLORD and u.in_beam:
 				want["beam%d" % u.id] = ["beam_loop", u.pos + Vector2(0, 60), 0.85 if u.beam_target != null or sim.pins_bull(u) else 1.0]
-		var tr: E.Tractor = sim.tractor
-		if tr.rider != null:
-			want["tractor"] = ["tractor_loop", tr.pos, 1.0 if tr.dir == 0.0 else 1.12]
 	for key: String in want:
 		if not _loops.has(key):
 			var s := _stream(want[key][0])

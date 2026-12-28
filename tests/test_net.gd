@@ -195,7 +195,7 @@ func _run() -> void:
 	_check(solo.humans == solo_seats, "with the same seats")
 	for i in 2:
 		await physics_frame
-		solo.sim._win(1, Sim.Win.TRACTOR)
+		solo.sim._win(1, Sim.Win.BULL)
 		await physics_frame
 		if i == 0:
 			solo._advance_map()
@@ -224,7 +224,7 @@ func _run() -> void:
 	_check(solo.notice.contains("best of 5"), "the match says it's best of 5 (%s)" % solo.notice)
 	for i in 3:
 		await physics_frame
-		solo.sim._win(0, Sim.Win.TRACTOR)
+		solo.sim._win(0, Sim.Win.BULL)
 		await physics_frame
 		if i < 2:
 			_check(solo.match_winner < 0, "%d map wins don't take a best of 5" % (i + 1))
@@ -241,36 +241,6 @@ func _run() -> void:
 	solo.end_match()
 	solo.set_maps_to_win(2)
 
-	_current = "offline: rounds take turns between the tractor and the bull, or stick to one"
-	_check(solo.objectives == Main.Objectives.TAKE_TURNS, "rounds start out taking turns")
-	solo.start_local(1)
-	await _settle()
-	var first: int = solo.sim.objective
-	_check(solo.notice.begins_with(Sim.OBJECTIVE_NAMES[first] + " round."), "the round says which it is as it starts (%s)" % solo.notice)
-	var seen := [first]
-	for i in 3:
-		solo._advance_map()
-		await physics_frame
-		seen.append(solo.sim.objective)
-	_check(seen == [first, 1 - first, first, 1 - first], "each round swaps (%s)" % [seen])
-	solo.end_match()
-	solo.start_local(1)
-	await _settle()
-	_check(solo.sim.objective == first, "and the next match carries on the turns (%d after %s)" % [solo.sim.objective, seen])
-	_check(solo.set_objectives(Main.Objectives.BULL) == "" and Settings.value("objectives") == Main.Objectives.BULL, "the bull can be picked for every round, and is saved")
-	seen = []
-	for i in 3:
-		solo._advance_map()
-		await physics_frame
-		seen.append(solo.sim.objective)
-	_check(seen == [Sim.Objective.BULL, Sim.Objective.BULL, Sim.Objective.BULL], "then every round is a bull round (%s)" % [seen])
-	solo.set_objectives(Main.Objectives.TRACTOR)
-	solo._advance_map()
-	await physics_frame
-	_check(solo.sim.objective == Sim.Objective.TRACTOR and solo.sim.bull.pos == solo.sim.map.bull_start, "or a tractor round")
-	solo.sim._win(0, Sim.Win.BULL)
-	solo.end_match()
-	solo.set_objectives(Main.Objectives.TAKE_TURNS)
 	solo.queue_free()
 	_report()
 
@@ -312,12 +282,12 @@ func _run() -> void:
 
 	_current = "new map for everyone"
 	host.map_wins = [1, 0]
-	host.map_results = [[0, Sim.Win.TRACTOR]] # as if the host's last map had been won that way
+	host.map_results = [[0, Sim.Win.BULL]] # as if the host's last map had been won that way
 	host._new_map()
 	var ep: int = host._epoch
 	_check(await _until(func() -> bool: return c1._epoch == ep and c2._epoch == ep and c1.sim.tick > 120 and c2.sim.tick > 120, 5.0), "clients should follow to the new map")
 	_check(c1._seed == host._seed and c2._seed == host._seed, "same seed everywhere")
-	_check(c1.map_results == [[0, Sim.Win.TRACTOR]] and c2.map_wins == [1, 0], "and the match so far, for the win screen (%s)" % [c1.map_results])
+	_check(c1.map_results == [[0, Sim.Win.BULL]] and c2.map_wins == [1, 0], "and the match so far, for the win screen (%s)" % [c1.map_results])
 	_check_sync(host, c1, 100)
 	_check_sync(host, c2, 100)
 	_report()
@@ -639,10 +609,6 @@ func _lobby_tests() -> void:
 	lh.set_maps_to_win(2)
 	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.maps_to_win == 2), 3.0),
 			"and back to best of 3")
-	_check(la.set_objectives(Main.Objectives.BULL) != "" and la.objectives == Main.Objectives.TAKE_TURNS, "only the host picks between the tractor and the bull")
-	_check(lh.set_objectives(Main.Objectives.BULL) == "", "the host makes every round a bull round")
-	_check(await _until(func() -> bool: return [la, lb, lc, ld].all(func(g) -> bool: return g.objectives == Main.Objectives.BULL), 3.0),
-			"and everyone sees it")
 	_report()
 
 	_current = "lobby: the match starts when everyone is ready"
@@ -685,7 +651,7 @@ func _lobby_tests() -> void:
 	# A rollback can undo a win written straight into the sim, so keep writing it.
 	_check(await _until(func() -> bool:
 		if lh.sim.winner < 0:
-			lh.sim._win(1, Sim.Win.TRACTOR)
+			lh.sim._win(1, Sim.Win.BULL)
 		return lh.match_winner == 1, 3.0), "the host's win should decide the match")
 	_report()
 

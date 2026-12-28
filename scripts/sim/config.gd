@@ -67,13 +67,10 @@ const COW_MAX_TOTAL := 12
 const COW_WANDER := 22.0
 const PROBED_VALUE := 2
 
-# Tractor and gates
-const TRACTOR_HALF := Vector2(32, 20)
-const TRACTOR_SPEED := 13.0 # "3 mph"
+# Gates
 const GATE_RADIUS := 22.0
 
-# Bull: the tractor's stand-in on bull rounds. Greys on foot spook it, and it
-# walks away from whichever side has more of them.
+# Bull: Greys on foot spook it, and it walks away from whichever side has more of them.
 const BULL_HALF := Vector2(26, 17)
 const BULL_RANGE := 120.0 # how close a Grey has to be to spook it
 const BULL_REACH_Y := 80.0 # and how near the ground its feet have to be

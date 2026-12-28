@@ -16,7 +16,7 @@ const SLIDE := 0.45 # seconds the pop-up takes to slide off and the board to sli
 const GREY_SCALE := 1.12 # as the arena draws them
 
 ## What each kind of win is called on the pop-up, by Sim.Win.
-const POP_NAMES := ["", "MILITARY VICTORY", "ECONOMIC VICTORY", "TRACTOR VICTORY", "BULL VICTORY"]
+const POP_NAMES := ["", "MILITARY VICTORY", "ECONOMIC VICTORY", "BULL VICTORY"]
 
 
 ## Draw the whole screen on `hud`, `t` seconds after the win was confirmed.
@@ -151,8 +151,6 @@ static func _draw_slot(hud, r: Rect2, i: int, result: Array, k: float, match_ove
 	var p := r.get_center() + Vector2(0, -12)
 	var at: float = hud._t + i * 0.37 # each card's animation a little out of step with the others
 	match how:
-		Sim.Win.TRACTOR:
-			_tractor_icon(hud, p, sc, team, at)
 		Sim.Win.BULL:
 			_bull_icon(hud, p, sc, team, at)
 		Sim.Win.MILITARY:
@@ -172,38 +170,6 @@ static func _tex(hud, name: String, team: int, pos: Vector2, pivot: Vector2, sca
 	hud.draw_set_transform(pos, rot, Vector2(scale / Art.RS, scale / Art.RS))
 	hud.draw_texture(Art.tex(name, team), -pivot * Art.RS, mod)
 	hud.draw_set_transform(Vector2.ZERO)
-
-
-## A grey of `team` driving the tractor on the spot: the engine shakes it, the
-## wheels turn, exhaust puffs off the back and the rider bounces along.
-static func _tractor_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
-	var c: Color = Cfg.TEAM_COLORS[team]
-	var shake := sin(t * 40.0) * 0.6 + sin(t * 9.0) * 0.5 # engine rumble plus a bumpy field
-	var o := p + Vector2(0, 17.0 + shake) * sc # the tractor's own centre
-	# Exhaust: puffs rise and grow from the stack at the back, fading as they go.
-	for k in 3:
-		var ph := fmod(t * 1.6 + k / 3.0, 1.0)
-		var pp := o + Vector2(-26.0 - 14.0 * ph, -40.0 - 20.0 * ph) * sc
-		hud.draw_circle(pp, (2.5 + 5.0 * ph) * sc, Color(0.75, 0.75, 0.82, 0.55 * (1.0 - ph)), true, -1.0, true)
-	# The rider sits where the sim puts one (its centre 29 px over the tractor's) and
-	# bounces a beat behind the tractor.
-	var bounce := maxf(0.0, sin(t * 9.0 - 0.6)) * 1.6
-	var feet := o + Vector2(0, -14.0 - bounce) * sc
-	for side in [-1.0, 1.0]:
-		var hip := feet + Vector2(side * 3.5, -7.0) * sc * GREY_SCALE
-		var foot := o + Vector2(side * 3.5 + 5.0, -16.0) * sc
-		hud.draw_line(hip, foot, INK, 6.0 * sc, true)
-		hud.draw_line(hip, foot, c.darkened(0.45), 3.2 * sc, true)
-	_tex(hud, "grey", team, o + Vector2(0, -29.0 - bounce) * sc, Vector2(18, 24), sc * GREY_SCALE, sin(t * 4.5) * 0.05)
-	_tex(hud, "tractor", -1, o, Vector2(44, 38), sc)
-	var spin := t * 7.0
-	_tex(hud, "wheel", -1, o + Vector2(-17, 5) * sc, Vector2(16, 16), sc * 30.0 / 32.0, spin)
-	_tex(hud, "wheel", -1, o + Vector2(19, 10) * sc, Vector2(16, 16), sc * 20.0 / 32.0, spin * 1.5)
-	# Dust kicked up behind the back wheel.
-	for k in 2:
-		var ph := fmod(t * 2.4 + k * 0.5, 1.0)
-		var dp := o + Vector2(-34.0 - 12.0 * ph, 18.0 - 6.0 * ph) * sc
-		hud.draw_circle(dp, (1.5 + 3.0 * ph) * sc, Color(0.62, 0.52, 0.42, 0.5 * (1.0 - ph)), true, -1.0, true)
 
 
 ## A grey of `team` shooing the bull along: the bull trots on the spot, snorting,

@@ -24,7 +24,7 @@ func _init() -> void:
 						var o: E.Unit = sim.overlord(ev["team"])
 						key += " while " + str(tasks[o.id]) + (" (low)" if ev["pos"].y > 450 else " (high)")
 					tally[key] = tally.get(key, 0) + 1
-		print("seed %d: %s t=%d silo=%s lives=%d/%d tractor=%d" % [100 + s, Sim.WIN_NAMES[sim.win_reason] if sim.winner >= 0 else "none", int(sim.time), sim.silo, sim.overlord(0).lives, sim.overlord(1).lives, int(sim.tractor.pos.x)])
+		print("seed %d: %s t=%d silo=%s lives=%d/%d bull=%d" % [100 + s, Sim.WIN_NAMES[sim.win_reason] if sim.winner >= 0 else "none", int(sim.time), sim.silo, sim.overlord(0).lives, sim.overlord(1).lives, int(sim.bull.pos.x)])
 		sim.dispose()
 	for k in tally:
 		print("%4d  %s" % [tally[k], k])

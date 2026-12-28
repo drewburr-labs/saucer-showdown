@@ -47,7 +47,6 @@ var silo_point: Array[Vector2] = []
 var crop_x: Array[float] = []
 var overlord_spawn: Array[Vector2] = []
 var pasture := Vector2(500, 780) # x range, on the ground
-var tractor_start := Vector2.ZERO
 var bull_start := Vector2.ZERO
 var barn := Rect2()
 
@@ -79,7 +78,6 @@ func _build_farm() -> void:
 	silo_point = [Vector2(40, T2 - Cfg.GREY_HALF.y), Vector2(Cfg.W - 40, T2 - Cfg.GREY_HALF.y)]
 	crop_x = [150.0, Cfg.W - 150.0]
 	overlord_spawn = [Vector2(150, 190), Vector2(Cfg.W - 150, 190)]
-	tractor_start = Vector2(Cfg.W / 2.0, Cfg.GROUND_Y - Cfg.TRACTOR_HALF.y)
 	bull_start = Vector2(Cfg.W / 2.0, Cfg.GROUND_Y - Cfg.BULL_HALF.y)
 	barn = Rect2(520, T2, 240, Cfg.GROUND_Y - T2)
 

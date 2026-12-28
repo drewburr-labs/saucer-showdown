@@ -5,7 +5,7 @@ extends Control
 ## The "map" picture draws the farm itself from MapData, with labels.
 ##
 ## Scenes play out left to right, so "your" team is Kepler (green), whose silo,
-## crop circle and tractor run are on the right; Zeta (purple) is the enemy.
+## crop circle are on the right; Zeta (purple) is the enemy.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const Art = preload("res://scripts/view/art.gd")
@@ -70,10 +70,10 @@ func _economic(w: float, h: float) -> void:
 	_word(Vector2(w - 62.0, 32.0), "×12", 24, GOLD)
 
 
-func _tractor(w: float, h: float) -> void:
+func _bull_home(w: float, h: float) -> void:
 	var gy := h - 14.0
 	_crop_flag(Vector2(w - 44.0, gy), US, 0.75)
-	WinScreen._tractor_icon(self, Vector2(w * 0.38, gy - 46.0), 1.15, US, _t)
+	WinScreen._bull_icon(self, Vector2(w * 0.38, gy - 37.0 * 1.15), 1.15, US, _t)
 
 
 # --- Overlord ----------------------------------------------------------------------
@@ -327,68 +327,6 @@ func _cow_probe(w: float, h: float) -> void:
 		_word(Vector2(minf(cow.x + 22.0, w - 40.0), cow.y - 18.0), "×2", 20, GOLD)
 
 
-# --- Tractor -----------------------------------------------------------------------
-
-## A Grey walks up to the parked tractor and climbs on.
-func _tr_board(w: float, h: float) -> void:
-	var cycle := 3.4
-	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var o := Vector2(w * 0.62, gy - Cfg.TRACTOR_HALF.y * 0.95)
-	var sc := 0.95
-	if k < 1.4:
-		_tractor_parked(o, sc)
-		var x := lerpf(10.0, o.x - 46.0, minf(k / 1.1, 1.0))
-		var feet := Vector2(x, gy)
-		var j := (k - 1.1) / 0.3
-		if j > 0.0:
-			feet = Vector2(lerpf(o.x - 46.0, o.x, j), lerpf(gy, o.y - 14.0 * sc, j) - sin(j * PI) * 20.0)
-		_grey(feet, sc, US, _t * 11.0 if k < 1.1 else 0.0)
-		if k > 0.9:
-			_word(Vector2(o.x - 70.0, o.y - 50.0), "use", 18, GOLD)
-	else:
-		WinScreen._tractor_icon(self, o - Vector2(0, 17.0) * sc, sc, US, _t)
-
-
-## The tractor rolls along and flattens an enemy Grey in front of it.
-func _tr_squash(w: float, h: float) -> void:
-	var cycle := 3.0
-	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var sc := 0.85
-	var foe := w * 0.72
-	var hit_x := foe - (Cfg.TRACTOR_HALF.x + 4.0) * sc
-	var impact := 0.9 # seconds into the loop: soon, so there's little waiting for it
-	var speed := w * 0.1
-	var x := hit_x + (k - impact) * speed
-	var o := Vector2(x, gy - Cfg.TRACTOR_HALF.y * sc)
-	if k < impact:
-		_grey(Vector2(foe, gy), 0.85, THEM, 0.0, true)
-	else:
-		_poof(Vector2(foe, gy - 16.0), (k - impact) / 0.6)
-	WinScreen._tractor_icon(self, o - Vector2(0, 17.0) * sc, sc, US, _t)
-
-
-## The tractor rolls into the crop circle by your flag.
-func _tr_flag(w: float, h: float) -> void:
-	var cycle := 3.8
-	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var circle := Vector2(w * 0.74, gy)
-	_crop_flag(circle, US, 0.8, true, false)
-	var sc := 0.8
-	var x := lerpf(w * 0.1, circle.x, _smooth(k / 2.2))
-	WinScreen._tractor_icon(self, Vector2(x, gy - Cfg.TRACTOR_HALF.y * sc - 17.0 * sc), sc, US, _t if k < 2.2 else 0.0)
-	_crop_flag(circle, US, 0.8, false, true) # the flag in front, so the tractor never hides it
-	if k > 2.2:
-		var p := clampf((k - 2.2) / 0.3, 0.0, 1.0)
-		_word(Vector2(w * 0.5 - 30.0, 34.0), "WIN!", int(14 + 14 * p), GOLD)
-		for i in 6:
-			var ang := TAU * i / 6.0 + k
-			var d := 20.0 + 30.0 * fmod(k - 2.2, 0.8) / 0.8
-			draw_circle(circle + Vector2(0, -30) + Vector2.from_angle(ang) * d, 2.5, Color(GOLD, 0.8), true, -1.0, true)
-
-
 # --- Stations and wormholes --------------------------------------------------------
 
 ## A Grey carries a cow into a station and comes out a warrior.
@@ -521,17 +459,17 @@ func _ov_bank(w: float, h: float) -> void:
 	_bank_by_beam(w, h, fmod(_t, 3.4))
 
 
-## A warrior walks over a cow and up to the tractor: it can't pick up the one
-## or climb onto the other.
+## A warrior walks over a cow and up to the bull: it can't pick up the one, and
+## the other takes no notice.
 func _warrior_limits(w: float, h: float) -> void:
 	var cycle := 4.0
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
 	var cow_x := w * 0.36
-	var tr := Vector2(w * 0.8, gy - Cfg.TRACTOR_HALF.y * 0.8)
-	_tractor_parked(tr, 0.8)
+	var bull := Vector2(w * 0.8, gy - Cfg.BULL_HALF.y * 0.8)
+	_bull(bull, 0.8, 1.0, 0.0)
 	_cow_walking(Vector2(cow_x + sin(_t * 0.7) * 4.0, gy - 12.0), 0.85, _t * 2.0)
-	var stop := tr.x - 44.0
+	var stop := bull.x - 48.0
 	var x := minf(lerpf(-12.0, stop, k / 2.6), stop)
 	var feet := Vector2(x, gy)
 	_warrior_walking(feet, 0.9, US, _t * 11.0 if x < stop else 0.0)
@@ -540,7 +478,7 @@ func _warrior_limits(w: float, h: float) -> void:
 	if at_cow > 0.0:
 		_no(Vector2(cow_x, gy - 42.0), at_cow)
 	if x >= stop - 1.0 and k < cycle - 0.2:
-		_no(tr + Vector2(0, -46.0), clampf((k - 2.6) / 0.2, 0.0, 1.0))
+		_no(bull + Vector2(0, -46.0), clampf((k - 2.6) / 0.2, 0.0, 1.0))
 
 
 ## A Grey in warrior armour with its ray gun, walking (`walk` is its stride).
@@ -634,96 +572,6 @@ func _heist(w: float, h: float) -> void:
 	if k > grab - 0.3 and k < grab + 0.5:
 		_word(Vector2(sp.x - 62.0, hang.y - 4.0), "use", 18, GOLD)
 	_saucer(sp, 0.55, US)
-
-
-# --- More tractor -------------------------------------------------------------------
-
-## Which way it goes: toward Zeta's circle on the left, Kepler's on the right.
-func _tr_sides(w: float, h: float) -> void:
-	var gy := h - 14.0
-	_crop_flag(Vector2(30.0, gy), THEM, 0.5)
-	_crop_flag(Vector2(w - 30.0, gy), US, 0.5)
-	_tractor_parked(Vector2(w * 0.5, gy - Cfg.TRACTOR_HALF.y * 0.7), 0.7)
-	for side: float in [-1.0, 1.0]:
-		var team := THEM if side < 0.0 else US
-		var c: Color = Cfg.TEAM_COLORS[team].lightened(0.2)
-		var pulse := fmod(_t * 1.2 + (0.5 if side > 0.0 else 0.0), 1.0)
-		for n in 3:
-			var x := w * 0.5 + side * (38.0 + n * 12.0 + pulse * 10.0)
-			var a := (1.0 - pulse) * (1.0 - n * 0.25)
-			draw_polyline(PackedVector2Array([Vector2(x - side * 5.0, 26.0), Vector2(x, 33.0), Vector2(x - side * 5.0, 40.0)]),
-					Color(c, a), 3.0, true)
-		var label := "Zeta" if side < 0.0 else "Kepler"
-		var tw := Art.title_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_word(Vector2(30.0 - tw * 0.5 if side < 0.0 else w - 30.0 - tw * 0.5, 22.0), label, 15, c)
-
-
-## The driver hops off; an enemy Grey climbs on and drives it back.
-func _tr_steal(w: float, h: float) -> void:
-	var cycle := 4.2
-	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var sc := 0.8
-	var y := gy - Cfg.TRACTOR_HALF.y * sc
-	var stop := w * 0.5
-	var x := stop
-	var hop := 0.8
-	var board := 2.0
-	if k < hop:
-		x = stop - (hop - k) * 30.0
-	elif k > board:
-		x = stop - (k - board) * 30.0
-	var o := Vector2(x, y)
-	var a := 1.0 - clampf((k - 3.9) / 0.3, 0.0, 1.0)
-	if k < hop:
-		_tractor_driven(o, sc, US, 1.0)
-	elif k < board:
-		_tractor_parked(o, sc)
-	else:
-		_tractor_driven(o, sc, THEM, -1.0)
-	# Our Grey hops off backwards and wanders off.
-	if k >= hop:
-		var f := clampf((k - hop) / 0.4, 0.0, 1.0)
-		var seat := o + Vector2(0, -14.0 * sc)
-		var off := Vector2(seat.x - 40.0 * f - (k - hop - 0.4) * 70.0 * float(k > hop + 0.4), lerpf(seat.y, gy, f) - sin(f * PI) * 16.0)
-		_grey(off, sc, US, _t * 11.0 if k > hop + 0.4 else 0.0, true, a)
-	# The enemy walks in from the right and climbs on.
-	if k > 1.0 and k < board:
-		var g := clampf((k - 1.0) / 0.7, 0.0, 1.0)
-		var feet := Vector2(lerpf(w + 12.0, stop + 34.0, g), gy)
-		if k > 1.7:
-			var j := (k - 1.7) / 0.3
-			feet = Vector2(lerpf(stop + 34.0, stop, j), lerpf(gy, y - 14.0 * sc, j) - sin(j * PI) * 14.0)
-		_grey(feet, sc, THEM, _t * 11.0 if k < 1.7 else 0.0, true)
-
-
-## A shot from an enemy saucer knocks the driver off; the tractor stops.
-func _tr_shot(w: float, h: float) -> void:
-	var cycle := 3.4
-	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var sc := 0.8
-	var y := gy - Cfg.TRACTOR_HALF.y * sc
-	var hit := 1.0
-	var x := w * 0.32 + minf(k, hit) * 26.0
-	var o := Vector2(x, y)
-	var seat := o + Vector2(0, -14.0 * sc)
-	var foe := Vector2(w * 0.82, 22.0 + sin(_t * 2.0) * 2.0)
-	var shot := 0.6
-	var fly := (k - shot) / (hit - shot)
-	if k < hit:
-		_tractor_driven(o, sc, US, 1.0)
-	else:
-		_tractor_parked(o, sc)
-		_poof(seat + Vector2(0, -16.0), (k - hit) / 0.5)
-	if fly >= 0.0 and fly < 1.0:
-		var from := foe + Vector2(-20.0, 10.0)
-		var to := seat + Vector2(0, -18.0)
-		var b := from.lerp(to, fly)
-		var dir := (to - from).normalized()
-		draw_line(b - dir * 14.0, b, Color(Cfg.TEAM_COLORS[THEM].lightened(0.5), 0.9), 4.0, true)
-		draw_circle(b, 3.0, Color.WHITE, true, -1.0, true)
-	_saucer(foe, 0.55, THEM)
 
 
 # --- Bull ---------------------------------------------------------------------------
@@ -1167,8 +1015,8 @@ func _map(w: float, h: float) -> void:
 		_station_at(at.call(m.stations[i]), -1, s * 1.1)
 	for p: Vector2 in m.wormholes:
 		_wormhole(at.call(p), s * 1.2)
-	_tractor_parked(at.call(m.tractor_start), s * 1.1)
-	# Cows amble back and forth in the pasture, either side of the tractor.
+	_bull(at.call(m.bull_start), s * 1.1, 1.0, 0.0)
+	# Cows amble back and forth in the pasture, either side of the bull.
 	var homes := [m.pasture.x + 30.0, m.pasture.x + 70.0, m.pasture.y - 45.0]
 	for i in homes.size():
 		var x: float = homes[i] + sin(_t * 0.5 + i * 2.1) * 16.0
@@ -1186,7 +1034,7 @@ func _map(w: float, h: float) -> void:
 	lbl.call(Vector2(640, m.stations[1].y - 46.0), "Probe Stations")
 	lbl.call(Vector2(m.wormholes[0].x, m.wormholes[0].y - 34.0), "Wormhole")
 	lbl.call(Vector2(m.wormholes[1].x, m.wormholes[1].y - 34.0), "Wormhole")
-	lbl.call(Vector2(640, Cfg.GROUND_Y + 34.0), "Tractor · pasture with cows")
+	lbl.call(Vector2(640, Cfg.GROUND_Y + 34.0), "Bull · pasture with cows")
 	lbl.call(Vector2(m.crop_x[0], Cfg.GROUND_Y + 34.0), "Zeta crop circle")
 	lbl.call(Vector2(m.crop_x[1], Cfg.GROUND_Y + 34.0), "Kepler crop circle")
 	lbl.call(Vector2(14, 246), "Zeta silo", false)
@@ -1363,30 +1211,6 @@ func _texf(name: String, team: int, pos: Vector2, pivot: Vector2, sc: float, fli
 	draw_set_transform(pos, rot, Vector2((-1.0 if flip else 1.0) * sc / Art.RS, sc / Art.RS))
 	draw_texture(Art.tex(name, team), -pivot * Art.RS)
 	draw_set_transform(Vector2.ZERO)
-
-
-## The tractor being driven `face` (1 right, -1 left) by a Grey of `team`:
-## the engine shakes it, the wheels turn and exhaust puffs off the back.
-func _tractor_driven(o: Vector2, sc: float, team: int, face: float) -> void:
-	var flip := face < 0.0
-	var shake := sin(_t * 40.0) * 0.6 * sc
-	var p := o + Vector2(0, shake)
-	for k in 3:
-		var ph := fmod(_t * 1.6 + k / 3.0, 1.0)
-		var pp := p + Vector2(face * (-26.0 - 14.0 * ph), -40.0 - 20.0 * ph) * sc
-		draw_circle(pp, (2.5 + 5.0 * ph) * sc, Color(0.75, 0.75, 0.82, 0.55 * (1.0 - ph)), true, -1.0, true)
-	var bounce := maxf(0.0, sin(_t * 9.0 - 0.6)) * 1.6 * sc
-	_grey(p + Vector2(0, -14.0 * sc - bounce), sc, team, 0.0, flip)
-	_texf("tractor", -1, p, Vector2(44, 38), sc, flip)
-	var spin := _t * 7.0 * face
-	_texf("wheel", -1, p + Vector2(-17.0 * face, 5.0) * sc, Vector2(16, 16), sc * 30.0 / 32.0, false, spin)
-	_texf("wheel", -1, p + Vector2(19.0 * face, 10.0) * sc, Vector2(16, 16), sc * 20.0 / 32.0, false, spin * 1.5)
-
-
-func _tractor_parked(o: Vector2, sc: float) -> void:
-	WinScreen._tex(self, "tractor", -1, o, Vector2(44, 38), sc)
-	WinScreen._tex(self, "wheel", -1, o + Vector2(-17, 5) * sc, Vector2(16, 16), sc * 30.0 / 32.0)
-	WinScreen._tex(self, "wheel", -1, o + Vector2(19, 10) * sc, Vector2(16, 16), sc * 20.0 / 32.0)
 
 
 ## A team's silo wall with its ledge, on the ground at `base`.

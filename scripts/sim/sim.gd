@@ -14,26 +14,20 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 5
+const STATE_VERSION := 6
 
-enum Win { NONE, MILITARY, ECONOMIC, TRACTOR, BULL }
-const WIN_NAMES := ["", "Military", "Economic", "Tractor", "Bull"]
-## What the round's third win is fought over: the tractor a Grey rides home,
-## or the bull that Greys herd into their pen. A round has one or the other.
-enum Objective { TRACTOR, BULL }
-const OBJECTIVE_NAMES := ["Tractor", "Bull"]
+enum Win { NONE, MILITARY, ECONOMIC, BULL }
+const WIN_NAMES := ["", "Military", "Economic", "Bull"]
 
 var map: MapData
 var rng := RandomNumberGenerator.new()
 var greys_per_team := 1
 var skill := Bot.Skill.NORMAL # how well the bots play; fixed for the match
-var objective := Objective.TRACTOR # fixed for the round
 var units: Array = [] # E.Unit, ordered team 0 [Overlord, greys...], then team 1
 var cows: Array = [] # E.Cow
 var bolts: Array = [] # E.Bolt
 var wrecks: Array = [] # E.Wreck
-var tractor: E.Tractor # parked for good on a bull round
-var bull: E.Bull # only in play on a bull round
+var bull: E.Bull
 var bots: Array = [] # Bot, one per unit, same order as units
 var station_owner: Array[int] = [] # -1 neutral, else team
 var silo: Array[int] = [0, 0]
@@ -46,11 +40,10 @@ var _cow_t := Cfg.COW_SPAWN_EVERY
 var _next_id := 0 # every unit, cow, bolt and wreck gets a unique id
 
 
-func _init(p_seed: int = 1, p_greys: int = 1, p_skill: int = Bot.Skill.NORMAL, p_objective: int = Objective.TRACTOR) -> void:
+func _init(p_seed: int = 1, p_greys: int = 1, p_skill: int = Bot.Skill.NORMAL) -> void:
 	rng.seed = p_seed
 	greys_per_team = p_greys
 	skill = clampi(p_skill, Bot.Skill.EASY, Bot.Skill.HARD)
-	objective = Objective.BULL if p_objective == Objective.BULL else Objective.TRACTOR
 	map = MapData.new()
 	for i in map.stations.size():
 		station_owner.append(-1)
@@ -58,8 +51,6 @@ func _init(p_seed: int = 1, p_greys: int = 1, p_skill: int = Bot.Skill.NORMAL, p
 		_add_unit(team, E.Kind.OVERLORD, 0)
 		for i in greys_per_team:
 			_add_unit(team, E.Kind.GREY, i)
-	tractor = E.Tractor.new()
-	tractor.pos = map.tractor_start
 	bull = E.Bull.new()
 	bull.pos = map.bull_start
 	for u: E.Unit in units:
@@ -79,7 +70,6 @@ func dispose() -> void:
 		c.holder = null
 	for w: E.Wreck in wrecks:
 		w.owner = null
-	tractor.rider = null
 	for b: Bot in bots:
 		b.sim = null
 		b.task_unit = null
@@ -102,19 +92,16 @@ func spawn_point(u: E.Unit) -> Vector2:
 	return map.grey_spawn(u.team, u.slot)
 
 
-func tractor_dir(team: int) -> float:
+## Which way `team`'s crop circle lies along the ground.
+func home_dir(team: int) -> float:
 	return -1.0 if team == 0 else 1.0
-
-
-func bull_round() -> bool:
-	return objective == Objective.BULL
 
 
 ## Whether `u` is a Grey the bull shies from: on foot near it, down by the
 ## ground, with no cow in its arms, and neither a warrior nor still shielded
 ## from a respawn.
 func spooks_bull(u: E.Unit) -> bool:
-	return objective == Objective.BULL and u.kind == E.Kind.GREY and u.alive and not u.warrior \
+	return u.kind == E.Kind.GREY and u.alive and not u.warrior \
 			and u.held_by == null and u.shield_t <= 0.0 and u.carrying == null \
 			and absf(u.pos.x - bull.pos.x) <= Cfg.BULL_RANGE \
 			and u.pos.y + u.half.y >= Cfg.GROUND_Y - Cfg.BULL_REACH_Y
@@ -127,13 +114,13 @@ func bull_pinned() -> bool:
 
 
 func pins_bull(u: E.Unit) -> bool:
-	return objective == Objective.BULL and u.kind == E.Kind.OVERLORD and u.alive and u.in_beam \
+	return u.kind == E.Kind.OVERLORD and u.alive and u.in_beam \
 			and _in_beam(u, bull.pos, Cfg.BULL_HALF)
 
 
 ## Whether `u` is spooking the bull from the side that sends it to u's own pen.
 func herding(u: E.Unit) -> bool:
-	return spooks_bull(u) and (u.pos.x - bull.pos.x) * tractor_dir(u.team) < 0.0
+	return spooks_bull(u) and (u.pos.x - bull.pos.x) * home_dir(u.team) < 0.0
 
 
 ## Advance one tick from an InputFrame: humans' inputs are applied, bots think.
@@ -162,10 +149,7 @@ func step() -> void:
 	for u: E.Unit in units:
 		_step_unit(u, dt)
 	_step_beams(dt)
-	if objective == Objective.BULL:
-		_step_bull(dt)
-	else:
-		_step_tractor(dt)
+	_step_bull(dt)
 	_step_cows(dt)
 	_step_gates(dt)
 	_step_bolts(dt)
@@ -187,7 +171,7 @@ func _add_unit(team: int, kind: int, slot: int) -> void:
 	u.half = Cfg.OV_HALF if kind == E.Kind.OVERLORD else Cfg.GREY_HALF
 	u.lives = Cfg.OVERLORD_LIVES
 	u.hp = Cfg.OV_HP
-	u.facing = tractor_dir(1 - team)
+	u.facing = home_dir(1 - team)
 	u.pos = spawn_point(u)
 	units.append(u)
 
@@ -257,30 +241,10 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 	var jump_pressed := u.in_jump and not u.prev_jump
 	var action_pressed := u.in_action and not u.prev_action
 
-	if u.riding:
-		u.pos = tractor.pos + Vector2(0.0, -(Cfg.TRACTOR_HALF.y + u.half.y) + 6.0)
-		u.vel = Vector2.ZERO
-		u.facing = tractor_dir(u.team)
-		if action_pressed or jump_pressed:
-			u.riding = false
-			tractor.rider = null
-			u.vel.y = -Cfg.GREY_JUMP * 0.6
-		return
-
 	if action_pressed and not u.warrior:
-		# A cow in reach comes first: next to the tractor, a second press boards.
 		var cow = cow_in_reach(u)
 		if cow != null:
 			_grab_cow(cow, u)
-		elif objective == Objective.TRACTOR and tractor.rider == null and _overlap(u.pos, u.half, tractor.pos, Cfg.TRACTOR_HALF):
-			_drop_cow(u)
-			u.riding = true
-			u.grounded = false
-			u.coyote_t = 0.0
-			u.jump_buf = 0.0
-			u.on_plat = -1
-			tractor.rider = u
-			return
 		else:
 			_drop_cow(u)
 
@@ -324,7 +288,7 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 func _try_fire(u: E.Unit) -> void:
 	if not u.in_action or u.fire_cd > 0.0:
 		return
-	if u.kind == E.Kind.GREY and (not u.warrior or u.riding or u.held_by != null):
+	if u.kind == E.Kind.GREY and (not u.warrior or u.held_by != null):
 		return
 	if u.kind == E.Kind.OVERLORD and (u.in_beam or u.guard_t > 0.0):
 		return
@@ -356,7 +320,7 @@ func hit(u: E.Unit, by: String = "") -> void:
 	kill(u, by)
 
 
-## `by` says what did it: "overlord", "warrior", "tractor" or "bull".
+## `by` says what did it: "overlord", "warrior" or "bull".
 func kill(u: E.Unit, by: String = "") -> void:
 	if not u.alive:
 		return
@@ -365,9 +329,6 @@ func kill(u: E.Unit, by: String = "") -> void:
 	events.append({"type": "kill", "pos": u.pos, "team": u.team, "kind": u.kind, "by": by})
 	if u.kind == E.Kind.GREY:
 		_drop_cow(u)
-		if u.riding:
-			u.riding = false
-			tractor.rider = null
 		if u.held_by != null:
 			u.held_by.beam_target = null
 			u.held_by = null
@@ -406,7 +367,7 @@ func _respawn(u: E.Unit) -> void:
 	u.coyote_t = 0.0
 	u.jump_buf = 0.0
 	u.shield_t = Cfg.OV_SHIELD_TIME if u.kind == E.Kind.OVERLORD else Cfg.SHIELD_TIME
-	u.facing = tractor_dir(1 - u.team)
+	u.facing = home_dir(1 - u.team)
 
 
 func _win(team: int, reason: int) -> void:
@@ -461,7 +422,7 @@ func _grab_beam_target(u: E.Unit) -> void:
 		u.beam_target = best
 		return
 	for g: E.Unit in units:
-		if g.team != u.team or g.kind != E.Kind.GREY or not g.alive or g.riding or g.held_by != null:
+		if g.team != u.team or g.kind != E.Kind.GREY or not g.alive or g.held_by != null:
 			continue
 		if _in_beam(u, g.pos, g.half) and u.pos.distance_to(g.pos) < best_d:
 			best_d = u.pos.distance_to(g.pos)
@@ -489,27 +450,6 @@ func _release_beam(u: E.Unit) -> void:
 		t.holder = null
 	else:
 		t.held_by = null
-
-
-# --- Tractor -------------------------------------------------------------
-
-func _step_tractor(dt: float) -> void:
-	var r = tractor.rider
-	if r == null:
-		tractor.dir = 0.0
-		return
-	var dir := tractor_dir(r.team)
-	tractor.dir = dir
-	tractor.pos.x += dir * Cfg.TRACTOR_SPEED * dt
-	# Flatten enemy greys standing in front of it.
-	var front := tractor.pos.x + dir * Cfg.TRACTOR_HALF.x
-	for u: E.Unit in units:
-		if u.team == r.team or u.kind != E.Kind.GREY or not u.alive or u.shield_t > 0.0 or u.held_by != null:
-			continue
-		if u.pos.y + u.half.y >= Cfg.GROUND_Y - 8.0 and absf(u.pos.x - front) <= u.half.x + 6.0:
-			kill(u, "tractor")
-	if (dir < 0.0 and tractor.pos.x <= map.crop_x[0]) or (dir > 0.0 and tractor.pos.x >= map.crop_x[1]):
-		_win(r.team, Win.TRACTOR)
 
 
 # --- Bull ----------------------------------------------------------------
@@ -654,7 +594,7 @@ func _step_loose_cow(c: E.Cow, dt: float) -> void:
 ## touching, or one in an enemy saucer's beam. Null if there's none.
 func cow_in_reach(u: E.Unit) -> E.Cow:
 	if not u.alive or u.kind != E.Kind.GREY or u.warrior or u.carrying != null \
-			or u.riding or u.held_by != null:
+			or u.held_by != null:
 		return null
 	var best: E.Cow = null
 	var best_d := INF
@@ -766,7 +706,7 @@ func _step_bolts(dt: float) -> void:
 				hit(u, "overlord" if b.from_kind == E.Kind.OVERLORD else "warrior")
 				bolts.erase(b)
 				break
-		if objective == Objective.BULL and bolts.has(b) \
+		if bolts.has(b) \
 				and absf(b.pos.x - bull.pos.x) <= Cfg.BULL_HALF.x + 3.0 and absf(b.pos.y - bull.pos.y) <= Cfg.BULL_HALF.y + 3.0:
 			_shoot_bull(b)
 			bolts.erase(b)
@@ -859,7 +799,7 @@ func save_state() -> PackedByteArray:
 	for u: E.Unit in units:
 		us.append([u.pos, u.vel, u.facing, u.alive, u.respawn_t, u.shield_t, u.fire_cd,
 				u.grounded, u.on_plat, u.lives, u.hp, _ref(live, u.beam_target),
-				u.warrior, u.speedy, u.hover_fuel, _ref(live, u.carrying), u.riding,
+				u.warrior, u.speedy, u.hover_fuel, _ref(live, u.carrying),
 				_ref(live, u.held_by), u.drop_t, u.gate_t,
 				u.in_move, u.in_aim, u.in_jump, u.in_action, u.in_beam,
 				u.prev_jump, u.prev_action, u.jump_buf, u.coyote_t, u.drop_held,
@@ -881,14 +821,12 @@ func save_state() -> PackedByteArray:
 				b.via_station, b.trigger_t, b.rng.state, b.rest_t, b.judged_bolt])
 	return var_to_bytes([STATE_VERSION, greys_per_team, tick, time, winner, win_reason,
 			_cow_t, _next_id, rng.state, silo.duplicate(), station_owner.duplicate(),
-			[tractor.pos, tractor.dir, _ref(live, tractor.rider)],
-			us, cs, bs, ws, bots_s, objective,
+			us, cs, bs, ws, bots_s,
 			[bull.pos, bull.vel, bull.facing, bull.temper, bull.mode, bull.mode_t,
 			bull.charge_dir, bull.charge_left, bull.near, bull.push]])
 
 
-## Rewind to a state from save_state() of a sim with the same team size. The
-## round's objective comes with it.
+## Rewind to a state from save_state() of a sim with the same team size.
 func load_state(bytes: PackedByteArray) -> void:
 	var s: Array = bytes_to_var(bytes)
 	assert(s[0] == STATE_VERSION, "snapshot is from another version")
@@ -912,15 +850,15 @@ func load_state(bytes: PackedByteArray) -> void:
 	for list: Array in [cows, bolts, wrecks]:
 		for o in list:
 			old[o.id] = o
-	cows = _restore(s[13], old, live, E.Cow)
-	bolts = _restore(s[14], old, live, E.Bolt)
-	wrecks = _restore(s[15], old, live, E.Wreck)
+	cows = _restore(s[12], old, live, E.Cow)
+	bolts = _restore(s[13], old, live, E.Bolt)
+	wrecks = _restore(s[14], old, live, E.Wreck)
 	for id in old:
 		if not live.has(id):
 			_unlink(old[id]) # gone in the restored state
 
 	# Pass 2: plain fields that need nothing else, then the links.
-	var us: Array = s[12]
+	var us: Array = s[11]
 	for i in units.size():
 		var u: E.Unit = units[i]
 		var a: Array = us[i]
@@ -928,26 +866,21 @@ func load_state(bytes: PackedByteArray) -> void:
 		u.respawn_t = a[4]; u.shield_t = a[5]; u.fire_cd = a[6]; u.grounded = a[7]
 		u.on_plat = a[8]; u.lives = a[9]; u.hp = a[10]; u.beam_target = live.get(a[11])
 		u.warrior = a[12]; u.speedy = a[13]; u.hover_fuel = a[14]
-		u.carrying = live.get(a[15]); u.riding = a[16]; u.held_by = live.get(a[17])
-		u.drop_t = a[18]; u.gate_t = a[19]
-		u.in_move = a[20]; u.in_aim = a[21]; u.in_jump = a[22]; u.in_action = a[23]
-		u.in_beam = a[24]; u.prev_jump = a[25]; u.prev_action = a[26]
-		u.jump_buf = a[27]; u.coyote_t = a[28]; u.drop_held = a[29]
-		u.guard_t = a[30]; u.guard_cd = a[31]; u.in_shield = a[32]; u.prev_shield = a[33]
+		u.carrying = live.get(a[15]); u.held_by = live.get(a[16])
+		u.drop_t = a[17]; u.gate_t = a[18]
+		u.in_move = a[19]; u.in_aim = a[20]; u.in_jump = a[21]; u.in_action = a[22]
+		u.in_beam = a[23]; u.prev_jump = a[24]; u.prev_action = a[25]
+		u.jump_buf = a[26]; u.coyote_t = a[27]; u.drop_held = a[28]
+		u.guard_t = a[29]; u.guard_cd = a[30]; u.in_shield = a[31]; u.prev_shield = a[32]
 	for i in cows.size():
-		cows[i].holder = live.get(s[13][i][4])
+		cows[i].holder = live.get(s[12][i][4])
 	for i in wrecks.size():
-		wrecks[i].owner = live.get(s[15][i][5])
-	var tr: Array = s[11]
-	tractor.pos = tr[0]
-	tractor.dir = tr[1]
-	tractor.rider = live.get(tr[2])
-	objective = s[17]
-	var bl: Array = s[18]
+		wrecks[i].owner = live.get(s[14][i][5])
+	var bl: Array = s[16]
 	bull.pos = bl[0]; bull.vel = bl[1]; bull.facing = bl[2]; bull.temper = bl[3]
 	bull.mode = bl[4]; bull.mode_t = bl[5]; bull.charge_dir = bl[6]; bull.charge_left = bl[7]
 	bull.near = bl[8]; bull.push = bl[9]
-	var bots_s: Array = s[16]
+	var bots_s: Array = s[15]
 	for i in bots.size():
 		var b: Bot = bots[i]
 		var a: Array = bots_s[i]

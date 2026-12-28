@@ -33,7 +33,6 @@ class Unit extends RefCounted:
 	var speedy := false
 	var hover_fuel := 0.0
 	var carrying = null # Cow
-	var riding := false
 	var held_by = null # Overlord beaming this grey
 	var drop_t := 0.0
 	var drop_held := false # jump is still down from dropping through a platform
@@ -89,12 +88,6 @@ class Wreck extends RefCounted:
 	var grounded := false
 	var on_plat := -1
 	var owner = null # the downed Overlord
-
-
-class Tractor extends RefCounted:
-	var pos := Vector2.ZERO
-	var rider = null # Unit
-	var dir := 0.0
 
 
 class Bull extends RefCounted:
