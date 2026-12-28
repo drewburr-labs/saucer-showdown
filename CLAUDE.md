@@ -7,6 +7,7 @@ Claude runs on a remote development machine. The user can only test, review or t
 - **Commit and push every finished piece of work without asking.** Don't stop at "want me to commit?" — just do it.
 - Push straight to `main` on `origin`, not to a feature branch. From a worktree branch: `git fetch origin && git rebase origin/main && git push origin HEAD:main`.
 - Commit in sensible steps as you go rather than one giant commit at the end, and push after each.
+- Never add Claude as a co-author of a commit. Some older commits have a `Co-Authored-By: Claude` line; don't copy it.
 - Never force-push or rewrite history that's already pushed unless the user asks.
 - Pushing is the finish line. Don't open pull requests, or offer to, unless the user asks for one.
 
