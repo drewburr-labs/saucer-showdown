@@ -55,6 +55,7 @@ func _init() -> void:
 	_check(Updater.pick_asset(assets, "macos").get("url") == "https://example.test/m.zip", "macOS asset")
 	_check(Updater.pick_asset([], "linux").is_empty(), "empty release")
 
+	_test_presets()
 	_test_retry()
 	_test_pending()
 	_test_bundle()
@@ -68,6 +69,30 @@ func _init() -> void:
 	print("ALL TESTS PASSED" if _failed == 0 else "%d FAILED" % _failed)
 	_watchdog.stop()
 	quit(1 if _failed > 0 else 0)
+
+
+## A Steam build is its platform's normal build plus the "steam" feature, which
+## is what switches the updater off; the normal ones must not have it.
+func _test_presets() -> void:
+	var cfg := ConfigFile.new()
+	_check(cfg.load("res://export_presets.cfg") == OK, "export_presets.cfg loads")
+	var by_name := {}
+	for section in cfg.get_sections():
+		if cfg.has_section_key(section, "name"):
+			by_name[cfg.get_value(section, "name")] = section
+	for pair: Array in [["Linux", "Steam Linux"], ["Windows Desktop", "Steam Windows"]]:
+		_check(by_name.has(pair[0]) and by_name.has(pair[1]), "presets %s and %s exist" % pair)
+		if not (by_name.has(pair[0]) and by_name.has(pair[1])):
+			continue
+		var normal: String = by_name[pair[0]]
+		var steam: String = by_name[pair[1]]
+		_check(cfg.get_value(normal, "custom_features") == "", "%s has no extra features" % pair[0])
+		_check(cfg.get_value(steam, "custom_features") == "steam", "%s has the steam feature" % pair[1])
+		for key in cfg.get_section_keys(normal):
+			if key not in ["name", "runnable", "custom_features", "export_path"]:
+				_check(cfg.get_value(steam, key, null) == cfg.get_value(normal, key), "%s has the same %s as %s" % [pair[1], key, pair[0]])
+		for key in cfg.get_section_keys(normal + ".options"):
+			_check(cfg.get_value(steam + ".options", key, null) == cfg.get_value(normal + ".options", key), "%s has the same %s as %s" % [pair[1], key, pair[0]])
 
 
 ## The update button after a failure asks again, but not within RETRY_MS of the failure.

@@ -202,7 +202,7 @@ relay/                 a copy of the relay's client scripts from drewburr-labs/g
   relay_protocol.gd    the wire format and the relay's address
   relay_client.gd      a game's side of the relay: host, join, send
   VERSION              the game-relay tag the copy was taken at
-export_presets.cfg     Linux, Windows and macOS export settings
+export_presets.cfg     Linux, Windows and macOS export settings, and Steam ones for Linux and Windows
 .github/workflows/
   release.yml          builds and attaches every platform to a release
   determinism.yml      checks Linux, Windows and macOS simulate identically
@@ -340,6 +340,7 @@ Use tags like `v0.2.0`. Running the workflow by hand from the Actions tab builds
 A released build checks the repo's latest release when it starts, and again whenever you press the update button on the home screen with nothing to install (it says whether the game is up to date). If that tag is newer than its own, the button offers the update; pressing it downloads the zip for the platform, checks it against the SHA-256 GitHub publishes for the asset, installs it over the running game and restarts. If that fails (say the release's builds are still being uploaded), pressing the button again asks GitHub again and installs whatever it finds. Pre-releases and drafts are never offered.
 
 - The check is off in the editor, in `dev` builds (anything not built by the workflow) and in builds exported with a `steam` feature tag, since Steam updates its own installs.
+- **Steam builds** come from the "Steam Linux" and "Steam Windows" export presets, which are the normal ones plus that tag. Every run of the Release workflow makes them and keeps them for 90 days as the run's `saucer-showdown-<tag>-steam` artifact. They must never be attached to a release: the updater would take one for a normal build. There is no Mac one yet, because Steam wants new Mac apps notarized.
 - The releases must be publicly readable. While this repo is private the check gets a 404 and stays silent.
 - On Windows the swap is done by a small script after the game exits, because a running `.exe` can't be replaced. It retries for about 30 seconds while the old `.exe` stays locked (antivirus often holds it, especially in Downloads). If the restarted game isn't the version it installed, the HUD says the update failed instead of offering it again.
 - On macOS the whole `.app` is swapped for the new one, keeping the name the player gave it. macOS runs a freshly downloaded app from a read-only copy until it's moved, so there the update asks the player to move it to Applications.

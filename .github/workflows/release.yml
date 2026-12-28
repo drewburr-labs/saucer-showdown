@@ -4,6 +4,10 @@ name: Release
 # macOS and attaches the zips to it. The release's tag becomes the game's version,
 # which is what the in-game updater compares against.
 #
+# The Steam builds are kept as a downloadable artifact of the run, never attached
+# to the release: the updater takes any asset ending in "-linux.zip" or
+# "-windows.zip", so a Steam one there could replace a player's normal build.
+#
 # "Run workflow" builds the same zips as a downloadable artifact instead,
 # without touching any release.
 
@@ -136,3 +140,25 @@ jobs:
           name: ${{ env.GAME }}-${{ env.VERSION }}
           path: build/*.zip
           retention-days: 7
+
+      # The same game with the "steam" feature, which leaves updating to Steam.
+      # Last, so trouble here can't hold up a normal release.
+      # Zipped so the Linux executable stays runnable (artifacts drop that).
+      - name: Export and zip the Steam builds
+        run: |
+          mkdir -p build/steam/linux build/steam/windows
+          ~/godot/godot --headless --path . --export-release "Steam Linux" "build/steam/linux/$GAME.x86_64"
+          ~/godot/godot --headless --path . --export-release "Steam Windows" "build/steam/windows/$GAME.exe"
+          test -s "build/steam/linux/$GAME.x86_64"
+          test -s "build/steam/windows/$GAME.exe"
+          chmod +x "build/steam/linux/$GAME.x86_64"
+          (cd build/steam/linux && zip -9 -q "../$GAME-$VERSION-steam-linux.zip" "$GAME.x86_64")
+          (cd build/steam/windows && zip -9 -q "../$GAME-$VERSION-steam-windows.zip" "$GAME.exe")
+          ls -l build/steam/*.zip
+
+      - name: Keep the Steam builds as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.GAME }}-${{ env.VERSION }}-steam
+          path: build/steam/*.zip
+          retention-days: 90
