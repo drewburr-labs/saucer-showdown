@@ -9,6 +9,7 @@ extends SceneTree
 const Watchdog = preload("res://tests/watchdog.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Updater = preload("res://scripts/update/updater.gd")
+const SteamLink = preload("res://scripts/steam/steam.gd")
 
 const SCRATCH := "user://test_menus_settings.cfg"
 const SIDES := [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]
@@ -18,6 +19,17 @@ const SIDES := [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]
 class FakeUpdater extends Updater:
 	func enabled() -> bool:
 		return true
+
+
+## Steam, running and with a room to invite friends to.
+class FakeSteam extends SteamLink:
+	var invited := 0
+
+	func can_invite() -> bool:
+		return true
+
+	func invite() -> void:
+		invited += 1
 
 
 ## Fails the run, saying where it was, if it takes longer than this; a normal
@@ -306,6 +318,18 @@ func _run() -> void:
 	m._room_code.gui_input.emit(click)
 	await _frames(2)
 	_check(m._room_hint.text.begins_with("Copied"), "clicking the room code copies it")
+	_check(not m._invite_btn.visible, "no Invite friends without Steam")
+	var steam := FakeSteam.new()
+	var no_steam = g.steam
+	g.steam = steam
+	await _frames(2)
+	_check(m._invite_btn.visible and not m._invite_btn.disabled, "Invite friends shows with Steam")
+	_reachable("lobby", "with Invite friends")
+	m._invite_btn.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(steam.invited == 1, "A on Invite friends opens Steam's list")
+	g.steam = no_steam
+	steam.free()
 	g.room_code = ""
 	await _frames(2)
 	var seat: Button = _first_seat(1)

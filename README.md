@@ -336,7 +336,7 @@ Online games go through a small relay so players behind home routers can connect
 The Steam builds talk to Steam through [GodotSteam](https://codeberg.org/godotsteam/godotsteam). The other builds don't carry it, and the game plays the same without it or without Steam running.
 
 - **Name:** a player who hasn't typed a name goes by their Steam one.
-- **Invites:** an invite carries the room's code, so online play still goes through the relay. Accepting one leaves whatever the player was doing and joins; if the game isn't running, Steam starts it with `-- --join=CODE`. The code goes only to the friends who are invited, never on the player's profile.
+- **Invites:** **Invite friends**, beside the room code in the online lobby, opens Steam's list of friends to invite. It only shows with Steam running. An invite carries the room's code, so online play still goes through the relay. Accepting one leaves whatever the player was doing and joins; if the game isn't running, Steam starts it with `-- --join=CODE`. The code goes only to the friends who are invited, never on the player's profile.
 - **Status:** the Steam profile shows the same line as Discord.
 
 To try it from source with Steam running, on Linux or Windows, before the game has an app ID of its own (480 is Valve's test app):

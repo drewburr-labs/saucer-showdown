@@ -79,6 +79,7 @@ var _join_btn: Button
 var _online_status: Label
 
 var _room_code: Label
+var _invite_btn: Button # Steam builds only
 var _room_hint: Label
 var _copied_t := 0.0 # how long the hint under the room code still says it was copied
 var _size_btns: Array[Button] = [] # team size, on the match settings page
@@ -1026,7 +1027,13 @@ func _build_lobby() -> void:
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 			_copy_room_code())
-	code_box.add_child(_room_code)
+	var code_row := UI.row(24)
+	code_box.add_child(code_row)
+	code_row.add_child(_room_code)
+	_invite_btn = UI.button("Invite friends", func() -> void: game.steam.invite())
+	_invite_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_invite_btn.visible = false
+	code_row.add_child(_invite_btn)
 	_room_hint = UI.label("", 15, UI.DIM)
 	code_box.add_child(_room_hint)
 	var match_box := UI.column(6)
@@ -1195,10 +1202,13 @@ func _refresh_lobby() -> void:
 	var has_code: bool = game.room_code != ""
 	_room_code.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
 	_room_code.tooltip_text = "Click to copy" if has_code else ""
+	_invite_btn.visible = game.steam.can_invite()
+	_invite_btn.disabled = full
 	if has_code:
 		_room_code.text = "  ".join(game.room_code.split(""))
 		_room_hint.text = "Copied! Send it to your friends." if _copied_t > 0.0 \
-			else "Friends pick Play online and type this code in. Click it to copy."
+			else ("Invite Steam friends, or send anyone the code. Click it to copy." if _invite_btn.visible \
+			else "Friends pick Play online and type this code in. Click it to copy.")
 	elif game.via_relay():
 		_room_code.text = "· · · · ·"
 		_room_hint.text = "Opening a room on the relay server…"
