@@ -39,6 +39,8 @@ class Unit extends RefCounted:
 	var jump_buf := 0.0 # time left on a jump pressed in the air
 	var coyote_t := 0.0 # time left to jump after leaving the ground
 	var gate_t := 0.0
+	var upgrade_t := 0.0 # time left on a Probe Station turning it into a warrior
+	var upgrade_at := -1 # that station's index in MapData.stations
 
 	# Inputs. A human or a bot writes these before every Sim.step().
 	var in_move := Vector2.ZERO

@@ -30,7 +30,7 @@ const PROBED_SLOW := 0.65
 const GREY_RESPAWN := 3.0
 const HOVER_TIME := 0.7 # a full tank; landing refills it at once
 const HOVER_RISE := 120.0
-const GATE_DWELL := 0.5
+const GATE_DWELL := 0.5 # in a wormhole
 
 # Overlords
 const OV_HALF := Vector2(24, 11)
@@ -69,6 +69,10 @@ const PROBED_VALUE := 2
 
 # Gates
 const GATE_RADIUS := 22.0
+# A Probe Station does one job, a warrior or a probed cow, then recharges.
+const STATION_RECHARGE := 15.0
+const STATION_DWELL := 0.12 # standing in one this long starts the upgrade
+const UPGRADE_TIME := 0.9 # held there while it swaps the cow for a gun and armour
 
 # Bull: Greys on foot spook it, and it walks away from whichever side has more of them.
 const BULL_HALF := Vector2(26, 17)

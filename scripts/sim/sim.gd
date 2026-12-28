@@ -14,7 +14,7 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 6
+const STATE_VERSION := 7
 
 enum Win { NONE, MILITARY, ECONOMIC, BULL }
 const WIN_NAMES := ["", "Military", "Economic", "Bull"]
@@ -30,6 +30,7 @@ var wrecks: Array = [] # E.Wreck
 var bull: E.Bull
 var bots: Array = [] # Bot, one per unit, same order as units
 var station_owner: Array[int] = [] # -1 neutral, else team
+var station_cd: Array[float] = [] # time until each has recharged; 0 is ready
 var silo: Array[int] = [0, 0]
 var tick := 0
 var time := 0.0
@@ -47,6 +48,7 @@ func _init(p_seed: int = 1, p_greys: int = 1, p_skill: int = Bot.Skill.NORMAL) -
 	map = MapData.new()
 	for i in map.stations.size():
 		station_owner.append(-1)
+		station_cd.append(0.0)
 	for team in 2:
 		_add_unit(team, E.Kind.OVERLORD, 0)
 		for i in greys_per_team:
@@ -238,6 +240,13 @@ func _step_grey(u: E.Unit, dt: float) -> void:
 		u.coyote_t = 0.0
 		u.jump_buf = 0.0
 		return # the beam moves it
+	if u.upgrade_t > 0.0:
+		u.coyote_t = 0.0
+		u.jump_buf = 0.0
+		u.vel.x = 0.0
+		u.pos.x = move_toward(u.pos.x, map.stations[u.upgrade_at].x, Cfg.GREY_RUN * dt)
+		_fall_and_land(u, dt, true)
+		return # held in the station
 	var jump_pressed := u.in_jump and not u.prev_jump
 	var action_pressed := u.in_action and not u.prev_action
 
@@ -335,6 +344,7 @@ func kill(u: E.Unit, by: String = "") -> void:
 		u.warrior = false
 		u.speedy = false
 		u.gate_t = 0.0
+		u.upgrade_t = 0.0
 		u.respawn_t = Cfg.GREY_RESPAWN
 	else:
 		_release_beam(u)
@@ -401,9 +411,9 @@ func _step_beams(dt: float) -> void:
 		var cow: E.Cow = t
 		if not cow.probed:
 			for i in map.stations.size():
-				var usable := station_owner[i] == -1 or station_owner[i] == u.team
-				if usable and cow.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS:
+				if station_ready(i, u.team) and cow.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS:
 					cow.probed = true
+					station_cd[i] = Cfg.STATION_RECHARGE
 					events.append({"type": "probed", "pos": cow.pos, "team": u.team})
 		if map.silo_zone[u.team].has_point(cow.pos):
 			_deposit(cow, u.team)
@@ -422,7 +432,8 @@ func _grab_beam_target(u: E.Unit) -> void:
 		u.beam_target = best
 		return
 	for g: E.Unit in units:
-		if g.team != u.team or g.kind != E.Kind.GREY or not g.alive or g.held_by != null:
+		if g.team != u.team or g.kind != E.Kind.GREY or not g.alive or g.held_by != null \
+				or g.upgrade_t > 0.0:
 			continue
 		if _in_beam(u, g.pos, g.half) and u.pos.distance_to(g.pos) < best_d:
 			best_d = u.pos.distance_to(g.pos)
@@ -650,17 +661,31 @@ func _deposit(c: E.Cow, team: int) -> void:
 
 # --- Gates ---------------------------------------------------------------
 
+## Whether station `i` would take a cow from `team` now, or `within` seconds from now.
+func station_ready(i: int, team: int, within := 0.0) -> bool:
+	return station_owner[i] in [-1, team] and station_cd[i] <= within
+
+
 func _step_gates(dt: float) -> void:
+	for i in station_cd.size():
+		station_cd[i] = maxf(0.0, station_cd[i] - dt)
 	for u: E.Unit in units:
 		if u.kind != E.Kind.GREY:
+			continue
+		if u.upgrade_t > 0.0:
+			u.upgrade_t -= dt
+			if u.upgrade_t <= 0.0:
+				u.upgrade_t = 0.0
+				u.warrior = true
+				u.hover_fuel = 0.0
+				events.append({"type": "warrior", "pos": u.pos, "team": u.team})
 			continue
 		if not u.alive or u.carrying == null or not u.grounded:
 			u.gate_t = 0.0
 			continue
 		var station := -1
 		for i in map.stations.size():
-			var usable := station_owner[i] == -1 or station_owner[i] == u.team
-			if usable and u.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS + 6.0:
+			if station_ready(i, u.team) and u.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS + 6.0:
 				station = i
 		var wormhole := false
 		if not u.speedy:
@@ -671,14 +696,16 @@ func _step_gates(dt: float) -> void:
 			u.gate_t = 0.0
 			continue
 		u.gate_t += dt
-		if u.gate_t < Cfg.GATE_DWELL:
+		if u.gate_t < (Cfg.STATION_DWELL if station >= 0 else Cfg.GATE_DWELL):
 			continue
 		u.gate_t = 0.0
 		_remove_cow(u.carrying)
 		if station >= 0:
-			u.warrior = true
-			u.hover_fuel = 0.0
-			events.append({"type": "warrior", "pos": u.pos, "team": u.team})
+			# The cow and the charge are spent now, even if it's shot before it's done.
+			u.upgrade_t = Cfg.UPGRADE_TIME
+			u.upgrade_at = station
+			station_cd[station] = Cfg.STATION_RECHARGE
+			events.append({"type": "upgrade", "pos": map.stations[station], "team": u.team})
 		else:
 			u.speedy = true
 			events.append({"type": "speed", "pos": u.pos, "team": u.team})
@@ -803,7 +830,7 @@ func save_state() -> PackedByteArray:
 				_ref(live, u.held_by), u.drop_t, u.gate_t,
 				u.in_move, u.in_aim, u.in_jump, u.in_action, u.in_beam,
 				u.prev_jump, u.prev_action, u.jump_buf, u.coyote_t, u.drop_held,
-				u.guard_t, u.guard_cd, u.in_shield, u.prev_shield])
+				u.guard_t, u.guard_cd, u.in_shield, u.prev_shield, u.upgrade_t, u.upgrade_at])
 	var cs := []
 	for c: E.Cow in cows:
 		cs.append([c.id, c.pos, c.vel, c.state, _ref(live, c.holder), c.probed,
@@ -823,7 +850,7 @@ func save_state() -> PackedByteArray:
 			_cow_t, _next_id, rng.state, silo.duplicate(), station_owner.duplicate(),
 			us, cs, bs, ws, bots_s,
 			[bull.pos, bull.vel, bull.facing, bull.temper, bull.mode, bull.mode_t,
-			bull.charge_dir, bull.charge_left, bull.near, bull.push]])
+			bull.charge_dir, bull.charge_left, bull.near, bull.push], station_cd.duplicate()])
 
 
 ## Rewind to a state from save_state() of a sim with the same team size.
@@ -840,6 +867,7 @@ func load_state(bytes: PackedByteArray) -> void:
 	rng.state = s[8]
 	silo.assign(s[9])
 	station_owner.assign(s[10])
+	station_cd.assign(s[17])
 	events.clear()
 
 	# Pass 1: make sure every object exists and set its plain fields.
@@ -872,6 +900,7 @@ func load_state(bytes: PackedByteArray) -> void:
 		u.in_beam = a[23]; u.prev_jump = a[24]; u.prev_action = a[25]
 		u.jump_buf = a[26]; u.coyote_t = a[27]; u.drop_held = a[28]
 		u.guard_t = a[29]; u.guard_cd = a[30]; u.in_shield = a[31]; u.prev_shield = a[32]
+		u.upgrade_t = a[33]; u.upgrade_at = a[34]
 	for i in cows.size():
 		cows[i].holder = live.get(s[12][i][4])
 	for i in wrecks.size():

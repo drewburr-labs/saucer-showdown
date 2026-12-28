@@ -43,6 +43,8 @@ func _init() -> void:
 	_run("use picks a cow up and puts it down", _test_pick_up)
 	_run("probe station makes a warrior", _test_station)
 	_run("enemy-owned station is locked", _test_station_locked)
+	_run("a used station recharges", _test_station_recharge)
+	_run("an upgrade holds the grey, and can be stopped", _test_upgrade)
 	_run("wormhole gives a speed boost", _test_wormhole)
 	_run("overlord beams a cow into the silo", _test_beam_deposit)
 	_run("probed cow is worth two", _test_probed_cow)
@@ -642,7 +644,7 @@ func _test_station() -> void:
 	g.pos = Vector2(sim.map.stations[0].x, MapData.T4 - g.half.y)
 	_give_cow(sim, g)
 	_check(g.carrying != null, "grey should be carrying")
-	_steps(sim, 45)
+	_steps(sim, 75)
 	_check(g.warrior, "grey should come out a warrior")
 	_check(g.carrying == null and sim.cows.is_empty(), "the cow is spent")
 	var c: E.Cow = sim._spawn_cow()
@@ -663,9 +665,74 @@ func _test_station_locked() -> void:
 	# The Overlord claims it by touch, and then it does.
 	var o := sim.overlord(0)
 	o.pos = sim.map.stations[0]
-	_steps(sim, 60)
+	_steps(sim, 75)
 	_check(sim.station_owner[0] == 0, "overlord should claim the station")
 	_check(g.warrior, "claimed station should work")
+
+
+func _test_station_recharge() -> void:
+	var sim := _sim(1, 2)
+	sim.cows.clear()
+	var at := Vector2(sim.map.stations[0].x, MapData.T4 - Cfg.GREY_HALF.y)
+	var a := sim.unit_at(0, 1)
+	a.pos = at
+	_give_cow(sim, a)
+	_steps(sim, 75)
+	_check(a.warrior and sim.station_cd[0] > 0.0, "making a warrior uses the station up")
+	a.pos = sim.spawn_point(a)
+	var b := sim.unit_at(0, 2)
+	b.pos = at
+	_give_cow(sim, b)
+	_steps(sim, 75)
+	_check(not b.warrior and b.carrying != null, "a used station leaves the next grey its cow")
+	# Claiming it doesn't recharge it, and nor can the Overlord probe a cow there.
+	var o := sim.overlord(0)
+	o.pos = sim.map.stations[0] - Vector2(0, Cfg.BEAM_HANG)
+	var c: E.Cow = sim._spawn_cow()
+	c.state = E.CowState.BEAMED
+	c.pos = sim.map.stations[0]
+	c.holder = o
+	o.beam_target = c
+	o.in_beam = true
+	_steps(sim, 10)
+	_check(not c.probed, "a used station doesn't probe")
+	o.in_beam = false
+	sim.step()
+	o.pos = sim.spawn_point(o)
+	sim._remove_cow(c)
+	_steps(sim, int(Cfg.STATION_RECHARGE / Cfg.TICK))
+	_check(b.warrior, "once recharged, it takes the cow of a grey waiting in it")
+
+
+func _test_upgrade() -> void:
+	var sim := _sim(1, 1)
+	sim.cows.clear()
+	var g := sim.unit_at(0, 1)
+	var x: float = sim.map.stations[0].x
+	g.pos = Vector2(x - 15.0, MapData.T4 - g.half.y)
+	_give_cow(sim, g)
+	_steps(sim, 20)
+	_check(g.upgrade_t > 0.0 and not g.warrior and g.carrying == null, "the station takes the cow and starts")
+	g.in_move = Vector2(1, 0)
+	g.in_jump = true
+	_steps(sim, 20)
+	_check(absf(g.pos.x - x) < 1.0 and g.grounded, "it holds the grey in the middle meanwhile")
+	var copy := _sim(9, 1)
+	copy.load_state(sim.save_state())
+	_steps(sim, 40)
+	_steps(copy, 40)
+	_check(g.warrior and copy.unit_at(0, 1).warrior, "then lets go of a warrior, after a snapshot too")
+	_check(is_equal_approx(copy.station_cd[0], sim.station_cd[0]), "a snapshot keeps the recharge")
+
+	var sim2 := _sim(2, 1)
+	sim2.cows.clear()
+	var v := sim2.unit_at(0, 1)
+	v.pos = Vector2(x, MapData.T4 - v.half.y)
+	_give_cow(sim2, v)
+	_steps(sim2, 20)
+	sim2.hit(v, "warrior")
+	_steps(sim2, 240)
+	_check(v.alive and not v.warrior and v.upgrade_t == 0.0, "a grey shot mid-upgrade comes back a plain grey")
 
 
 func _test_wormhole() -> void:
@@ -719,6 +786,7 @@ func _test_probed_cow() -> void:
 	_fly_to(sim, o, sim.map.stations[0] - Vector2(0, Cfg.BEAM_HANG), 900)
 	_steps(sim, 10)
 	_check(c.probed, "cow beamed through a station should be probed")
+	_check(sim.station_cd[0] > 0.0, "probing uses the station up")
 	_fly_to(sim, o, sim.map.silo_zone[0].get_center() - Vector2(0, Cfg.BEAM_HANG), 900)
 	_steps(sim, 10)
 	_check(sim.silo[0] == Cfg.PROBED_VALUE, "probed cow should bank for 2, silo has %d" % sim.silo[0])

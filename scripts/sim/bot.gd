@@ -27,6 +27,8 @@ const DUEL_PAUSE := [[1.4, 2.6], [0.9, 1.8], [0.5, 1.1]] # between pot-shots at 
 const BLOCK_CHANCE := [0.1, 0.35, 0.7] # that an Overlord raises its shield for a shot about to hit
 const REPLAN := [[8.0, 14.0], [8.0, 14.0], [5.0, 9.0]] # seconds a Grey sticks to a plan
 
+const STATION_WAIT := 2.0 # seconds of recharging it will put up with
+
 var sim # Sim; untyped to avoid a preload cycle
 var u: E.Unit
 var rng := RandomNumberGenerator.new()
@@ -225,12 +227,12 @@ func _nearest_cow():
 	return best
 
 
+## The nearest station that will take this team's cow, or will in a moment.
 func _nearest_station() -> int:
 	var best := -1
 	var best_d := INF
 	for i in sim.map.stations.size():
-		var owner: int = sim.station_owner[i]
-		if owner != -1 and owner != u.team:
+		if not sim.station_ready(i, u.team, STATION_WAIT):
 			continue
 		var d := u.pos.distance_to(sim.map.stations[i])
 		if d < best_d:
@@ -386,7 +388,7 @@ func _haul() -> Vector2:
 		return Vector2.ZERO # picked up a teammate by accident: let go
 	u.in_beam = true
 	var hang := Vector2(0.0, Cfg.BEAM_HANG)
-	if via_station >= 0 and not t.probed and sim.station_owner[via_station] in [-1, u.team]:
+	if via_station >= 0 and not t.probed and sim.station_ready(via_station, u.team, STATION_WAIT):
 		return _fly(sim.map.stations[via_station] - hang)
 	var zone: Rect2 = sim.map.silo_zone[u.team]
 	return _fly(zone.get_center() - hang)
