@@ -258,10 +258,10 @@ func _warrior(w: float, h: float) -> void:
 	if hovering:
 		for i in 3:
 			var ph := fmod(_t * 4.0 + i / 3.0, 1.0)
-			var jet := p + Vector2(-9.0, 26.0) + Vector2(0, 14.0 * ph)
+			var jet := p + Vector2(-16.0, 9.0) + Vector2(-2.0, 18.0) * ph
 			draw_circle(jet, 4.0 * (1.0 - ph) + 1.0, Color(CYAN, 0.7 * (1.0 - ph)), true, -1.0, true)
-	WinScreen._warrior_icon(self, p, 0.95, US, _t)
-	var bar := p + Vector2(-8.5, -28.0) # over its helmet, as in the arena
+	WinScreen._warrior_icon(self, p, 0.95, US, _t, "hover" if lift > 0.5 else "idle")
+	var bar := p + Vector2(-8.5, -33.0) # over its helmet, as in the arena
 	var fuel := clampf(1.0 - (k - 0.4) / 1.15, 0.05, 1.0)
 	if k < 1.85:
 		ArenaView.fuel_bar(self, bar, fuel, _t)
@@ -371,8 +371,7 @@ func _station(w: float, h: float) -> void:
 		feet.y -= ArenaView.upgrade_lift(up) * sc
 		var g := sc * GREY_SCALE
 		_grey(feet, sc, US, 0.0, false, 1.0, "wide")
-		ArenaView.draw_upgrade_gear(self, st, US, feet + Vector2(0, -15.0) * g, feet + Vector2(11.0, -15.0) * g,
-				up, 1.0, Vector2(g, g), sc)
+		ArenaView.draw_upgrade_gear(self, st, US, LOOKS[US], feet, up, 1.0, Vector2(g, g), sc)
 	else:
 		_station_at(st, US, sc, 0.03)
 		WinScreen._warrior_icon(self, Vector2(st.x + 9.0 * sc, gy - 22.0 * sc), sc, US, k - here - Cfg.UPGRADE_TIME)
@@ -459,8 +458,7 @@ func _grey_shot(w: float, h: float) -> void:
 	var sc := 0.85
 	var wp := Vector2(w * 0.2, gy - 22.0 * sc)
 	WinScreen._warrior_icon(self, wp, sc, US, 0.5) # held still: this scene times its own shot
-	var g := sc * GREY_SCALE
-	var muzzle := wp + Vector2(-9, 22) * sc + Vector2(11.0, -15.0) * g + Vector2(22, -3) * sc
+	var muzzle := WinScreen.muzzle_at(wp, sc)
 	var foe_x := lerpf(w * 0.95, w * 0.66, clampf(k / 1.2, 0.0, 1.0))
 	var shot := 0.9
 	var reach := 0.35
@@ -496,7 +494,7 @@ func _damage(w: float, h: float) -> void:
 func _wreck(w: float, h: float) -> void:
 	var gy := h - 14.0
 	var wp := Vector2(w * 0.5, gy - 12.0)
-	WinScreen._tex(self, "wreck", THEM, wp, Vector2(40, 24), 0.95, 0.1)
+	Art.draw(self, "wreck", THEM, 0, wp, Vector2(0.95, 0.95), 0.04)
 	var top := wp.y - 8.0 * 0.95 - 2.0
 	var ph := fmod(_t, 1.1) / 1.1
 	_grey(Vector2(wp.x - 4.0, top - sin(ph * PI) * 18.0), 0.95, US, 0.0)
@@ -535,12 +533,9 @@ func _warrior_limits(w: float, h: float) -> void:
 
 ## A Grey in warrior armour with its ray gun, walking (`walk` is its stride).
 func _warrior_walking(feet: Vector2, sc: float, team: int, walk: float, face_left := false) -> void:
-	_grey(feet, sc, team, walk, face_left)
 	var g := sc * GREY_SCALE
-	var bob := -absf(sin(walk)) * 1.5 if walk != 0.0 else 0.0
-	var body := feet + Vector2(0, -15.0 + bob) * g
-	_texf("warrior", team, body, Vector2(18, 24), g, face_left)
-	_texf("raygun", team, body + Vector2(-9.0 if face_left else 9.0, 2.0) * g, Vector2(5, 7), sc * 0.9, face_left)
+	Art.draw(self, "warrior%d" % LOOKS[team], team, Art.frame(Art.WARRIOR["run" if walk != 0.0 else "idle"], walk / TAU), feet,
+			Vector2(-g if face_left else g, g))
 
 
 ## A red cross: "can't".
@@ -927,8 +922,7 @@ func _shot_range(w: float, h: float) -> void:
 	var sc := 0.85
 	var wp := Vector2(w * 0.14, gy - 22.0 * sc)
 	WinScreen._warrior_icon(self, wp, sc, US, 0.5)
-	var g := sc * GREY_SCALE
-	var muzzle := wp + Vector2(-9, 22) * sc + Vector2(11.0, -15.0) * g + Vector2(22, -3) * sc
+	var muzzle := WinScreen.muzzle_at(wp, sc)
 	var reach := w * 0.52
 	var since := fmod(_t, 1.2)
 	var fly := since / 0.7
@@ -954,8 +948,7 @@ func _ov_down(w: float, h: float) -> void:
 	var sc := 0.8
 	var wp := Vector2(w * 0.14, gy - 22.0 * sc)
 	WinScreen._warrior_icon(self, wp, sc, US, 0.5)
-	var g := sc * GREY_SCALE
-	var muzzle := wp + Vector2(-9, 22) * sc + Vector2(11.0, -15.0) * g + Vector2(22, -3) * sc
+	var muzzle := WinScreen.muzzle_at(wp, sc)
 	var sp := Vector2(w * 0.66, 34.0 + sin(_t * 2.0) * 2.0)
 	var hits := [0.5, 1.1, 1.7]
 	var fall := 1.9
@@ -979,7 +972,7 @@ func _ov_down(w: float, h: float) -> void:
 		if f < 1.0:
 			_saucer_damaged(Vector2(sp.x, wy), 0.6, THEM, 2)
 		else:
-			WinScreen._tex(self, "wreck", THEM, Vector2(sp.x, gy - 10.0), Vector2(40, 24), 0.75, 0.1)
+			Art.draw(self, "wreck", THEM, 0, Vector2(sp.x, gy - 12.0), Vector2(0.75, 0.75), 0.04)
 			_poof(Vector2(sp.x, gy - 18.0), (k - fall - 0.4) / 0.6)
 	# The enemy's saucers left: one goes dark as it crashes.
 	var lost := 1 if k >= fall + 0.4 else 0
@@ -1002,8 +995,7 @@ func _shield(w: float, h: float) -> void:
 	var sc := 0.85
 	var wp := Vector2(w * 0.14, gy - 22.0 * sc)
 	WinScreen._warrior_icon(self, wp, sc, US, 0.5)
-	var g := sc * GREY_SCALE
-	var muzzle := wp + Vector2(-9, 22) * sc + Vector2(11.0, -15.0) * g + Vector2(22, -3) * sc
+	var muzzle := WinScreen.muzzle_at(wp, sc)
 	var foe := Vector2(w * 0.66, gy)
 	_grey(foe, 0.9, THEM, 0.0, true)
 	_bubble(foe + Vector2(0, -16.0), 22.0)
@@ -1222,13 +1214,6 @@ func _grey(feet: Vector2, sc: float, team: int, walk: float, face_left := false,
 	var anim: Array = Art.GREY[("lift_run" if pose == "lift" and walk != 0.0 else pose) if pose != "" else ("run" if walk != 0.0 else "idle")]
 	Art.draw(self, "grey%d" % LOOKS[team], team, Art.frame(anim, walk / TAU if walk != 0.0 else _t * 0.45), feet,
 			Vector2(-g if face_left else g, g), 0.0, Color(1, 1, 1, a))
-
-
-## Sprite `name` with its `pivot` at `pos`, mirrored when `flip`.
-func _texf(name: String, team: int, pos: Vector2, pivot: Vector2, sc: float, flip: bool, rot := 0.0) -> void:
-	draw_set_transform(pos, rot, Vector2((-1.0 if flip else 1.0) * sc / Art.RS, sc / Art.RS))
-	draw_texture(Art.tex(name, team), -pivot * Art.RS)
-	draw_set_transform(Vector2.ZERO)
 
 
 ## A team's silo wall with its ledge, on the ground at `base`.

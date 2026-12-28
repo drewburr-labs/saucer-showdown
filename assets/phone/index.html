@@ -313,7 +313,7 @@ function drawPad(before) {
   $("pad").classList.toggle("swap", swapped);
   $("pad").style.setProperty("--team", COLORS[m.team][0]);
   setSrc("face", face(state.kind !== "overlord", m.slot, m.team));
-  setSrc("gun", "/raygun" + m.team + ".svg");
+  setSrc("gun", "/raygun" + m.team + ".png");
   $("whoText").textContent = m.name + ", " + { grey: "Grey", warrior: "warrior", overlord: "Overlord" }[state.kind];
   $("down").textContent = state.alive ? "" : "You're down. Back in a moment…";
   KEYS.forEach((id, i) => { $(id).hidden = i >= LAYOUT[state.kind].length; });

@@ -243,7 +243,7 @@ The Greys, cow, bull, saucers and the arena itself are PNG sheets in `assets/art
 Every other sprite is a plain SVG in `assets/sprites`, so it can be edited in Inkscape or any text editor. They are imported as "Keep File" and shipped as-is; `scripts/view/art.gd` rasterises them at 2× when the game starts.
 
 - **Team colours:** parts drawn in magenta are recoloured per team: `#ff00ff` becomes the team colour, `#800080` its shade and `#ff80ff` its highlight.
-- **Pivots:** each file's comment says which point sits on the sim's position (usually the hitbox centre) and which way it faces. Legs, arms, rings and lights are drawn in code so they can animate.
+- **Pivots:** each file's comment says which point sits on the sim's position (usually the hitbox centre) and which way it faces. Rings and lights are drawn in code so they can animate.
 - **Not supported:** the SVG renderer ignores `<pattern>` fills, so repeat shapes by hand.
 
 To check art changes without playing, render a sprite sheet or screenshots (screenshots need a display; use `xvfb-run -a` on a headless machine):

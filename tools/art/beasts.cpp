@@ -64,6 +64,25 @@ static Scene saucer(int team){Scene S;S.tilt=V(-7,0,0);S.wx=-48;S.wy=32;S.W=96;S
 static Scene pod(){Scene S;S.tilt=V(-6,0,0);S.wx=-13;S.wy=8;S.W=26;S.H=16;enum{METAL,DARK,TIP};
  S.mats={{hexc(0xe9eefc),hexc(0xaab2cc),hexc(0x555d7c),0},{hexc(0x5a6184),hexc(0x424865),hexc(0x262a40),0},{0,hexc(0xffcc33),0,FLAT}};
  S.map=[](V p,bool){Hit r{1e9f,0};U(cap(p,V(-5,0,0),V(3,0,0),3.6f,3.0f),METAL);U(max(len(p.y,p.z)-3.9f,fabsf(p.x+2.5f)-1.2f)*.9f,DARK);U(smax(len(p.y,p.z)-2.2f,fabsf(p.x-7)-2.4f,.5f),TIP);return r;};return S;}
+// A downed saucer, nose in the dirt.
+static Scene wreck(int team){Scene S=saucer(team);S.tilt=V(-7,0,0);S.wx=-48;S.wy=26;S.W=96;S.H=48;auto up=S.map;auto tint=S.tint;V T=team?hexc(0x5fd35f):hexc(0xa66bff);
+ enum{SOOT=10,DIRT};S.glass=nullptr;S.mats[1]={hexc(0xb4bad0),hexc(0x858ca8),hexc(0x474d68),0};S.mats[2]={mix(T*.8f,V(.8f),.2f),T*.75f,T*.36f,0};S.mats[4]={0,hexc(0x4a4560),0,FLAT};S.mats[5]={0,hexc(0x3a3650),0,FLAT};
+ S.mats.push_back({hexc(0x4a4358),hexc(0x2e2938),hexc(0x18141f),0});S.mats.push_back({hexc(0x5a4a44),hexc(0x41352f),hexc(0x261d1a),0});
+ S.map=[=](V p0,bool){V p=rotz(p0-V(0,1,0),-9);Hit r=up(p,false);if(r.m>=6)r={1e9f,0};
+  // the dome is a broken bowl, the rim is bitten through, and a panel hangs loose
+  {F d=smax(fabsf(ell(p-V(0,7,0),V(14.6f,15,14.6f)))-.7f,-(p.y-7),.3f);F a=atan2f(p.x,p.z)*1.6f,tri=fabsf(a-roundf(a))*2;F cut=(p.y-(8.6f+5.0f*tri*(.5f+.5f*sinf(roundf(a)*2.3f+1))+p.x*-.12f))*.7f;U(smax(d,cut,.2f)*.8f,0);}
+  F bite=len((p-V(24,2,36))*V(1,.9f,1))-(8.5f+1.1f*sinf(p.x*1.1f+1)+.8f*sinf(p.y*1.4f));if(r.m!=0)r.d=smax(r.d,-bite*.8f,.3f);
+  U(ell(p-V(0,-2.2f,0),V(36,5.5f,36))*.7f,SOOT);
+  {V q=rotz(rotx(p-V(-21,8.2f,22),-38),24);U(box(q,V(7.5f,.8f,5.5f),.5f),1);}
+  {V q=p0-V(0,-20,0);F g=ell(q-V(0,-1,6),V(43,5.5f+1.0f*sinf(q.x*.5f)+.7f*sinf(q.x*1.3f),26));U(g*.6f,DIRT);for(int i=0;i<5;i++){V c(-36+i*17.5f+3*rnd(i),2.5f*rnd(i,2),25+4*rnd(i,3));U(ell(q-c,V(3.2f+2*rnd(i,4),2.4f+1.2f*rnd(i,5),3)),DIRT);}}
+  return r;};
+ S.mats[0]={hexc(0xd6f4ff),hexc(0x9fd8ee),hexc(0x4f8fb0),0};
+ S.tint=[=](V p0,V n,int m,V c){V p=rotz(p0-V(0,1,0),-9);if(m==1||m==2){c=tint(p,n,m,c);if(m==1&&noise(p*.22f)>.60f)c=c*.62f;F b=len((p-V(25,1,34)))-14;c=c*mixf(.5f,1,ss(-3,6,b));}return c;};return S;}
+// The warriors' ray gun on its own: gripped at (0,0), muzzle at about (20,2). Team 2 is nobody's.
+static Scene raygun(int team){Scene S;S.tilt=V(-6,-14,0);S.wx=-6;S.wy=8;S.W=30;S.H=16;S.jump=1;enum{STEEL,GRIP,FIN,TIP};V T=team==2?hexc(0xc9d6ff):team?hexc(0x5fd35f):hexc(0xa66bff);
+ S.mats={{hexc(0xeef2ff),hexc(0xa9b2ce),hexc(0x5f688a),0},{hexc(0x4a4568),hexc(0x3c3858),hexc(0x2b2740),0},{mix(T,V(1),.42f),T,T*.55f,0},{0,hexc(0xffcc33),0,FLAT}};
+ S.map=[](V p,bool){Hit r{1e9f,0};U(cap(p,V(-1,2,0),V(12,2,0),3.3f,2.6f),STEEL);U(cap(p,V(1.5f,-1,0),V(.2f,-4.6f,0),1.7f,1.9f),GRIP);U(max(len(p.y-2,p.z)-3.9f,fabsf(p.x-7)-1.3f)*.9f,FIN);U(smax(len(p.y-2,p.z)-2.1f,fabsf(p.x-17.5f)-3,.6f),TIP);
+  U(max(fabsf(p.z)-.8f,len((p.x-1.5f)*.6f,p.y-4.8f)-2.2f)*.8f,FIN);return r;};return S;}
 int main(int,char**v){string o=string(v[1])+"/";vector<Img>f;
  // standing, held up, and 8 steps of a walk
  f={render(cow(0,0),4),render(cow(0,1),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0),4));sheet(o+"cow.png",f,5);
@@ -71,4 +90,6 @@ int main(int,char**v){string o=string(v[1])+"/";vector<Img>f;
  // standing, 8 steps of a walk, head down, and 8 of a charge
  f={render(bull(0,0),4)};for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,0),4));f.push_back(render(bull(0,16),4));for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,16),4));sheet(o+"bull.png",f,6);
  for(int t=0;t<2;t++)sheet(o+"saucer_"+to_string(t)+".png",{render(saucer(t),6)},1);
+ for(int t=0;t<2;t++)sheet(o+"wreck_"+to_string(t)+".png",{render(wreck(t),4)},1);
+ for(int t=0;t<3;t++)sheet(o+"raygun_"+to_string(t)+".png",{render(raygun(t),6)},1);
  sheet(o+"pod.png",{render(pod(),4)},1);}

@@ -17,6 +17,7 @@ done
 phone="$out/../phone"
 for t in 0 1; do
 	ffmpeg -loglevel error -y -i "$out/saucer_$t.png" -vf scale=288:-1 "$phone/saucer$t.png"
+	ffmpeg -loglevel error -y -i "$out/raygun_$t.png" "$phone/raygun$t.png"
 	for k in 0 1 2; do
 		ffmpeg -loglevel error -y -i "$out/grey${k}_big_$t.png" -vf "crop=368:432:0:0,scale=184:-1$([ "$t" = 1 ] && echo ,hflip)" "$phone/grey$k$t.png"
 	done

@@ -43,6 +43,14 @@ const SHEETS := {
 	"grey0": [Vector2(46, 54), Vector2(23, 52), 10, true],
 	"grey1": [Vector2(46, 54), Vector2(23, 52), 10, true],
 	"grey2": [Vector2(46, 54), Vector2(23, 52), 10, true],
+	"warrior0": [Vector2(56, 60), Vector2(28, 58), 6, true],
+	"warrior1": [Vector2(56, 60), Vector2(28, 58), 6, true],
+	"warrior2": [Vector2(56, 60), Vector2(28, 58), 6, true],
+	"armour0": [Vector2(56, 60), Vector2(28, 58), 1, true],
+	"armour1": [Vector2(56, 60), Vector2(28, 58), 1, true],
+	"armour2": [Vector2(56, 60), Vector2(28, 58), 1, true],
+	"raygun": [Vector2(30, 16), Vector2(6, 8), 1, true], # and one for NO_TEAM
+	"wreck": [Vector2(96, 48), Vector2(48, 26), 1, true],
 	"grey0_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
 	"grey1_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
 	"grey2_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
@@ -52,9 +60,11 @@ const COW := {"stand": [0, 1], "held": [1, 1], "walk": [2, 8]}
 const BULL := {"stand": [0, 1], "walk": [1, 8], "windup": [9, 1], "charge": [10, 8]}
 const GREY := {"idle": [0, 6], "run": [6, 10], "rise": [16, 1], "fall": [17, 1], "launch": [18, 1], "raise": [19, 2],
 		"lift": [21, 1], "lift_run": [22, 10], "wide": [32, 1], "wave": [33, 6]}
+const WARRIOR := {"idle": [0, 6], "run": [6, 10], "hover": [16, 1], "fall": [17, 1]}
 const GREY_BIG := {"idle": [0, 1], "wave": [1, 6]}
 ## How tall each Grey stands, by its slot on the team.
 const GREY_TOP: Array[float] = [43.0, 40.5, 48.5]
+const WARRIOR_TOP: Array[float] = [46.5, 43.5, 52.0]
 
 static var _cache := {}
 static var _disc: Texture2D

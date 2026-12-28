@@ -8,9 +8,9 @@ static M rot(F yaw,F pitch,F roll){F a=yaw*.0174533f,b=pitch*.0174533f,c=roll*.0
 struct Look{V cr,cc,jr,jc,er,ec;F etilt,eyaw;int mark;F headS;V ch,pv,be,bc;F tl,l1,l2,a1,a2,sw,ar,lr,hs,fs,stoop,nl;};// skull, jaw, eyes; chest, hips, belly; lengths and thicknesses
 struct Limb{V a,b,c;};
 struct Hand{V o;M f;F curl,spread;};
-struct Pose{V pelvis;M mp;V chest;M mc;V neck;M mh;Limb arm[2],leg[2];M foot[2];Hand hand[2];F mouth;int gun;V cp,cn,bp,bn;};
+struct Pose{V pelvis;M mp;V chest;M mc;V neck;M mh;Limb arm[2],leg[2];M foot[2];Hand hand[2];F mouth;V gunO,gunD;V cp,cn,bp,bn;};
 static Look L;static Pose P;
-enum{SKIN,SUIT,EYEM,BOOT,TRIM,GLOW,SOLE};
+enum{SKIN,SUIT,EYEM,BOOT,TRIM,GLOW,SOLE,GOLD,FIN,STEEL,TIP};static bool WAR=false,KIT=false;// armed; and just the armour, for when it drops onto a Grey
 static F headSDF(V p,F*eye){V h=P.mh.to(p-P.neck)*(1/L.headS);F d=ell(h-L.cc,L.cr);d=smin(d,ell(h-L.jc,L.jr),.26f);
  V s=h;s.x=fabsf(s.x);d=smin(d,len(s-V(.13f,.145f,.13f))-.085f,.14f);
  // eyes in their sockets
@@ -45,7 +45,20 @@ static F suitSDF(V p){V c=P.mc.to(p-P.chest);F d=torsoSDF(p);d=smin(d,cap(c,V(0,
 static Hit shape(V p){Hit r{1e9f,0};
  F bb=len(p-V(0,1.05f,0))-1.45f;if(bb>.3f){U(bb,SUIT);return r;}
  F e;V hc=P.neck+P.mh.from(V(0,.3f,0)*L.headS);F hb=len(p-hc)-.56f*L.headS;
- if(hb<.12f){F h=headSDF(p,&e);U(h,SKIN);U(e,EYEM);}else U(hb,SKIN);
+ if(KIT){}else if(hb<.12f){F h=headSDF(p,&e);U(h,SKIN);U(e,EYEM);}else U(hb,SKIN);
+ if(WAR){// open-faced helmet: a gold shell with the face cut out, a rim in team colour, a crest
+  if(hb<.25f){V q=P.mh.to(p-P.neck)*(1/L.headS);F brow=L.ec.y+L.er.y+.035f;F s1=ell(q-L.cc,L.cr+V(.050f,.050f,.050f));F low=max(.10f-q.y,-(ell(q-L.cc,L.cr)));F face=smax(-(q.z+.02f),q.y-brow,.05f);
+   F sh=smax(smax(s1,-face,.02f),low,.02f);U(sh*.8f*L.headS,GOLD);F rim=smax(ell(q-L.cc,L.cr+V(.072f,.072f,.072f)),max(fabsf(face)-.020f,low),.016f);U(rim*.8f*L.headS,FIN);
+   F cr=smax(ell(q-L.cc-V(0,.02f,-.03f),L.cr+V(0,.135f,.10f)),max(fabsf(q.x)-.030f,brow+.03f-q.y),.02f);U(cr*.75f*L.headS,FIN);
+   V ear=q;ear.x=fabsf(ear.x)-L.cr.x*.98f;U((max(len(V(ear.y-L.ec.y-.02f,ear.z+.05f,0))-.075f,fabsf(ear.x)-.055f))*.8f*L.headS,STEEL);}
+  V c=P.mc.to(p-P.chest);F ts0=torsoSDF(p);F pl=smax(ts0-.024f,max(-.045f-c.y,c.y-L.ch.y*.86f),.016f);U(pl,GOLD);
+  {V b=c-V(0,.02f,-(L.ch.z+.075f));V a(fabsf(b.x)-.062f,b.y,b.z);U(cap(a,V(0,.055f,0),V(0,-.055f,0),.046f,.046f),STEEL);U(cap(a,V(0,-.085f,0),V(0,-.115f,0),.026f,.038f),BOOT);U(len(V(max(fabsf(a.y-.01f)-.012f,0.f),len(V(a.x,a.z,0))-.047f,0))-.006f,FIN);}
+  for(int i=0;i<2;i++){const Limb&A=P.arm[i];V ou=nrm(P.mc.from(V(i?1:-1,.9f,0))),q=p-(A.a+ou*.006f);F R=.070f*(.6f+.4f*L.ar);U(smax(len(q)-R,-dot(q,ou)-.012f,.012f),GOLD);}
+  if(!KIT){V f=nrm(P.gunD),u=nrm(V(0,1,0)-f*f.y),x=cross(u,f);V g=P.gunO;V q=p-g;q=V(dot(q,x),dot(q,u),dot(q,f))*(1/1.55f);auto g_=r;r.d=1e9f;
+   F b=cap(q,V(0,.035f,-.075f),V(0,.035f,.155f),.046f,.036f);U(b,STEEL);U(cap(q,V(0,-.01f,-.03f),V(0,-.075f,-.055f),.022f,.024f),BOOT);U(max(len(V(q.x,q.y-.035f,0))-.052f,fabsf(q.z-.05f)-.020f),FIN);
+   U(smax(len(V(q.x,q.y-.035f,0))-.028f,fabsf(q.z-.215f)-.045f,.01f),TIP);U(max(fabsf(q.x)-.012f,len(V(0,q.y-.075f,(q.z+.03f)*.6f))-.038f),FIN);r.d*=1.55f;if(g_.d<r.d)r=g_;}
+ }
+ if(KIT)return r;
  V nb=P.chest+P.mc.from(V(0,L.ch.y,-.005f));U(cap(p,nb,P.neck+P.mh.from(V(0,.06f,0)),.056f,.050f),SKIN);
  F su=suitSDF(p);V h=P.mp.to(p-P.pelvis);F ts=torsoSDF(p);
  // belt
@@ -54,7 +67,7 @@ static Hit shape(V p){Hit r{1e9f,0};
  U(su,SUIT);
  {V ax=nrm(P.neck-nb+P.mc.y*.05f);V q=p-(nb+ax*.026f);F a=dot(q,ax);F t=len(V(len(q-ax*a)-.060f,a*.75f,0))-.0165f;U(t,BOOT);U(len(V(len(q-ax*(a-0.f))-.066f,a-.012f,0))-.0065f,TRIM);}
  // chest light
-{V bq=p-P.cp;V z=P.cn,x=nrm(cross(V(0,1,0),z)),y=cross(z,x);V q{dot(bq,x),dot(bq,y),dot(bq,z)};F a=len(V(q.x,q.y,0));U(ell(q,V(.042f,.042f,.016f)),GLOW);}
+{V bq=p-P.cp;V z=P.cn,x=nrm(cross(V(0,1,0),z)),y=cross(z,x);V q{dot(bq,x),dot(bq,y),dot(bq,z)};F a=len(V(q.x,q.y,0));if(WAR)q.z-=.024f;U(ell(q,V(.042f,.042f,.016f)),GLOW);}
  for(int i=0;i<2;i++){const Limb&A=P.arm[i];F R=L.ar;V fa=A.c-A.b;F Lf=len(fa);fa=fa*(1/Lf);V q=p-A.b;F ax=dot(q,fa);F ra=len(q-fa*ax);
   {F b=smax(fabsf(ax-Lf*.88f)-.024f,ra-.045f*R,.012f);U(b,TRIM);}
   U(handSDF(p,P.hand[i],i),SKIN);
@@ -91,16 +104,21 @@ static void hold(Q&q){for(int i=0;i<2;i++){F k=i?1:-1;q.wr[i]=V(k*.47f,1.27f,.03
 static Q lift(){Q q;hold(q);q.ft[0].x=-.15f;q.pel.x=0;q.pr=q.cr=0;q.hp=2;return q;}
 static Q lift_run(F ph){Q q=run(ph);hold(q);q.lean=5;q.tw*=.4f;q.hp=0;q.reach=1;return q;}
 
+static void aim(Q&q,F dy=0){F z=L.be.z>.12f?.10f:0;q.wr[0]=V(-.05f,.775f+dy,.215f+z);q.wr[1]=V(.075f,.79f+dy,.36f+z);q.ep[0]=V(-.9f,-.5f,-.4f);q.ep[1]=V(.7f,-.8f,.1f);for(int i=0;i<2;i++){q.hd[i]=V(i?-.45f:.25f,.15f,1);q.hz[i]=V(i?1:-1,.2f,0);q.cu[i]=1.25f;q.sp[i]=.05f;}q.reach=0;q.mouth=-.010f;q.tw=0;}
+static Q gun_stand(){Q q;q.ft[0]=V(-.15f,.105f,-.06f);q.ft[1]=V(.13f,.105f,.10f);q.fy[0]=-20;q.fy[1]=8;q.pr=q.cr=q.hr=q.hy=0;q.pel=V(0,.585f,0);aim(q);return q;}
+static Q gun_run(F ph){Q q=run(ph);aim(q);q.lean=9;return q;}
+static Q hover(){Q q=rise();aim(q,.0f);q.lean=8;q.ft[0]=V(-.10f,.27f,-.14f);q.fp[0]=48;q.ft[1]=V(.10f,.34f,.02f);q.fp[1]=30;return q;}
 static void build(Q q){P=Pose();P.mouth=q.mouth;F lz=(L.l1+L.l2)/.48f,az=(L.a1+L.a2)/.44f,an=.105f*L.fs;V p0=q.pel,pel(p0.x*lz,an+(p0.y-.105f)*lz,0);F lean=q.lean+L.stoop;
  P.pelvis=pel;P.mp=rot(0,lean*.3f,q.pr);P.mc=rot(q.tw,lean,q.cr);P.chest=pel+P.mp.from(V(0,.12f*L.tl,0))+P.mc.from(V(0,.155f*L.tl,0));P.neck=P.chest+P.mc.from(V(0,L.ch.y+.035f+L.nl,.01f+L.nl*.35f));P.mh=rot(q.hy+q.tw*.2f,q.lean*.35f+L.stoop*.12f+q.hp,q.hr);
  for(int i=0;i<2;i++){F k=i?1:-1;V sh=P.chest+P.mc.from(V(k*L.sw,L.ch.y*.52f,-.008f)),rs(k*.150f+p0.x,.975f+(p0.y-.597f),0),off=(q.wr[i]-rs)*az;if(q.reach>0)off.x+=k*max(0.f,L.be.x-L.sw+.035f)*ss(.95f,.75f,q.wr[i].y);// hands hang clear of the belly
   P.arm[i]=ik(sh,sh+off,L.a1,L.a2,q.ep[i]);P.hand[i]={P.arm[i].c+nrm(q.hd[i])*(.026f*L.hs),frame(q.hd[i],q.hz[i]),q.cu[i],q.sp[i]};
   V hip=pel+P.mp.from(V(k*L.pv.x*.60f,-.030f,0)),ff(q.ft[i].x*(L.pv.x/.126f*.6f+.4f)*(.6f+.4f*lz),an+(q.ft[i].y-.105f)*lz,q.ft[i].z*lz);{F t=sinf(q.fp[i]*.01745f);ff.y+=(t>0?.135f*t:-.055f*t)*L.fs;}/* a tilted boot pivots on its toe or heel */P.leg[i]=ik(hip,ff,L.l1,L.l2,V(k*.12f,0,1));P.foot[i]=rot(q.fy[i],q.fp[i],0);}
  auto surf=[&](V o,V d,V&pt,V&nn){F t=0;for(int i=0;i<60;i++)t+=torsoSDF(o+d*t)*.8f;pt=o+d*t;F e=.002f;nn=nrm(V(torsoSDF(pt+V(e,0,0))-torsoSDF(pt-V(e,0,0)),torsoSDF(pt+V(0,e,0))-torsoSDF(pt-V(0,e,0)),torsoSDF(pt+V(0,0,e))-torsoSDF(pt-V(0,0,e))));};
+ P.gunD=V(P.mc.z.x,.03f,P.mc.z.z);P.gunO=(P.hand[0].o*.75f+P.hand[1].o*.25f)+V(0,.050f*L.hs,0)+P.mc.z*.03f;
  surf(P.chest+P.mc.from(V(0,L.ch.y*.25f,.5f)),P.mc.z*-1.f,P.cp,P.cn);surf(P.pelvis+P.mp.from(V(0,.085f,.6f)),P.mp.z*-1.f,P.bp,P.bn);}
 
-static const F PX=.035f;static const int FW=46,FH=54;// a frame, in pixels; its feet stand at (23, 52)
-static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu),H=lroundf(FH*ppu),w=W*A,h=H*A;F yaw=yawd*.01745f,cyy=(52-FH*.5f)*PX;
+static const F PX=.035f;static int FW=46,FH=54;// a frame, in pixels; its feet stand 2 above the bottom, in the middle
+static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu),H=lroundf(FH*ppu),w=W*A,h=H*A;F yaw=yawd*.01745f,cyy=(FH*.5f-2)*PX;
  V T=team?hexc(0x5fd35f):hexc(0xa66bff),Tl=mix(T,V(1),.42f),Td=T*.55f,Tdd=T*.36f,INK=hexc(0x140f26);
  V sk[3][3]={{hexc(0xe3e9f2),hexc(0xaab5c6),hexc(0x76819a)},{hexc(0xf0eaee),hexc(0xbfb5c1),hexc(0x877c91)},{hexc(0xc6d2e0),hexc(0x8b9bb1),hexc(0x5a6881)}};
  V tgt(0,cyy,0),cd=nrm(V(sinf(yaw),.05f,cosf(yaw)));V cam=tgt+cd*30.f,fw=cd*-1.f,ri=nrm(cross(fw,V(0,1,0))),up=cross(ri,fw);
@@ -120,6 +138,10 @@ static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu
   else if(m==BOOT)k=d<.15f||sh?hexc(0x2b2740):hexc(0x4a4568);
   else if(m==SOLE)k=hexc(0x8d86b4);
   else if(m==TRIM)k=d<.05f||sh?hexc(0xb9ab72):hexc(0xfff6a8);
+  else if(m==GOLD)k=d<.10f||sh?hexc(0xb8790f):mix(hexc(0xffc42e),hexc(0xfff0a0),cl((d-.1f)*1.15f));
+  else if(m==FIN)k=d<.08f||sh?Td:mix(T,Tl,cl(d*.9f));
+  else if(m==STEEL)k=d<.08f||sh?hexc(0x5f688a):mix(hexc(0xa9b2ce),hexc(0xeef2ff),cl(d*1.05f));
+  else if(m==TIP)k=hexc(0xffcc33);
   else k=hexc(0xfffbe0);
   col[y*w+x]=k;}
  // ink: a heavy line round the figure and wherever one part passes in front of another, a finer one between materials
@@ -142,4 +164,8 @@ int main(int,char**v){string o=string(v[1])+"/";const F T=6.28318f;
   for(int i=0;i<10;i++)add(lift_run(i*T/10),-32);add(wide(),-24);for(int i=0;i<6;i++)add(wave(i*T/6),-24);
   sheet(n+"_"+to_string(t)+".png",f,10);
   // and big, for the lobby: standing, then waving
-  f.clear();add(idle(0),-28,8);for(int i=0;i<6;i++)add(wave(i*T/6),-24,8);sheet(n+"_big_"+to_string(t)+".png",f,7);}}
+  f.clear();add(idle(0),-28,8);for(int i=0;i<6;i++)add(wave(i*T/6),-24,8);sheet(n+"_big_"+to_string(t)+".png",f,7);
+  // Armed (WARRIOR in art.gd): breathing, running, hovering, falling. Then just the armour.
+  FW=56;FH=60;WAR=true;f.clear();n=o+"warrior"+to_string(k);for(int i=0;i<6;i++){Q q=gun_stand(),b=idle(i*T/6);q.pel.y+=b.pel.y-.597f;add(q,-42);}for(int i=0;i<10;i++)add(gun_run(i*T/10),-52);
+  add(hover(),-52);{Q q=fall();aim(q);add(q,-48);}sheet(n+"_"+to_string(t)+".png",f,6);
+  KIT=true;f.clear();add(wide(),-24);sheet(o+"armour"+to_string(k)+"_"+to_string(t)+".png",f,1);WAR=KIT=false;FW=46;FH=54;}}

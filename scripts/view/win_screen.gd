@@ -10,7 +10,6 @@ const Sim = preload("res://scripts/sim/sim.gd")
 const Art = preload("res://scripts/view/art.gd")
 
 const INK := Color("140f26")
-const SKIN := Color("aab5c6")
 const GOLD := Color("ffd84a")
 const SLIDE := 0.45 # seconds the pop-up takes to slide off and the board to slide on
 const GREY_SCALE := 1.12 # as the arena draws them
@@ -190,34 +189,22 @@ static func _bull_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
 				Color(0.9, 0.9, 0.95, 0.5 * (1.0 - ph)), true, -1.0, true)
 
 
+## Where the muzzle of _warrior_icon()'s gun is.
+static func muzzle_at(p: Vector2, sc: float) -> Vector2:
+	return p + Vector2(7.5, 2.5) * sc
+
+
 ## A grey of `team` armed as a warrior, firing its ray gun every so often: a
 ## muzzle flash, a kick back, and a bolt flying off to the card's edge.
-static func _warrior_icon(hud, p: Vector2, sc: float, team: int, t: float) -> void:
+static func _warrior_icon(hud, p: Vector2, sc: float, team: int, t: float, pose := "idle") -> void:
 	var c: Color = Cfg.TEAM_COLORS[team]
 	var g := sc * GREY_SCALE
 	var every := 0.9
 	var since := fmod(t, every) # seconds since the last shot
 	var kick := maxf(0.0, 1.0 - since / 0.12) * 2.0
-	var breathe := sin(t * 3.0) * 0.6
 	var feet := p + Vector2(-9, 22) * sc # off centre, so grey and gun together are
-	var at := func(v: Vector2) -> Vector2: return feet + v * g
-	var up := Vector2(-kick, breathe) # the upper body: kicks back on a shot, breathes between
-	for side in [-1.0, 1.0]:
-		var hip: Vector2 = at.call(Vector2(side * 3.5, -7.0) + up * 0.5)
-		var foot: Vector2 = at.call(Vector2(side * 5.0, 0.0))
-		hud.draw_line(hip, foot, INK, 6.0 * sc, true)
-		hud.draw_line(hip, foot, c.darkened(0.45), 3.2 * sc, true)
-		hud.draw_circle(foot + Vector2(1.0, -0.5) * sc, 2.8 * sc, INK, true, -1.0, true)
-	var shoulder := Vector2(0, -16.0) + up
-	var hand: Vector2 = at.call(Vector2(11.0, -15.0) + up)
-	_arm(hud, at.call(shoulder + Vector2(1.0, 0)), at.call(Vector2(8.0, -13.0) + up), c.darkened(0.35), sc)
-	var body: Vector2 = at.call(Vector2(0, -15.0) + up)
-	var tilt := -kick * 0.03
-	_tex(hud, "grey", team, body, Vector2(18, 24), g, tilt)
-	_tex(hud, "warrior", team, body, Vector2(18, 24), g, tilt)
-	_arm(hud, at.call(shoulder + Vector2(-3.0, 0)), hand, c.darkened(0.15), sc)
-	_tex(hud, "raygun", team, hand, Vector2(5, 7), sc * 0.9, -kick * 0.08)
-	var muzzle := hand + Vector2(22, -3) * sc
+	Art.draw(hud, "warrior0", team, Art.frame(Art.WARRIOR[pose], t * 0.45), feet - Vector2(kick * g, 0), Vector2(g, g), -kick * 0.03)
+	var muzzle := muzzle_at(p, sc)
 	if since < 0.08:
 		hud.draw_circle(muzzle, (6.0 - since * 40.0) * sc, Color(c.lightened(0.6), 0.85), true, -1.0, true)
 		hud.draw_circle(muzzle, 3.0 * sc, Color.WHITE, true, -1.0, true)
@@ -228,13 +215,6 @@ static func _warrior_icon(hud, p: Vector2, sc: float, team: int, t: float) -> vo
 		var a := 1.0 - fly * fly
 		hud.draw_line(bx - Vector2(12, 0) * sc, bx, Color(c.lightened(0.5), 0.9 * a), 4.0 * sc, true)
 		hud.draw_circle(bx, 2.6 * sc, Color(1, 1, 1, a), true, -1.0, true)
-
-
-static func _arm(hud, a: Vector2, b: Vector2, col: Color, sc: float) -> void:
-	hud.draw_line(a, b, INK, 5.5 * sc, true)
-	hud.draw_line(a, b, col, 2.8 * sc, true)
-	hud.draw_circle(b, 2.6 * sc, INK, true, -1.0, true)
-	hud.draw_circle(b, 1.7 * sc, SKIN, true, -1.0, true)
 
 
 ## A plain cow walking on the spot in front of a glow in `team`'s colour: legs

@@ -11,12 +11,10 @@ const RS := Art.RS
 const GOLD := Color("ffd84a")
 const CYAN := Color("59d7ff")
 const INK := Color("140f26")
-const SKIN := Color("aab5c6")
 const FX_LIFE := 1.1
 const CROP_SQUASH := 0.32 # how flat the crop circles lie
 const FUEL_RED := Color("ff4433")
 const FUEL_GREEN := Color("5dff6e")
-const FUEL_AT := Vector2(0.0, -36.5) # the bar's middle, from the warrior's
 const FUEL_SIZE := Vector2(32.0, 5.0)
 const FUEL_LOW := 0.3 # below this the hover's bar flashes and its jets sputter
 const REFILL_SHOW := 0.55 # how long the green bar shows after a landing
@@ -119,11 +117,9 @@ func _ready() -> void:
 	for n in ["backdrop", "station_cow", "station_slot", "swirl"]:
 		Art.tex(n)
 	for team in 2:
-		for n in ["grey", "warrior", "raygun", "wreck"]:
-			Art.tex(n, team)
 		for n: String in Art.SHEETS:
 			_sheets.append(Art.sheet(n, team))
-	Art.tex("raygun", Art.NO_TEAM)
+	_sheets.append(Art.sheet("raygun", Art.NO_TEAM))
 	for size: Vector2 in [Vector2(9, 6), Vector2(22, 2), Vector2(26, 5), Vector2(36, 2)]:
 		Art.ring(size.x, size.y)
 
@@ -626,9 +622,8 @@ static func _pad_cow(ci: CanvasItem, name: String, p: Vector2, sc: float, mod: C
 
 
 static func _prize_gun(ci: CanvasItem, at: Vector2, team: int, sc: float, a: float) -> void:
-	ci.draw_set_transform(at, 0.0, Vector2(sc, sc) * 0.9 / Art.RS)
-	ci.draw_texture(Art.tex("raygun", Art.NO_TEAM if team < 0 else team), -Vector2(13, 7) * Art.RS, Color(1, 1, 1, a))
-	ci.draw_set_transform(Vector2.ZERO)
+	# (`at` is the middle of the gun, not its grip.)
+	Art.draw(ci, "raygun", Art.NO_TEAM if team < 0 else team, 0, at + Vector2(-8, 1) * 0.9 * sc, Vector2(sc, sc) * 0.9, 0.0, Color(1, 1, 1, a))
 
 
 ## What a cow is worth, in gold, centred on `at`.
@@ -675,24 +670,24 @@ static func upgrade_lift(k: float) -> float:
 
 
 ## In front of a Grey being upgraded: the gun drops from over the station
-## at `st` into its `hand`, and the armour comes down over `body` and clamps on.
-static func draw_upgrade_gear(ci: CanvasItem, st: Vector2, team: int, body: Vector2, hand: Vector2,
+## at `st` into its hands, and its armour (it's Grey `slot`) comes down over it, stood
+## at `feet`, and clamps on.
+static func draw_upgrade_gear(ci: CanvasItem, st: Vector2, team: int, slot: int, feet: Vector2,
 		k: float, face: float, scale: Vector2, sc := 1.0) -> void:
 	if k < UP_GUN:
 		return
 	var fall := clampf((k - UP_GUN) / (UP_ARMED - UP_GUN), 0.0, 1.0)
 	var hit := fall * fall
-	ci.draw_set_transform(body + Vector2(0, lerpf(-34.0, 0.0, hit) * sc), 0.0, Vector2(face, 1.0) * scale / Art.RS)
-	ci.draw_texture(Art.tex("warrior", team), -Vector2(18, 24) * Art.RS, Color(1, 1, 1, minf(1.0, fall * 4.0)))
+	Art.draw(ci, "armour%d" % slot, team, 0, feet + Vector2(0, lerpf(-34.0, 0.0, hit) * sc), Vector2(face, 1.0) * scale, 0.0,
+			Color(1, 1, 1, minf(1.0, fall * 4.0)))
 	var from := st + GUN_READY * sc
-	var at := from.lerp(hand, fall) + Vector2(face * 20.0 * sin(fall * PI), 0) * sc
-	ci.draw_set_transform(at, face * TAU * (fall - 1.0), Vector2(face, 1.0) * lerpf(1.25, 0.9, fall) * sc / Art.RS)
-	ci.draw_texture(Art.tex("raygun", team), -Vector2(5, 7) * Art.RS)
-	ci.draw_set_transform(Vector2.ZERO)
+	var hands := feet + Vector2(face * 4.0, -16.0) * scale
+	var at := from.lerp(hands, fall) + Vector2(face * 20.0 * sin(fall * PI), 0) * sc
+	Art.draw(ci, "raygun", team, 0, at, Vector2(face, 1.0) * lerpf(1.25, 0.9, fall) * sc, face * TAU * (fall - 1.0))
 	# A ring snaps out as it all locks into place.
 	var snap := (k - UP_ARMED) / (1.0 - UP_ARMED)
 	if snap > 0.0 and snap < 1.0:
-		ci.draw_arc(body, lerpf(12.0, 34.0, snap) * sc, 0.0, TAU, 32, Color(GOLD.lightened(0.5), 1.0 - snap), 4.0 * sc, true)
+		ci.draw_arc(feet + Vector2(0, -15.0) * scale, lerpf(12.0, 34.0, snap) * sc, 0.0, TAU, 32, Color(GOLD.lightened(0.5), 1.0 - snap), 4.0 * sc, true)
 
 
 # --- Things ----------------------------------------------------------------
@@ -700,7 +695,7 @@ static func draw_upgrade_gear(ci: CanvasItem, st: Vector2, team: int, body: Vect
 func _draw_wreck(w: E.Wreck) -> void:
 	var team: int = w.owner.team if w.owner != null else 0
 	var tilt := 0.12 if int(w.pos.x) % 2 == 0 else -0.12
-	_tex("wreck", team, w.pos, Vector2(40, 24), tilt < 0.0, tilt)
+	Art.draw(self, "wreck", team, 0, w.pos, Vector2(signf(tilt), 1.0), tilt * 0.4)
 
 
 ## The bull: it reddens and shakes as its
@@ -836,8 +831,6 @@ func _draw_grey(u: E.Unit) -> void:
 		var st := clampf(absf(u.vel.y) / 1400.0, 0.0, 0.12)
 		scale = Vector2(1.0 - st * 0.6, 1.0 + st)
 	scale *= GREY_SCALE
-	# Highest mid-step, when one foot passes the other; lowest with both feet down at full stride.
-	var bob := -absf(cos(walk)) * 2.0 if running else 0.0
 	var rot := 0.0
 	if u.held_by != null:
 		rot = sin(_t * 3.0 + id) * 0.3
@@ -848,80 +841,43 @@ func _draw_grey(u: E.Unit) -> void:
 		feet.y -= upgrade_lift(up)
 		var clamp_on := _bump(up, UP_ARMED - 0.04, 1.0) # it buckles as the armour lands
 		scale *= Vector2(1.0 + 0.18 * clamp_on, 1.0 - 0.18 * clamp_on)
-	var xf := Transform2D(rot, scale, 0.0, feet)
-	var body := xf * Vector2(0, -u.half.y + bob)
-
 	if u.shield_t > 0.0:
 		var sa := 0.35 + 0.25 * sin(_t * 20.0)
 		_disc(p, 22.0, Color(0.7, 0.9, 1.0, sa * 0.3))
 		_stamp(Art.ring(22.0, 2.0), p, Color(1, 1, 1, sa + 0.2))
 
-	if not u.warrior:
-		Art.draw(self, "grey%d" % u.slot, u.team, _grey_frame(u, a, running, up >= 0.0), feet, Vector2(scale.x * face, scale.y), rot)
-		if up >= 0.0:
-			var held := xf * (_hand_targets(u, walk, running)[1] as Vector2)
-			draw_upgrade_gear(self, sim.map.stations[u.upgrade_at], u.team, body, held, up, face, scale)
-		_draw_gate(u)
-		return
-
-	# A warrior, still drawn from the old sprites and lines: legs first.
-	var pants := c.darkened(0.45)
-	for k in 2:
-		# Leg 0 is the near one, on the trailing side like the near arm; leg 1 the far one.
-		var side := (-1.0 if k == 0 else 1.0) * face
-		var hip := xf * Vector2(side * 3.5, -7.0 + bob)
-		var foot: Vector2
-		if not u.grounded:
-			foot = xf * Vector2(side * 4.0 - face * 2.0, -2.0)
-		elif running:
-			# The foot swings forward through the air and pushes back along the ground.
-			var ph := walk + (0.0 if k == 0 else PI)
-			foot = xf * Vector2(side * 2.0 + sin(ph) * 6.0 * face, -maxf(0.0, cos(ph)) * 4.0)
-		else:
-			foot = xf * Vector2(side * 4.0, 0.0)
-		draw_line(hip, foot, INK, 6.0, true)
-		draw_line(hip, foot, pants, 3.2, true)
-		_disc(foot + Vector2(face * 1.0, -0.5), 2.8, INK)
-
-	# The grey is drawn three-quarter on, turned toward the camera, so the shoulder nearest
-	# the screen (its right walking right, its left walking left) is on the trailing side.
-	# That near arm is drawn over the torso; the far one, from a shoulder hidden behind the
-	# leading side, goes under it a shade darker. Shoulders sit at the top of the torso in
-	# grey.svg (y 23 of 39), just under the chin. Holding a cow up, both arms go behind
-	# the head so only the hands show, at its top corners.
-	var shoulder := Vector2(0, -16.0 + bob)
-	var arm_c := c.darkened(0.15)
-	var hands := _hand_targets(u, walk, running)
-	var near_behind := u.carrying != null
-	_arm(xf, shoulder + Vector2(face * 1.0, 0), hands[0], c.darkened(0.35))
-	if near_behind:
-		_arm(xf, shoulder + Vector2(-face * 3.0, 0), hands[1], arm_c)
-	_tex("grey", u.team, body, Vector2(18, 24), face < 0.0, rot, 1.0, Color.WHITE, scale)
-	if u.warrior:
-		_tex("warrior", u.team, body, Vector2(18, 24), face < 0.0, rot, 1.0, Color.WHITE, scale)
-	if not near_behind:
-		_arm(xf, shoulder + Vector2(-face * 3.0, 0), hands[1], arm_c)
-	if u.warrior:
-		var gun := xf * (hands[1] as Vector2)
-		_tex("raygun", u.team, gun, Vector2(5, 7), face < 0.0, rot, 0.9)
-
 	if u.hovering():
-		# The jets shrink as the fuel goes, and sputter at the end.
-		var left := u.hover_fuel / Cfg.HOVER_TIME
-		var size := lerpf(0.4, 1.0, minf(1.0, left / 0.6))
-		if left > FUEL_LOW or fmod(_t, 0.1) > 0.045:
-			var fl := (8.0 + 4.0 * sin(_t * 40.0)) * size
-			draw_colored_polygon(PackedVector2Array([
-				feet + Vector2(-5 * size, -2), feet + Vector2(5 * size, -2), feet + Vector2(0, fl)]), Color("ffb347"))
-			draw_colored_polygon(PackedVector2Array([
-				feet + Vector2(-2.5 * size, -2), feet + Vector2(2.5 * size, -2), feet + Vector2(0, fl * 0.6)]), Color("fff3b0"))
+		_draw_jets(u, feet)
+	Art.draw(self, ("warrior%d" if u.warrior else "grey%d") % u.slot, u.team, _grey_frame(u, a, running, up >= 0.0), feet,
+			Vector2(scale.x * face, scale.y), rot)
+	if up >= 0.0:
+		draw_upgrade_gear(self, sim.map.stations[u.upgrade_at], u.team, u.slot, feet, up, face, scale)
 	_draw_fuel(u, a, dt)
 	_draw_gate(u)
 
 
-## Which of its frames (Art.GREY) a Grey on foot is on.
+## Flames from a warrior's jetpack, which shrink as the fuel goes and sputter at
+## the end.
+func _draw_jets(u: E.Unit, feet: Vector2) -> void:
+	var left := u.hover_fuel / Cfg.HOVER_TIME
+	if left <= FUEL_LOW and fmod(_t, 0.1) <= 0.045:
+		return
+	var size := lerpf(0.5, 1.0, minf(1.0, left / 0.6))
+	for k in 2:
+		var at := feet + Vector2(-u.facing * (4.5 + 4.0 * k), -13.0)
+		var tip := at + Vector2(-u.facing * 2.0, (13.0 + 4.0 * sin(_t * 40.0 + k * 2.0)) * size)
+		var side := Vector2(3.2 * size, 0)
+		draw_colored_polygon(PackedVector2Array([at - side, at + side, tip]), Color("ffb347"))
+		draw_colored_polygon(PackedVector2Array([at - side * 0.5, at + side * 0.5, at.lerp(tip, 0.6)]), Color("fff3b0"))
+
+
+## Which of its frames (Art.GREY, or Art.WARRIOR for a warrior) a Grey is on.
 func _grey_frame(u: E.Unit, a: Dictionary, running: bool, upgrading: bool) -> int:
 	var stride: float = a["walk"] / TAU
+	if u.warrior:
+		if u.grounded:
+			return Art.frame(Art.WARRIOR["run"], stride) if running else Art.frame(Art.WARRIOR["idle"], _t * 0.45 + u.id * 0.37)
+		return Art.frame(Art.WARRIOR["hover"] if u.hovering() or u.vel.y < 0.0 else Art.WARRIOR["fall"])
 	if u.held_by != null or upgrading:
 		return Art.frame(Art.GREY["wide"])
 	if u.carrying != null:
@@ -949,7 +905,7 @@ func _draw_gate(u: E.Unit) -> void:
 ## A warrior's hover fuel, over its head while the tank isn't full. The sim
 ## refills it the moment the warrior lands, and the bar shoots up in green.
 func _draw_fuel(u: E.Unit, a: Dictionary, dt: float) -> void:
-	var at := u.pos + FUEL_AT
+	var at := u.pos + Vector2(0, u.half.y - Art.WARRIOR_TOP[u.slot] * GREY_SCALE - 5.0)
 	a["refill_t"] = maxf(0.0, a["refill_t"] - dt)
 	if not u.warrior:
 		a["fuel"] = 1.0
@@ -1001,34 +957,6 @@ static func _bar(ci: CanvasItem, at: Vector2, k: float, fill: Color, rim: Color,
 		front.bg_color = Color(fill, alpha)
 		front.set_corner_radius_all(2)
 		ci.draw_style_box(front, Rect2(r.position, Vector2(r.size.x * k, r.size.y)))
-
-
-## [far hand, near hand] in the grey's local space (feet at origin). Raised arms keep wide of
-## the head (about 11 px either side of centre), or go behind it, so they never cross the face.
-func _hand_targets(u: E.Unit, walk: float, running: bool) -> Array:
-	var f := u.facing
-	if u.carrying != null: # under the cow's belly, just outside the top of the head
-		return [Vector2(f * 13.0, -35.0), Vector2(-f * 13.0, -35.0)]
-	if u.upgrade_t > 0.0 and _upgrade_k(u) < UP_ARMED - 0.1: # flung wide, until there's a gun to hold
-		return [Vector2(f * 14.0, -20.0), Vector2(-f * 14.0, -20.0)]
-	if u.warrior or u.upgrade_t > 0.0: # both hands on the raygun, held out front
-		return [Vector2(f * 8.0, -13.0), Vector2(f * 11.0, -15.0)]
-	if u.held_by != null or not u.grounded:
-		return [Vector2(f * 13.0, -22.0), Vector2(-f * 14.0, -21.0)]
-	if running: # each arm swings forward with the opposite leg
-		var s := sin(walk)
-		return [Vector2(f * (1.0 + s * 6.0), -9.0 - maxf(0.0, s) * 2.0),
-			Vector2(-f * (3.0 + s * 6.0), -9.0 - maxf(0.0, -s) * 2.0)]
-	return [Vector2(f * 1.0, -9.0), Vector2(-f * 3.5, -8.5)]
-
-
-func _arm(xf: Transform2D, from: Vector2, to: Vector2, col: Color) -> void:
-	var a := xf * from
-	var b := xf * to
-	draw_line(a, b, INK, 5.5, true)
-	draw_line(a, b, col, 2.8, true)
-	_disc(b, 2.6, INK)
-	_disc(b, 1.7, SKIN)
 
 
 func _draw_overlord(u: E.Unit) -> void:
@@ -1121,10 +1049,8 @@ func _saucer_hit(u: E.Unit, p: Vector2) -> void:
 func _draw_label(u: E.Unit) -> void:
 	var c: Color = Cfg.TEAM_COLORS[u.team].lightened(0.45)
 	var top := u.pos.y - u.half.y - 18.0
-	if u.warrior:
-		top -= 4.0
-	elif u.kind == E.Kind.GREY:
-		top = u.pos.y + u.half.y - Art.GREY_TOP[u.slot] * GREY_SCALE - 5.0
+	if u.kind == E.Kind.GREY:
+		top = u.pos.y + u.half.y - (Art.WARRIOR_TOP if u.warrior else Art.GREY_TOP)[u.slot] * GREY_SCALE - 5.0
 	if u.kind == E.Kind.GREY and u.carrying != null:
 		top -= 40.0 if _stolen(u.carrying) else (30.0 if u.carrying.probed_by >= 0 else 22.0)
 	if u.warrior:

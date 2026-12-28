@@ -8,7 +8,6 @@ extends RefCounted
 ## and anyone on the same network can reach it, so nothing a phone sends is
 ## trusted: sizes, counts and times are all limited here.
 
-const Art = preload("res://scripts/view/art.gd")
 
 const PAGE := "res://assets/phone/index.html"
 const PORT := 24680 # TCP; the game's own UDP port of that number is separate
@@ -70,8 +69,7 @@ func _load_files() -> void:
 		var font: FontFile = load("res://assets/fonts/%s.ttf" % f[1])
 		_files[f[0]] = ["font/ttf", font.data]
 	for team in 2:
-		_files["/raygun%d.svg" % team] = ["image/svg+xml", Art.svg("raygun", team).to_utf8_buffer()]
-		for s: String in ["saucer", "grey0", "grey1", "grey2"]:
+		for s: String in ["raygun", "saucer", "grey0", "grey1", "grey2"]:
 			var name := "/%s%d.png" % [s, team]
 			_files[name] = ["image/png", FileAccess.get_file_as_bytes("res://assets/phone" + name)]
 
