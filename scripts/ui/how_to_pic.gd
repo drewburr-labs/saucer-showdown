@@ -18,7 +18,6 @@ const SCORCHES := ArenaView.SCORCHES
 const INK := Color("140f26")
 const GOLD := Color("ffd84a")
 const CYAN := Color("59d7ff")
-const PROBE_GREEN := Color("b8ff4a") # a probed cow's antenna, as the arena draws it
 const GREY_SCALE := WinScreen.GREY_SCALE
 const US := 1
 const THEM := 0
@@ -304,28 +303,50 @@ func _cow_pick(w: float, h: float) -> void:
 		_word(Vector2(cow_x - 58.0, gy - 66.0), "use", 18, GOLD)
 
 
-## The saucer drags a cow through a station, and the cow comes out glowing.
+## The saucer lowers a cow onto a station, which paints it and uses itself up.
 func _cow_probe(w: float, h: float) -> void:
-	var cycle := 3.6
+	var cycle := 4.2
 	var k := fmod(_t, cycle)
-	var st := Vector2(w * 0.5, h * 0.62)
-	var sx := lerpf(-10.0, w + 30.0, k / 3.2)
-	_station_at(st, US, 0.9, 1.0 if sx < st.x else 0.0)
+	var sc := 0.9
+	var st := Vector2(w * 0.5, h - 14.0 - 24.0 * sc)
+	var here := 0.9 # over the pad, and the beam lets go
+	var done := ArenaView.PROBE_TIME
+	_station_at(st, US, sc, 1.0 if k < here else 0.0, -1.0, "x2")
+	var sx := lerpf(-10.0, st.x, smoothstep(0.0, 1.0, k / here))
+	if k > here + done:
+		sx = st.x + pow(k - here - done, 2.0) * 130.0
 	var sp := Vector2(sx, 14.0)
-	_beam(sp, h - 14.0, US)
-	var cow := Vector2(sx, st.y)
-	var probed := sx >= st.x
-	if probed:
-		var pulse := 0.8 + 0.2 * sin(_t * 5.0)
-		for i in 4:
-			draw_circle(cow, (30.0 - i * 6.0), Color(Cfg.TEAM_COLORS[US].lightened(0.3), 0.08 * pulse), true, -1.0, true)
-	_cow(cow, 0.75, sin(_t * 3.0) * 0.08, 1.0, probed)
+	if k < here:
+		_beam(sp, h - 14.0, US)
+		_cow(Vector2(sx, st.y - 6.0), 0.75, sin(_t * 3.0) * 0.08)
+	else:
+		var fall := clampf((k - here) / 0.2, 0.0, 1.0)
+		_cow_walking(Vector2(st.x, lerpf(st.y - 6.0, st.y + 9.0, fall * fall)), 0.75, 0.0, US, clampf((k - here) / done, 0.0, 1.0))
 	_saucer(sp, 0.55, US)
-	var since := (sx - st.x) / 60.0
-	if since > 0.0 and since < 1.0:
-		draw_circle(st, 30.0 * (1.0 - since), Color(1, 1, 1, 0.6 * (1.0 - since)), true, -1.0, true)
-	if probed:
-		_word(Vector2(minf(cow.x + 22.0, w - 40.0), cow.y - 18.0), "×2", 20, GOLD)
+	if k > here + done * 0.8:
+		_word(st + Vector2(34.0, 4.0), "×2", 20, GOLD)
+
+
+## A Grey picks up a cow the enemy painted, and it's worth more in its own silo.
+func _cow_steal(w: float, h: float) -> void:
+	var cycle := 4.0
+	var k := fmod(_t, cycle)
+	var gy := h - 14.0
+	var cow_x := w * 0.3
+	var grab := 0.8
+	var ledge := w - 44.0
+	_silo(Vector2(w - 34.0, gy), US)
+	var x := lerpf(-10.0, cow_x - 6.0, k / grab) if k < grab else minf(cow_x - 6.0 + (k - grab) * 62.0, ledge - 6.0)
+	var there := grab + (ledge - cow_x) / 62.0
+	_grey(Vector2(x, gy), 0.9, US, _t * 11.0 if k < there else 0.0, false, 1.0, "lift" if k >= grab and k < there else "")
+	if k < grab:
+		_cow_walking(Vector2(cow_x, gy - 9.0), 0.75, 0.0, THEM)
+	elif k < there:
+		_carried(Vector2(x, gy), 0.9, 1.0, US, THEM)
+		_word(Vector2(x - 10.0, gy - 66.0), "×3", 18, GOLD)
+	else:
+		var f := (k - there) / 0.9
+		_word(Vector2(ledge - 34.0, gy - 48.0 - 16.0 * f), "+3", 26, Color(GOLD, clampf(2.0 - f * 1.4, 0.0, 1.0)))
 
 
 # --- Stations and wormholes --------------------------------------------------------
@@ -342,7 +363,7 @@ func _station(w: float, h: float) -> void:
 	var up := (k - here) / Cfg.UPGRADE_TIME
 	var feet := Vector2(lerpf(-10.0, st.x, clampf(k / here, 0.0, 1.0)), gy)
 	if up < 0.0:
-		_station_at(st, US, sc)
+		_station_at(st, US, sc, 1.0, -1.0, "gun")
 		_grey(feet, sc, US, _t * 11.0, false, 1.0, "lift")
 		_carried(feet, sc)
 	elif up < 1.0:
@@ -1049,7 +1070,7 @@ func _map(w: float, h: float) -> void:
 		var q: Vector2 = at.call(p)
 		var tw := Art.title_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		_word(q - Vector2(tw * 0.5 if centre else 0.0, 0.0), text, 15, GOLD)
-	lbl.call(Vector2(640, m.stations[1].y - 64.0), "Probe Stations")
+	lbl.call(Vector2(640, m.stations[1].y - 40.0), "Probe Stations")
 	lbl.call(Vector2(m.wormholes[0].x, m.wormholes[0].y - 34.0), "Wormhole")
 	lbl.call(Vector2(m.wormholes[1].x, m.wormholes[1].y - 34.0), "Wormhole")
 	lbl.call(Vector2(640, Cfg.GROUND_Y + 34.0), "Bull · pasture with cows")
@@ -1171,28 +1192,28 @@ func _poof(p: Vector2, k: float) -> void:
 		draw_circle(p + d, 6.0 * (1.0 - k) + 1.0, Color(0.85, 0.85, 0.95, 0.8 * (1.0 - k)), true, -1.0, true)
 
 
-## A cow sprite; a `probed` one is tinted and wears the probe antenna, as the
-## arena draws it.
-func _cow(p: Vector2, sc: float, rot := 0.0, a := 1.0, probed := false, at_frame := 0) -> void:
-	var mod := Color(0.85, 1.0, 0.7) if probed else Color.WHITE
-	mod.a = a
-	Art.draw(self, "cow", -1, at_frame, p, Vector2(sc, sc), rot, mod)
-	if probed:
-		var xf := Transform2D(rot, Vector2(sc, sc), 0.0, p)
-		var ant := xf * Vector2(16.0, -16.0)
-		draw_line(xf * Vector2(14.0, -9.0), ant, Color(INK, a), 2.0 * sc, true)
-		draw_circle(ant, 2.6 * sc, Color(PROBE_GREEN, a), true, -1.0, true)
+## A cow off the ground, as the arena draws it. `by` is the team that probed it,
+## and `k` how far through being probed it is.
+func _cow(p: Vector2, sc: float, rot := 0.0, a := 1.0, by := -1, k := 1.0) -> void:
+	if by >= 0:
+		for i in 4:
+			draw_circle(p, (38.0 - i * 8.0) * sc, Color(Cfg.TEAM_COLORS[by], 0.09 * a * k), true, -1.0, true)
+	ArenaView.draw_cow(self, by, Art.COW["held"][0], p, Vector2(sc, sc), rot, a, k)
 
 
-## A cow on its legs, walking in place (`walk` is its stride's phase).
-func _cow_walking(p: Vector2, sc: float, walk: float) -> void:
-	_cow(p, sc, 0.0, 1.0, false, Art.frame(Art.COW["walk"], walk / TAU))
+## A cow on its legs, walking in place (`walk` is its stride's phase, 0 for standing).
+func _cow_walking(p: Vector2, sc: float, walk: float, by := -1, k := 1.0) -> void:
+	var at := Art.frame(Art.COW["walk"], walk / TAU) if walk != 0.0 else Art.COW["stand"][0] as int
+	if by >= 0:
+		for i in 4:
+			draw_circle(p, (38.0 - i * 8.0) * sc, Color(Cfg.TEAM_COLORS[by], 0.09 * k), true, -1.0, true)
+	ArenaView.draw_cow(self, by, at, p, Vector2(sc, sc), 0.0, 1.0, k)
 
 
 ## A cow held over a Grey's head, as it carries one: draw it with _grey()'s
-## `carry` on.
-func _carried(feet: Vector2, sc: float, a := 1.0, team := US) -> void:
-	_cow(feet - Vector2(0, Art.GREY_TOP[LOOKS[team]] * GREY_SCALE + 4.0) * sc, 0.62 * sc, sin(_t * 8.0) * 0.06, a, false, Art.COW["held"][0])
+## `carry` on. `by` is the team that probed it.
+func _carried(feet: Vector2, sc: float, a := 1.0, team := US, by := -1) -> void:
+	_cow(feet - Vector2(0, Art.GREY_TOP[LOOKS[team]] * GREY_SCALE + 4.0) * sc, 0.62 * sc, sin(_t * 8.0) * 0.06, a, by)
 
 
 ## A Grey standing at `feet`; `walk` is its stride's phase (0 for standing).
@@ -1222,8 +1243,8 @@ func _silo(base: Vector2, team: int) -> void:
 
 ## A Probe Station as the arena draws one; `team` -1 is unclaimed, and `charge`
 ## and `up` are how far it has recharged and got through an upgrade.
-func _station_at(p: Vector2, team: int, sc: float, charge := 1.0, up := -1.0) -> void:
-	ArenaView.draw_station(self, p, team, charge, _t, up, 1.0, sc)
+func _station_at(p: Vector2, team: int, sc: float, charge := 1.0, up := -1.0, prize := "") -> void:
+	ArenaView.draw_station(self, p, team, charge, _t, up, 1.0, sc, prize)
 
 
 func _wormhole(p: Vector2, sc := 1.0) -> void:

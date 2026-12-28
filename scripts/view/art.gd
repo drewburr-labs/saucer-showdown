@@ -29,12 +29,13 @@ const ART_DIR := "res://assets/art/"
 ## go in a row, and whether there's a sheet for each team.
 const SHEETS := {
 	"cow": [Vector2(62, 48), Vector2(30, 32), 5, false],
+	"cow_probed": [Vector2(62, 48), Vector2(30, 32), 5, true], # painted by the team that probed it
 	"bull": [Vector2(96, 64), Vector2(44, 40), 6, false],
 	"saucer": [Vector2(96, 56), Vector2(48, 32), 1, true],
 	"pod": [Vector2(26, 16), Vector2(13, 8), 1, false],
 	"barn": [Vector2(284, 194), Vector2(2, 2), 1, false],
 	"silo": [Vector2(88, 406), Vector2(4, 4), 1, true],
-	"station": [Vector2(88, 92), Vector2(44, 60), 1, false],
+	"station": [Vector2(56, 18), Vector2(28, -12), 1, false],
 	"ground": [Vector2(1312, 74), Vector2(16, 14), 1, false],
 	"board": [Vector2(34, 20), Vector2(17, 4), 4, false],
 	"brace": [Vector2(34, 24), Vector2(6, -8), 2, false],

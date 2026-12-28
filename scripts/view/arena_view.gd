@@ -10,7 +10,6 @@ const Art = preload("res://scripts/view/art.gd")
 const RS := Art.RS
 const GOLD := Color("ffd84a")
 const CYAN := Color("59d7ff")
-const PROBE_GREEN := Color("b8ff4a")
 const INK := Color("140f26")
 const SKIN := Color("aab5c6")
 const FX_LIFE := 1.1
@@ -21,12 +20,17 @@ const FUEL_AT := Vector2(0.0, -36.5) # the bar's middle, from the warrior's
 const FUEL_SIZE := Vector2(32.0, 5.0)
 const FUEL_LOW := 0.3 # below this the hover's bar flashes and its jets sputter
 const REFILL_SHOW := 0.55 # how long the green bar shows after a landing
-# A Probe Station's sprites share a canvas, with its centre here.
-const STATION_PIVOT := Vector2(44, 60)
-const COW_SPAN := Vector2(46, 79) # the slot's cow on that canvas, top and bottom
-const FRAME := [Vector2(31, 20), Vector2(31, -10), Vector2(27, -22), Vector2(16, -28), Vector2(8, -35)] # up its side, from the centre
+const PAD := 0.74 # how big the cow over a Probe Station is, to its sprite
+const PAD_COW := Vector2(44, 78) # its hooves on that sprite, which stand here:
+const PAD_TOP := Vector2(0, 16.5) # from the station's centre
+const COW_SPAN := Vector2(46, 79) # its top and bottom on that sprite
+const PRIZE_GUN := Vector2(-13, -17) # what a station hands out, over the cow
+const PRIZE_X2 := Vector2(13, -17)
+const GUN_READY := Vector2(0, -44) # and where the gun waits, over a Grey being upgraded
+const PROBE_TIME := 0.7 # the rings that paint a cow
+const PRIZE_RANGE := 190.0 # how near a cow is when its prize lights alone
 # When, from 0 to 1, each part of turning a Grey into a warrior is done: the cow
-# is in the slot, its light has reached the sign, and the gun and armour are on.
+# is in the slot, its light has reached the gun, and the gun and armour are on.
 const UP_COW := 0.32
 const UP_GUN := 0.52
 const UP_ARMED := 0.82
@@ -51,6 +55,8 @@ var _anim: Dictionary = {} # instance id -> per-thing animation state
 var _sheets: Array[Texture2D] = [] # held so they stay loaded
 var _seen_bolts: Dictionary = {}
 var _charging: Array[float] = [] # each station's recharge time left, last frame
+var _probing: Dictionary = {} # cow id -> seconds since it was probed
+var _pulled: Dictionary = {} # and how far the pad then pulled it, which the view eases
 var _shake := 0.0
 var _shoot_t := 4.0
 var _shooting: Dictionary = {}
@@ -110,7 +116,7 @@ func _ready() -> void:
 			"v": _rng.randf_range(4.0, 10.0),
 		})
 	# Rasterise everything up front so the first frames don't hitch.
-	for n in ["backdrop", "station_trim", "station_cow", "station_slot", "swirl"]:
+	for n in ["backdrop", "station_cow", "station_slot", "swirl"]:
 		Art.tex(n)
 	for team in 2:
 		for n in ["grey", "warrior", "raygun", "wreck"]:
@@ -132,6 +138,11 @@ func _process(delta: float) -> void:
 		_spawn_ambient(delta)
 		_track_bolts()
 		_track_stations()
+	for id: int in _probing.keys():
+		_probing[id] += delta
+		if _probing[id] >= PROBE_TIME:
+			_probing.erase(id)
+			_pulled.erase(id)
 	for c in _clouds:
 		c["x"] += c["v"] * delta
 		if c["x"] - c["w"] > Cfg.W:
@@ -175,8 +186,10 @@ func add_events(events: Array) -> void:
 				_burst(p, 24, CYAN, 80.0, 300.0, 0.7, true)
 				_flash(p, 80.0, CYAN)
 			"probed":
-				text = "PROBED x2"
-				_burst(p, 20, PROBE_GREEN, 40.0, 200.0, 0.8, true)
+				text = "PROBED ×2"
+				_burst(p, 20, c.lightened(0.4), 40.0, 200.0, 0.8, true)
+				_probing[ev["id"]] = 0.0
+				_pulled[ev["id"]] = ev["from"] - p
 			"claim":
 				text = "CLAIMED"
 				_flash(p, 110.0, c)
@@ -300,9 +313,9 @@ func _draw_glow() -> void:
 		var p: Vector2 = m.stations[i]
 		var c := station_color(sim.station_owner[i])
 		if _charge(i) >= 1.0:
-			_light(g, p, 62.0, Color(c, 0.34 + 0.12 * sin(_t * 4.0 + i)))
+			_light(g, p + Vector2(0, 6), 46.0, Color(c, 0.34 + 0.12 * sin(_t * 4.0 + i)))
 		else:
-			_light(g, p, 48.0, Color(c, 0.08))
+			_light(g, p + Vector2(0, 6), 36.0, Color(c, 0.08))
 	for u: E.Unit in sim.units:
 		if u.alive and u.upgrade_t > 0.0:
 			var k := _upgrade_k(u)
@@ -357,8 +370,8 @@ func _draw_glow() -> void:
 			if u.speedy:
 				_light(g, u.pos + Vector2(0, 12), 18.0, Color(CYAN, 0.25))
 	for cow: E.Cow in sim.cows:
-		if cow.probed:
-			_light(g, cow.pos, 34.0, Color(PROBE_GREEN, 0.35 + 0.12 * sin(_t * 8.0)))
+		if cow.probed_by >= 0:
+			_light(g, cow.pos, 36.0, Color(Cfg.TEAM_COLORS[cow.probed_by], 0.5 + 0.12 * sin(_t * 5.0)))
 	# Bolts
 	for bolt: E.Bolt in sim.bolts:
 		var c: Color = Cfg.TEAM_COLORS[bolt.team].lightened(0.3)
@@ -507,7 +520,7 @@ func _draw_gates() -> void:
 			if u.alive and u.upgrade_t > 0.0 and u.upgrade_at == i:
 				up = u
 		draw_station(self, m.stations[i], sim.station_owner[i], _charge(i), _t + i * 0.7,
-				_upgrade_k(up) if up != null else -1.0, up.facing if up != null else 1.0)
+				_upgrade_k(up) if up != null else -1.0, up.facing if up != null else 1.0, 1.0, _prize(i))
 	for p: Vector2 in m.wormholes:
 		var r := Cfg.GATE_RADIUS
 		_disc(p, r + 3.0, INK)
@@ -520,6 +533,21 @@ func _draw_gates() -> void:
 
 static func station_color(team: int) -> Color:
 	return Art.NEUTRAL if team < 0 else Cfg.TEAM_COLORS[team]
+
+
+## Which prize station `i` is about to give: "gun" while a Grey it works for is
+## bringing it a cow, "x2" while an Overlord is, or "" for either.
+func _prize(i: int) -> String:
+	var gun := false
+	var x2 := false
+	for u: E.Unit in sim.units:
+		if not u.alive or sim.station_owner[i] not in [-1, u.team] or u.pos.distance_to(sim.map.stations[i]) > PRIZE_RANGE:
+			continue
+		if u.carrying != null and u.carrying.probed_by < 0:
+			gun = true
+		elif u.beam_target is E.Cow:
+			x2 = true
+	return "" if gun == x2 else ("gun" if gun else "x2")
 
 
 ## How far station `i` has recharged, 0 to 1.
@@ -536,70 +564,109 @@ static func _bump(k: float, from: float, to: float) -> float:
 	return sin(clampf((k - from) / (to - from), 0.0, 1.0) * PI)
 
 
-## A Probe Station centred on `p`: a stall with a cow-shaped slot that fills from
-## the hooves up as it recharges, and the ray gun it hands out on its sign.
+## A Probe Station centred on `p`: a floor pad with a cow over it, which fills
+## from the hooves up as it recharges, and the two things it can do with a cow:
+## arm a Grey, or make the cow worth double. `prize` lights just one of them.
 ## `up` is how far through turning a Grey into a warrior it is, or -1. How to
 ## Play draws it too.
 static func draw_station(ci: CanvasItem, p: Vector2, team: int, charge: float, t: float,
-		up := -1.0, face := 1.0, sc := 1.0) -> void:
+		up := -1.0, face := 1.0, sc := 1.0, prize := "") -> void:
 	var c := station_color(team)
 	var ready := charge >= 1.0 or (up >= 0.0 and up < UP_GUN)
 	Art.draw(ci, "station", -1, 0, p, Vector2(sc, sc), 0.0, Color.WHITE if ready else Color(0.72, 0.72, 0.8))
-	_station_part(ci, "station_trim", p, sc, c if ready else Color(c, 0.4))
-	if ready or up < 0.0:
-		ci.draw_set_transform(p + Vector2(0, -35) * sc, 0.0, Vector2(sc, sc) / Art.RS)
-		ci.draw_texture(Art.tex("raygun", Art.NO_TEAM if team < 0 else team), -Vector2(13, 7) * Art.RS,
-				Color(1, 1, 1, 1.0 if ready else 0.16))
-		ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_line(p + Vector2(-16, 21.8) * sc, p + Vector2(16, 21.8) * sc, c if ready else Color(c, 0.35), 2.2 * sc, true)
 	if up < 0.0:
-		if charge >= 1.0:
-			_station_part(ci, "station_cow", p, sc, c.lightened(0.12 + 0.12 * sin(t * 4.0)))
+		if ready: # light shining up off the pad
+			var low := PAD_TOP * sc
+			ci.draw_polygon(PackedVector2Array([p + low + Vector2(-17, 0) * sc, p + low + Vector2(17, 0) * sc,
+					p + Vector2(23, -11) * sc, p + Vector2(-23, -11) * sc]),
+					PackedColorArray([Color(c, 0.3), Color(c, 0.3), Color(c, 0.0), Color(c, 0.0)]))
+			_pad_cow(ci, "station_cow", p, sc, c.lightened(0.12 + 0.12 * sin(t * 4.0)))
 		else:
-			_station_part(ci, "station_slot", p, sc, Color(c, 0.6))
-			_station_part(ci, "station_cow", p, sc, Color(c, 0.6), charge)
+			_pad_cow(ci, "station_slot", p, sc, Color(c, 0.6))
+			_pad_cow(ci, "station_cow", p, sc, Color(c, 0.6), charge)
+		var bob := Vector2(0, sin(t * 2.5) * 1.2) if ready else Vector2.ZERO
+		_prize_gun(ci, p + (PRIZE_GUN + bob) * sc, team, sc, 0.2 if not ready else (0.3 if prize == "x2" else 1.0))
+		_gold(ci, p + (PRIZE_X2 + bob) * sc, "×2", 15, sc, 0.2 if not ready else (0.3 if prize == "gun" else 1.0))
 		return
 
-	# The cow hops off the Grey's head into the slot, which soaks it up...
+	# The cow hops off the Grey's head onto the pad, which soaks it up...
 	if up < UP_COW:
 		var k := up / UP_COW
-		_station_part(ci, "station_cow", p, sc, c.lightened(0.3 * k))
-		var at := Vector2(0, lerpf(-34.0, 2.0, k * k) - 26.0 * sin(k * PI))
-		var size := lerpf(1.0, 0.85, k)
+		_pad_cow(ci, "station_cow", p, sc, c.lightened(0.3 * k))
+		_prize_gun(ci, p + PRIZE_GUN * sc, team, sc, 1.0)
+		_gold(ci, p + PRIZE_X2 * sc, "×2", 15, sc, 1.0 - k)
+		var at := Vector2(0, lerpf(-34.0, 6.0, k * k) - 26.0 * sin(k * PI))
+		var size := lerpf(1.0, PAD, k)
 		Art.draw(ci, "cow", -1, Art.COW["held"][0], p + at * sc, Vector2(face * size, size) * sc, face * TAU * k)
 		return
-	# ...then its light drains up the frame to the sign.
+	# ...then its light runs up either side to the gun, as it rises overhead.
 	var drain := clampf((up - UP_COW) / (UP_GUN - UP_COW), 0.0, 1.0)
-	_station_part(ci, "station_slot", p, sc, Color(c, 0.6))
+	_pad_cow(ci, "station_slot", p, sc, Color(c, 0.6))
 	if drain < 1.0:
-		_station_part(ci, "station_cow", p, sc, Color.WHITE.lerp(c.lightened(0.4), drain), 1.0 - drain)
+		_pad_cow(ci, "station_cow", p, sc, Color.WHITE.lerp(c.lightened(0.4), drain), 1.0 - drain)
+		var gun := PRIZE_GUN.lerp(GUN_READY, smoothstep(0.0, 0.8, drain))
 		for side: float in [-1.0, 1.0]:
 			for i in 4:
 				var k := drain * 1.3 - i * 0.1
 				if k > 0.0 and k < 1.0:
-					var spot := p + _along(FRAME, k) * Vector2(side, 1.0) * sc
-					ci.draw_circle(spot, (4.5 - i * 0.7) * sc, Color(c.lightened(0.6), 0.95 - i * 0.18), true, -1.0, true)
-	# The sign flares as it lets the gun go.
-	var flare := _bump(up, UP_GUN - 0.1, UP_GUN + 0.2)
-	if flare > 0.0:
-		_station_part(ci, "station_trim", p, sc, Color(1, 1, 1, flare))
+					var spot := Vector2(side * 20.0, 19.0).lerp(gun, k) + Vector2(side * 16.0 * sin(k * PI), 0)
+					ci.draw_circle(p + spot * sc, (4.5 - i * 0.7) * sc, Color(c.lightened(0.6), 0.95 - i * 0.18), true, -1.0, true)
+		_prize_gun(ci, p + gun * sc, team, sc * lerpf(1.0, 1.25, drain), 1.0)
 
 
-## One of the station's sprites, which share a canvas. `fill` under 1 shows only
-## the bottom of the cow.
-static func _station_part(ci: CanvasItem, name: String, p: Vector2, sc: float, mod: Color, fill := 1.0) -> void:
+## The cow over a station's pad. `fill` under 1 shows only the bottom of it.
+static func _pad_cow(ci: CanvasItem, name: String, p: Vector2, sc: float, mod: Color, fill := 1.0) -> void:
 	var tex := Art.tex(name)
 	var size := tex.get_size() / Art.RS
 	var top := lerpf(COW_SPAN.y, COW_SPAN.x, fill) if fill < 1.0 else 0.0
 	var part := Rect2(0.0, top, size.x, size.y - top)
-	ci.draw_texture_rect_region(tex, Rect2(p + (part.position - STATION_PIVOT) * sc, part.size * sc),
+	ci.draw_texture_rect_region(tex, Rect2(p + (PAD_TOP + (part.position - PAD_COW) * PAD) * sc, part.size * PAD * sc),
 			Rect2(part.position * Art.RS, part.size * Art.RS), mod)
 
 
-## The point `k` of the way (0 to 1) along a line through `points`.
-static func _along(points: Array, k: float) -> Vector2:
-	var at := clampf(k, 0.0, 1.0) * (points.size() - 1)
-	var i := mini(int(at), points.size() - 2)
-	return (points[i] as Vector2).lerp(points[i + 1], at - i)
+static func _prize_gun(ci: CanvasItem, at: Vector2, team: int, sc: float, a: float) -> void:
+	ci.draw_set_transform(at, 0.0, Vector2(sc, sc) * 0.9 / Art.RS)
+	ci.draw_texture(Art.tex("raygun", Art.NO_TEAM if team < 0 else team), -Vector2(13, 7) * Art.RS, Color(1, 1, 1, a))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## What a cow is worth, in gold, centred on `at`.
+static func _gold(ci: CanvasItem, at: Vector2, text: String, size: int, sc: float, a: float) -> void:
+	ci.draw_set_transform(at, 0.0, Vector2(sc, sc))
+	var pos := Vector2(-30.0, size * 0.36)
+	ci.draw_string_outline(Art.title_font(), pos, text, HORIZONTAL_ALIGNMENT_CENTER, 60.0, size, 5, Color(INK, a))
+	ci.draw_string(Art.title_font(), pos, text, HORIZONTAL_ALIGNMENT_CENTER, 60.0, size, Color(GOLD, a))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## A cow, in the colour of `team` if that team probed it (-1 for a plain one).
+## `k` under 1 is partway through being probed: rings rise over it, painting it
+## from the hooves up. How to Play draws it too.
+static func draw_cow(ci: CanvasItem, team: int, at_frame: int, p: Vector2, scale: Vector2, rot := 0.0,
+		a := 1.0, k := 1.0) -> void:
+	if team < 0 or k < 1.0:
+		Art.draw(ci, "cow", -1, at_frame, p, scale, rot, Color(1, 1, 1, a))
+	if team < 0:
+		return
+	if k >= 1.0:
+		Art.draw(ci, "cow_probed", team, at_frame, p, scale, rot, Color(1, 1, 1, a))
+		return
+	var tex := Art.sheet("cow_probed", team)
+	var size: Vector2 = Art.SHEETS["cow_probed"][0]
+	var pivot: Vector2 = Art.SHEETS["cow_probed"][1]
+	var cell := Art.cell(tex, "cow_probed", at_frame)
+	var res := cell.size.x / size.x
+	var line := lerpf(size.y, 0.0, smoothstep(0.05, 0.8, k)) # how far down the paint has got to
+	ci.draw_set_transform(p, rot, scale)
+	ci.draw_texture_rect_region(tex, Rect2(Vector2(0, line) - pivot, Vector2(size.x, size.y - line)),
+			Rect2(cell.position + Vector2(0, line) * res, Vector2(size.x, size.y - line) * res), Color(1, 1, 1, a))
+	var c: Color = Cfg.TEAM_COLORS[team].lightened(0.45)
+	for i in 3:
+		var y := minf(line + i * 9.0, size.y - 3.0) - pivot.y
+		ci.draw_set_transform_matrix(Transform2D(rot, scale, 0.0, p) * Transform2D(0.0, Vector2(1.0, 0.28), 0.0, Vector2(2, y)))
+		ci.draw_arc(Vector2.ZERO, 29.0, 0.0, TAU, 32, Color(c, a * (1.0 - i * 0.3) * (1.0 - smoothstep(0.8, 1.0, k))), 4.0, true)
+	ci.draw_set_transform(Vector2.ZERO)
 
 
 ## How far off the floor a Grey floats partway through its upgrade.
@@ -607,7 +674,7 @@ static func upgrade_lift(k: float) -> float:
 	return 7.0 * smoothstep(UP_COW, UP_GUN, k) * (1.0 - smoothstep(UP_ARMED - 0.08, UP_ARMED, k))
 
 
-## In front of a Grey being upgraded: the gun drops from the sign of the station
+## In front of a Grey being upgraded: the gun drops from over the station
 ## at `st` into its `hand`, and the armour comes down over `body` and clamps on.
 static func draw_upgrade_gear(ci: CanvasItem, st: Vector2, team: int, body: Vector2, hand: Vector2,
 		k: float, face: float, scale: Vector2, sc := 1.0) -> void:
@@ -617,7 +684,7 @@ static func draw_upgrade_gear(ci: CanvasItem, st: Vector2, team: int, body: Vect
 	var hit := fall * fall
 	ci.draw_set_transform(body + Vector2(0, lerpf(-34.0, 0.0, hit) * sc), 0.0, Vector2(face, 1.0) * scale / Art.RS)
 	ci.draw_texture(Art.tex("warrior", team), -Vector2(18, 24) * Art.RS, Color(1, 1, 1, minf(1.0, fall * 4.0)))
-	var from := st + Vector2(0, -35) * sc
+	var from := st + GUN_READY * sc
 	var at := from.lerp(hand, fall) + Vector2(face * 20.0 * sin(fall * PI), 0) * sc
 	ci.draw_set_transform(at, face * TAU * (fall - 1.0), Vector2(face, 1.0) * lerpf(1.25, 0.9, fall) * sc / Art.RS)
 	ci.draw_texture(Art.tex("raygun", team), -Vector2(5, 7) * Art.RS)
@@ -731,15 +798,17 @@ func _draw_cow(c: E.Cow) -> void:
 				a["walk"] += absf(c.vel.x) * get_process_delta_time() * 0.35
 				anim = Art.COW["walk"]
 				phase = a["walk"] / TAU
-	var xf := Transform2D(rot, p)
-	var mod := Color.WHITE
-	if c.probed:
-		mod = Color(0.85, 1.0, 0.7)
-	Art.draw(self, "cow", -1, Art.frame(anim, phase), p, Vector2(face, 1.0), rot, mod)
-	if c.probed:
-		var ant := xf * Vector2(16.0 * face, -16.0)
-		draw_line(xf * Vector2(14.0 * face, -9.0), ant, INK, 2.0, true)
-		_disc(ant, 2.6, PROBE_GREEN)
+	if _probing.has(c.id) and c.state == E.CowState.LOOSE:
+		p += _pulled[c.id] * (1.0 - smoothstep(0.0, 0.2, _probing[c.id]))
+	draw_cow(self, c.probed_by, Art.frame(anim, phase), p, Vector2(face, 1.0), rot, 1.0,
+			_probing.get(c.id, PROBE_TIME) / PROBE_TIME)
+	if _stolen(c):
+		_gold(self, p + Vector2(0, -36.0 + sin(_t * 5.0) * 1.5), "×%d" % Cfg.STOLEN_VALUE, 18, 1.0, 1.0)
+
+
+## Whether a Grey from the other team has a cow that one team probed.
+func _stolen(c: E.Cow) -> bool:
+	return c.probed_by >= 0 and c.state == E.CowState.CARRIED and c.holder.team != c.probed_by
 
 
 func _draw_grey(u: E.Unit) -> void:
@@ -1057,7 +1126,7 @@ func _draw_label(u: E.Unit) -> void:
 	elif u.kind == E.Kind.GREY:
 		top = u.pos.y + u.half.y - Art.GREY_TOP[u.slot] * GREY_SCALE - 5.0
 	if u.kind == E.Kind.GREY and u.carrying != null:
-		top -= 22.0
+		top -= 40.0 if _stolen(u.carrying) else (30.0 if u.carrying.probed_by >= 0 else 22.0)
 	if u.warrior:
 		top -= 9.0 # room for the fuel bar
 	var s: String = labels[u.id]

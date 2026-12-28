@@ -67,16 +67,14 @@ static Scene silo(int team){Scene S;S.tilt=V(0,0,0);S.wx=-4;S.wy=404;S.W=88;S.H=
   {F k=roundf((y-70)/9.5f)*9.5f+70;if(k>66&&k<400){V a(-26,400-k,25.5f),b(-16.5f,400-k,28.1f);U(cap(p,a,b,.95f,.95f),IRON);}}
   return r;};
  S.tint=[=](V p,V n,int m,V c){if(m==TIN||m==RING||m==BAND){F u=(p.x-40)/33;c=c*(1.06f-.42f*ss(.05f,1.f,u)-.20f*ss(-.55f,-1.f,u));}return c;};return S;}
-// The Probe Station's stall. Its lights, slot and gun are drawn over it from
-// assets/sprites/station_*.svg, so its frame follows the same lines.
-static Scene station(){Scene S;S.tilt=V(0,0,0);S.wx=-44;S.wy=60;S.W=88;S.H=92;S.ao=1.5f;S.jump=1.6f;S.ink=1.2f;enum{METAL,DARK,BASE,PLATE,BOLT};
- S.mats={{hexc(0xe9eefc),hexc(0xaab2cc),hexc(0x555d7c),0},{0,hexc(0x0e1024),0,FLAT},{hexc(0x757da0),hexc(0x545b7a),hexc(0x2e334e),0},{hexc(0x2c3260),hexc(0x1f2446),hexc(0x14182f),0},{hexc(0xc9d0e6),hexc(0x7c84a4),hexc(0x3f4562),NOINK}};
- S.map=[](V p,bool){Hit r{1e9f,0};V q=p;q.x=fabsf(q.x);// the arch: x=31 up its sides, turning at 18 px corners to y=28
-  F cx=max(q.x-13,0.f),cy=max(q.y-10,0.f);F arch=q.y>10?(q.x>13?fabsf(len(cx,cy)-18):fabsf(q.y-28)):fabsf(q.x-31);F f=len(arch,p.z)-4.4f;f=smax(f,-p.y-23,.5f);U(f*.9f,METAL);
-  F in=q.y>10?(q.x>13?len(cx,cy)-18:q.y-28):q.x-31;U(max(max(in,-p.y-23),fabsf(p.z+3)-1),DARK);
-  U(smax(box(p-V(0,-21.2f,2),V(37,3.2f,9),1.2f),(q.x-36.5f)*.8f+(p.y+21)*.5f,.6f),BASE);
-  U(box(p-V(0,35,4),V(20.2f,11,5),5),PLATE);
-  for(int s=0;s<2;s++){V b=q-V(31,s?-2.f:-14.f,4.2f);U(ell(b,V(1.5f,1.5f,.9f)),BOLT);}
+// The Probe Station's floor pad. Its light, the cow over it and what it hands out
+// are drawn in code.
+static Scene station(){Scene S;S.tilt=V(-14,0,0);S.wx=-28;S.wy=-12;S.W=56;S.H=18;S.ao=1.5f;S.jump=1.6f;S.ink=1.2f;enum{METAL,BASE,BOLT};
+ S.mats={{hexc(0xe9eefc),hexc(0xaab2cc),hexc(0x555d7c),0},{hexc(0x757da0),hexc(0x545b7a),hexc(0x2e334e),0},{hexc(0xc9d0e6),hexc(0x7c84a4),hexc(0x3f4562),NOINK}};
+ S.map=[](V p,bool){Hit r{1e9f,0};V q=p;q.x=fabsf(q.x);
+  U(smax(box(p-V(0,-21.6f,0),V(24,2.6f,7),1.1f),(q.x-22.5f)*.75f+(p.y+21)*.6f,.6f),BASE);
+  U(box(p-V(0,-18.9f,0),V(20,1.3f,5.6f),1),METAL);
+  U(ell(q-V(21.0f,-21.6f,6.4f),V(1.2f,1.2f,.9f)),BOLT);
   return r;};return S;}
 static Scene ground(){Scene S;S.tilt=V(-10,0,0);S.wx=-16;S.wy=14;S.W=1312;S.H=74;S.ao=1.8f;S.jump=1.6f;S.zr=40;S.step=.6f;S.ink=.9f;
  enum{TURF,DIRT,STONE,BLADE};S.mats={{hexc(0x72c46e),hexc(0x4f9a5a),hexc(0x26573a),0},{hexc(0x3f3a55),hexc(0x322e46),hexc(0x1c1a2b),0},{hexc(0x6c6788),hexc(0x514c6a),hexc(0x2e2a42),0},{hexc(0x9be07f),hexc(0x62b45f),hexc(0x2f6a42),0}};

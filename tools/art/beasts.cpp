@@ -1,8 +1,10 @@
 // The cow, the bull, the saucers and their blaster pod.
 #include "engine.h"
-static Scene cow(F walk,int tuck){Scene S;S.tilt=V(-6,34,0);S.wx=-30;S.wy=32;S.W=62;S.H=48;
- enum{HIDE,PINK,EYEM,HOOF,HORN,GOLD,TUFT,STRAP};
- S.mats={{hexc(0xffffff),hexc(0xe4e7f0),hexc(0xa3aac2),0},{hexc(0xffc2cb),hexc(0xf598a8),hexc(0xb7607a),0},{0,hexc(0x0b0814),0,NOINK|EYE},{hexc(0x5a4c62),hexc(0x43384c),hexc(0x2a2234),0},{hexc(0xf4ead2),hexc(0xd9c8a4),hexc(0x9a8a72),0},{hexc(0xffe98a),hexc(0xffc93a),hexc(0xb87a18),0},{hexc(0x4a4058),hexc(0x332b40),hexc(0x211b2c),0},{hexc(0xd4574f),hexc(0xb03a3c),hexc(0x6e2230),0}};
+// `team` is who probed it, or -1: a probed cow is painted and wears an antenna.
+static Scene cow(F walk,int tuck,int team=-1){Scene S;S.tilt=V(-6,34,0);S.wx=-30;S.wy=32;S.W=62;S.H=48;
+ enum{HIDE,PINK,EYEM,HOOF,HORN,GOLD,TUFT,STRAP,WIRE,BULB};V T=team==1?hexc(0x5fd35f):hexc(0xa66bff);
+ S.mats={{hexc(0xffffff),hexc(0xe4e7f0),hexc(0xa3aac2),0},{hexc(0xffc2cb),hexc(0xf598a8),hexc(0xb7607a),0},{0,hexc(0x0b0814),0,NOINK|EYE},{hexc(0x5a4c62),hexc(0x43384c),hexc(0x2a2234),0},{hexc(0xf4ead2),hexc(0xd9c8a4),hexc(0x9a8a72),0},{hexc(0xffe98a),hexc(0xffc93a),hexc(0xb87a18),0},{hexc(0x4a4058),hexc(0x332b40),hexc(0x211b2c),0},{hexc(0xd4574f),hexc(0xb03a3c),hexc(0x6e2230),0},{hexc(0xd9def0),hexc(0x9aa2bf),hexc(0x565d7c),0},{0,mix(T,V(1),.35f),0,FLAT}};
+ if(team>=0){S.mats[HIDE]={mix(T,V(1),.45f),mix(T,V(1),.12f),T*.62f,0};S.mats[TUFT]={T*.6f,T*.42f,T*.3f,0};}
  S.map=[=](V p,bool){Hit r{1e9f,0};V s=p;s.z=fabsf(s.z);
   F b=ell(p-V(-4,1.2f,0),V(13.5f,8.6f,8.6f));b=smin(b,ell(p-V(5,2.2f,0),V(8.5f,8.2f,7.8f)),5);b=smin(b,ell(s-V(-12,2.0f,3.2f),V(5.5f,6.4f,5.2f)),4);
   b=smin(b,cap(p,V(8,4,0),V(14.5f,8,0),6.2f,5.2f),4);
@@ -18,8 +20,9 @@ static Scene cow(F walk,int tuck){Scene S;S.tilt=V(-6,34,0);S.wx=-30;S.wy=32;S.W
   U(ell(s-V(-6.5f,-6.4f,0),V(3.6f,2.3f,3.2f)),PINK);
   {V q=rotz(p-V(10.8f,5.0f,0),-38);F t=len(V(len(q.y,q.z)-7.2f,q.x,0))-1.05f;U(t,STRAP);}
   {V q=p-V(15.6f,-1.2f,0);F g=smax(ell(q,V(2.3f,2.6f,2.3f)),-(q.y+1.6f),.4f);U(g,GOLD);}
+  if(team>=0){U(cap(p,V(15.5f,14.5f,0),V(13.0f,24.0f,0),.75f,.75f),WIRE);U(len(p-V(12.8f,25.6f,0))-2.7f,BULB);}
   return r;};
- S.tint=[=](V p,V n,int m,V c){if(m==HIDE){V s=p;static const V a[]={{-9,6.5f,6},{1.5f,6.5f,7},{-3.5f,-2.5f,8.2f},{17,14.5f,5},{8.5f,-1,6.5f},{-15,-1.5f,5},{-6,8,-6},{14,12,9}};static const F q[]={5.0f,3.4f,3.3f,4.4f,2.6f,3.0f,5,3.6f};F b=9;for(int i=0;i<8;i++)b=min(b,len((s-a[i])*V(.85f,1.05f,.75f))-q[i]);b+=(noise(p*.55f)-.5f)*2.2f;if(b<0)return V(c.x*.24f,c.y*.21f,c.z*.29f);}return c;};return S;}
+ S.tint=[=](V p,V n,int m,V c){if(m==HIDE){V s=p;static const V a[]={{-9,6.5f,6},{1.5f,6.5f,7},{-3.5f,-2.5f,8.2f},{17,14.5f,5},{8.5f,-1,6.5f},{-15,-1.5f,5},{-6,8,-6},{14,12,9}};static const F q[]={5.0f,3.4f,3.3f,4.4f,2.6f,3.0f,5,3.6f};F b=9;for(int i=0;i<8;i++)b=min(b,len((s-a[i])*V(.85f,1.05f,.75f))-q[i]);b+=(noise(p*.55f)-.5f)*2.2f;if(b<0)return team>=0?c*.46f:V(c.x*.24f,c.y*.21f,c.z*.29f);}return c;};return S;}
 static Scene bull(F walk,F lean){Scene S;S.tilt=V(-6,34,0);S.wx=-44;S.wy=40;S.W=96;S.H=64;S.jump=2.2f;S.ink=1.2f;
  enum{HIDE,PINK,EYEM,HOOF,HORN,GOLD,MANE};
  S.mats={{hexc(0xa56a4c),hexc(0x7d4a36),hexc(0x40231f),0},{hexc(0xf0aea2),hexc(0xd48a80),hexc(0x8a4c50),0},{0,hexc(0x0b0814),0,NOINK|EYE},{hexc(0x4a3c4a),hexc(0x352a38),hexc(0x201824),0},{hexc(0xfff6de),hexc(0xe6d2a6),hexc(0xa08458),0},{hexc(0xffe98a),hexc(0xffc93a),hexc(0xb87a18),GLOSS},{hexc(0x5c3428),hexc(0x432420),hexc(0x261416),0}};
@@ -64,6 +67,7 @@ static Scene pod(){Scene S;S.tilt=V(-6,0,0);S.wx=-13;S.wy=8;S.W=26;S.H=16;enum{M
 int main(int,char**v){string o=string(v[1])+"/";vector<Img>f;
  // standing, held up, and 8 steps of a walk
  f={render(cow(0,0),4),render(cow(0,1),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0),4));sheet(o+"cow.png",f,5);
+ for(int t=0;t<2;t++){f={render(cow(0,0,t),4),render(cow(0,1,t),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0,t),4));sheet(o+"cow_probed_"+to_string(t)+".png",f,5);}
  // standing, 8 steps of a walk, head down, and 8 of a charge
  f={render(bull(0,0),4)};for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,0),4));f.push_back(render(bull(0,16),4));for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,16),4));sheet(o+"bull.png",f,6);
  for(int t=0;t<2;t++)sheet(o+"saucer_"+to_string(t)+".png",{render(saucer(t),6)},1);

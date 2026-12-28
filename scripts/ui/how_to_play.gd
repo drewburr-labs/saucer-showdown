@@ -30,7 +30,7 @@ const ELEMENTS := [
 		"cards": [
 			["ov_fly", "Fly anywhere, and press {fire} to shoot the way you're moving."],
 			["ov_carry", "Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot."],
-			["ov_bank", "Beam a cow into your silo to bank it."],
+			["ov_bank", "Beam a plain cow into your silo to bank it. Coloured cows are for Greys to carry."],
 			["ov_claim", "Touch a Probe Station to claim it for your team."],
 			["ov_shield", "Press {shield} just before a shot lands to block it. The shield is brief and you can't shoot behind it, but it recharges, and sooner if it blocked something."],
 			["damage", "Your saucer takes 3 hits. Lose 3 saucers and you lose the round."],
@@ -54,7 +54,8 @@ const ELEMENTS := [
 			["cow_pick", "Press {use} next to a cow to pick it up, one at a time. Press {use} again to put it down. Carrying one slows you."],
 			["grey_bank", "Carry a cow onto your silo's ledge to bank it, or have your Overlord beam it in. Bank 12 to win the round."],
 			["cow_wrong_silo", "A cow that lands in a silo counts for that silo's team, even the enemy's."],
-			["cow_probe", "Your Overlord can beam a cow through a neutral or friendly Probe Station to double its value. Probed cows glow and are slower to carry."],
+			["cow_probe", "Your Overlord can lower a cow onto a neutral or friendly Probe Station to turn it your colour. It's worth 2 in your silo, but only Greys can carry it, and slowly."],
+			["cow_steal", "Steal a cow in the enemy's colour and it's worth 3 in your silo. The same goes for yours in theirs, so guard it on the way home."],
 			["heist", "An enemy Grey can press {use} next to a cow in your Overlord's beam to steal it."],
 		],
 	},
@@ -76,9 +77,9 @@ const ELEMENTS := [
 		"cards": [
 			["ov_claim", "An Overlord claims a station by touching it, and it turns their colour. Enemy stations can be taken the same way."],
 			["station", "Bring a cow to a neutral or friendly station to become a warrior. The station takes the cow and hands over a ray gun and armour."],
-			["st_recharge", "A station does one job, then goes dark and has to recharge. The cow shape inside fills up as it does, and lights up when it's ready for another cow."],
+			["st_recharge", "A station does one job, then goes dark and has to recharge. The cow shape on it fills up as it does, and lights up when it's ready for another cow."],
 			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover until the fuel runs out. Land to refill it. Warriors can't carry cows or herd the bull. Go down and the armour is gone."],
-			["cow_probe", "Your Overlord can beam a cow through a station to double its value. That uses the station up too, so choose between a warrior and a better cow."],
+			["cow_probe", "Your Overlord can lower a cow onto a station to make it worth 2. That uses the station up too, so choose between a warrior and a better cow."],
 			["st_locked", "Enemy stations don't work for you until your Overlord takes them back."],
 		],
 	},
@@ -190,7 +191,7 @@ func _goal() -> Control:
 	box.add_child(row)
 	var c: Color = Cfg.TEAM_COLORS[Pic.US]
 	row.add_child(_card("military", "Military", "Shoot down the rival Overlord 3 times. A saucer takes 3 hits to bring down.", c))
-	row.add_child(_card("economic", "Economic", "Bank 12 cows in your silo. A probed cow counts for 2.", c))
+	row.add_child(_card("economic", "Economic", "Bank 12 cows in your silo. A probed cow counts for 2, or 3 if you stole it.", c))
 	row.add_child(_card("bull_home", "Bull", "Herd the farmer's bull all the way into your crop circle.", c))
 	box.add_child(UI.spacer(2))
 	for line: String in [

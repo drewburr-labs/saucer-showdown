@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="88" height="92" viewBox="0 0 88 92">
-  <!-- The station's lights, in its owner's colour. -->
-  <g fill="none" stroke="#ffffff">
-    <path d="M13 78 V50 Q13 32 25 32 M63 32 Q75 32 75 50 V78" stroke-width="2.2"/>
-    <path d="M16 81 H72" stroke-width="1.6"/>
-    <rect x="26.5" y="16.5" width="35" height="17" rx="5" stroke-width="1.5"/>
-  </g>
-</svg>
