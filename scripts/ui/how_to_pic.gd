@@ -18,7 +18,6 @@ const SCORCHES := ArenaView.SCORCHES
 const INK := Color("140f26")
 const GOLD := Color("ffd84a")
 const CYAN := Color("59d7ff")
-const NEUTRAL := Color("c9d6ff") # an unclaimed station's ring
 const PROBE_GREEN := Color("b8ff4a") # a probed cow's antenna, as the arena draws it
 const GREY_SCALE := WinScreen.GREY_SCALE
 const US := 1
@@ -163,7 +162,7 @@ func _ov_claim(w: float, h: float) -> void:
 	var cycle := 3.4
 	var k := fmod(_t, cycle)
 	var st := Vector2(w * 0.55, h * 0.52)
-	_plank(st.x - 48.0, st.x + 48.0, st.y + 24.0)
+	_plank(st.x - 48.0, st.x + 48.0, st.y + 24.0 * 0.9)
 	var touch := 1.3
 	_station_at(st, US if k >= touch else -1, 0.9)
 	var sp := Vector2(lerpf(-30.0, w + 40.0, k / 2.6), st.y - 12.0 + sin(_t * 3.0) * 2.0)
@@ -308,8 +307,8 @@ func _cow_probe(w: float, h: float) -> void:
 	var cycle := 3.6
 	var k := fmod(_t, cycle)
 	var st := Vector2(w * 0.5, h * 0.62)
-	_station_at(st, US, 0.9)
 	var sx := lerpf(-10.0, w + 30.0, k / 3.2)
+	_station_at(st, US, 0.9, 1.0 if sx < st.x else 0.0)
 	var sp := Vector2(sx, 14.0)
 	_beam(sp, h - 14.0, US)
 	var cow := Vector2(sx, st.y)
@@ -331,21 +330,51 @@ func _cow_probe(w: float, h: float) -> void:
 
 ## A Grey carries a cow into a station and comes out a warrior.
 func _station(w: float, h: float) -> void:
-	var cycle := 4.0
+	var cycle := 4.2
 	var k := fmod(_t, cycle)
-	var st := Vector2(w * 0.36, h * 0.48)
-	_plank(st.x - 60.0, st.x + 60.0, st.y + 24.0)
-	_station_at(st, US, 0.9)
-	var gy := st.y + 24.0
-	if k < 1.7:
-		var x := lerpf(-10.0, st.x, clampf(k / 1.2, 0.0, 1.0))
-		_grey(Vector2(x, gy), 0.9, US, _t * 11.0 if k < 1.2 else 0.0)
-		_carried(Vector2(x, gy), 0.9)
+	var sc := 0.9
+	var st := Vector2(w * 0.4, h * 0.56)
+	var gy := st.y + 24.0 * sc
+	_plank(st.x - 60.0, st.x + 60.0, gy)
+	var here := 0.9 # it reaches the station, and the upgrade starts
+	var up := (k - here) / Cfg.UPGRADE_TIME
+	var feet := Vector2(lerpf(-10.0, st.x, clampf(k / here, 0.0, 1.0)), gy)
+	if up < 0.0:
+		_station_at(st, US, sc)
+		_grey(feet, sc, US, _t * 11.0)
+		_carried(feet, sc)
+	elif up < 1.0:
+		_station_at(st, US, sc, 0.0, up)
+		feet.y -= ArenaView.upgrade_lift(up) * sc
+		var g := sc * GREY_SCALE
+		_grey(feet, sc, US, 0.0)
+		ArenaView.draw_upgrade_gear(self, st, US, feet + Vector2(0, -15.0) * g, feet + Vector2(11.0, -15.0) * g,
+				up, 1.0, Vector2(g, g), sc)
 	else:
-		WinScreen._warrior_icon(self, Vector2(st.x + 9.0, gy - 21.0 * 0.85), 0.85, US, k - 1.7)
-	var flash := 1.0 - absf(k - 1.7) / 0.2
+		_station_at(st, US, sc, 0.03)
+		WinScreen._warrior_icon(self, Vector2(st.x + 9.0 * sc, gy - 22.0 * sc), sc, US, k - here - Cfg.UPGRADE_TIME)
+	var flash := 1.0 - absf(up - 1.0) / 0.2
 	if flash > 0.0:
-		draw_circle(st, 40.0 * flash, Color(1, 1, 1, 0.7 * flash), true, -1.0, true)
+		draw_circle(st, 40.0 * flash, Color(GOLD.lightened(0.5), 0.4 * flash), true, -1.0, true)
+
+
+## A used station goes dark while a Grey with a cow waits in front of it, and
+## lights up once its cow shape has filled.
+func _st_recharge(w: float, h: float) -> void:
+	var cycle := 4.6
+	var k := fmod(_t, cycle)
+	var sc := 0.9
+	var st := Vector2(w * 0.5, h * 0.56)
+	var gy := st.y + 24.0 * sc
+	_plank(st.x - 90.0, st.x + 60.0, gy)
+	var full := 3.0
+	_station_at(st, US, sc, clampf(k / full, 0.0, 1.0))
+	var pop := (k - full) / 0.45
+	if pop > 0.0 and pop < 1.0:
+		draw_arc(st, 26.0 + 26.0 * pop, 0.0, TAU, 32, Color(Cfg.TEAM_COLORS[US].lightened(0.3), 1.0 - pop), 4.0, true)
+	var feet := Vector2(st.x - 62.0, gy)
+	_grey(feet, sc, US, 0.0)
+	_carried(feet, sc)
 
 
 ## A Grey stands in a wormhole, the cow it carries spirals in, and it zips away.
@@ -842,9 +871,9 @@ func _st_locked(w: float, h: float) -> void:
 	var cycle := 3.0
 	var k := fmod(_t, cycle)
 	var st := Vector2(w * 0.5, h * 0.48)
-	_plank(st.x - 60.0, st.x + 60.0, st.y + 24.0)
+	_plank(st.x - 60.0, st.x + 60.0, st.y + 24.0 * 0.9)
 	_station_at(st, THEM, 0.9)
-	var gy := st.y + 24.0
+	var gy := st.y + 24.0 * 0.9
 	var x := lerpf(-10.0, st.x, clampf(k / 1.1, 0.0, 1.0))
 	_grey(Vector2(x, gy), 0.9, US, _t * 11.0 if k < 1.1 else 0.0)
 	_carried(Vector2(x, gy), 0.9)
@@ -1031,7 +1060,7 @@ func _map(w: float, h: float) -> void:
 		var q: Vector2 = at.call(p)
 		var tw := Art.title_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		_word(q - Vector2(tw * 0.5 if centre else 0.0, 0.0), text, 15, GOLD)
-	lbl.call(Vector2(640, m.stations[1].y - 46.0), "Probe Stations")
+	lbl.call(Vector2(640, m.stations[1].y - 64.0), "Probe Stations")
 	lbl.call(Vector2(m.wormholes[0].x, m.wormholes[0].y - 34.0), "Wormhole")
 	lbl.call(Vector2(m.wormholes[1].x, m.wormholes[1].y - 34.0), "Wormhole")
 	lbl.call(Vector2(640, Cfg.GROUND_Y + 34.0), "Bull · pasture with cows")
@@ -1223,23 +1252,10 @@ func _silo(base: Vector2, team: int) -> void:
 	draw_arc(Vector2(base.x + 17.0, 12.0), 23.0, PI, TAU, 20, c, 4.0, true)
 
 
-## A Probe Station as the arena draws one; `team` -1 is unclaimed.
-func _station_at(p: Vector2, team: int, sc: float) -> void:
-	var rim: Color = NEUTRAL if team < 0 else Cfg.TEAM_COLORS[team]
-	WinScreen._tex(self, "station", -1, p, Vector2(40, 36), sc)
-	var r := Cfg.GATE_RADIUS * sc
-	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
-	draw_circle(p, r - 3.0 * sc, Color(rim, 0.12 + 0.06 * pulse), true, -1.0, true)
-	draw_arc(p, r, 0.0, TAU, 40, INK, 6.0 * sc, true)
-	draw_arc(p, r, 0.0, TAU, 40, rim, 3.5 * sc, true)
-	draw_arc(p, r - 5.0 * sc, _t * 1.5, _t * 1.5 + PI * 1.3, 24, Color(rim, 0.6), 2.0 * sc, true)
-	var hy := sin(_t * 3.0) * 2.0 * sc
-	draw_polyline(PackedVector2Array([p + Vector2(-8, 6) * sc + Vector2(0, hy), p + Vector2(0, -5) * sc + Vector2(0, hy),
-			p + Vector2(8, 6) * sc + Vector2(0, hy)]), rim.lightened(0.3), 3.0 * sc, true)
-	var top := p + Vector2(0, -r - 14.0 * sc)
-	draw_line(p + Vector2(0, -r - 2.0 * sc), top, INK, 4.0 * sc, true)
-	draw_line(p + Vector2(0, -r - 2.0 * sc), top, Color("b7bfd8"), 2.0 * sc, true)
-	draw_circle(top, 3.5 * sc, rim, true, -1.0, true)
+## A Probe Station as the arena draws one; `team` -1 is unclaimed, and `charge`
+## and `up` are how far it has recharged and got through an upgrade.
+func _station_at(p: Vector2, team: int, sc: float, charge := 1.0, up := -1.0) -> void:
+	ArenaView.draw_station(self, p, team, charge, _t, up, 1.0, sc)
 
 
 func _wormhole(p: Vector2, sc := 1.0) -> void:

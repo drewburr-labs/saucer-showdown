@@ -30,7 +30,7 @@ const GAIN := {
 	"shot_saucer": -11.0, "shot_ray": -12.0, "hit": -5.0, "shield_up": -11.0, "shield_block": -6.0, "boom_big": -1.0, "boom_small": -7.0,
 	"jump": -19.0, "land": -22.0, "moo1": -6.5, "moo2": -6.0, "pickup": -14.0,
 	"beam_loop": -17.0, "deposit": -7.0,
-	"heist": -8.0, "powerup": -8.0, "speed": -10.0, "probe": -9.0, "claim": -8.0,
+	"heist": -8.0, "upgrade": -9.0, "powerup": -8.0, "speed": -10.0, "probe": -9.0, "claim": -8.0,
 	"respawn_saucer": -12.0, "respawn_grey": -18.0, "ui_move": -16.0, "ui_click": -11.0,
 	"bull_snort": -6.0, "bull_charge": -6.0,
 	"go": -8.0, "win_map": -3.0, "win_match": -2.0,
@@ -139,6 +139,8 @@ func add_events(events: Array) -> void:
 				play("deposit", p, 0.0, 1.12 if ev["value"] > 1 else 1.0)
 			"heist":
 				play("heist", p)
+			"upgrade":
+				play("upgrade", p)
 			"warrior":
 				play("powerup", p)
 			"speed":

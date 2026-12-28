@@ -21,7 +21,7 @@ const SOUNDS := [
 	"shot_saucer", "shot_ray", "hit", "shield_up", "shield_block", "boom_big", "boom_small", "jump", "land",
 	"moo1", "moo2", "pickup", "beam_loop", "deposit",
 	"bull_snort", "bull_charge",
-	"heist", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
+	"heist", "upgrade", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
 	"ui_move", "ui_click", "go", "win_map", "win_match", "music_menu", "music_battle",
 	"music_hoedown", "music_showdown", "music_tractor",
 ]
@@ -213,6 +213,20 @@ func _heist() -> void:
 		var f := 880.0 if i % 2 == 0 else 660.0
 		a = _tone(a, 0.1 + i * 0.12, 0.12, f, f, W.SQUARE, 0.25, 0.002, 0.0, {"rel": 0.01})
 	_wav("heist", _mix(b, _filt(a, F.LP, 4000.0)))
+
+
+## A Probe Station at work, timed to Cfg.UPGRADE_TIME: the cow drops into the
+## slot, its light hums up to the sign, and the gun and armour clank on.
+func _upgrade() -> void:
+	var b := _tone(_buf(1.3), 0.0, 0.26, 320.0, 760.0, W.TRI, 0.3, 0.01, 0.12, {"curve": 0.6})
+	b = _tone(b, 0.27, 0.12, 210.0, 70.0, W.SINE, 0.7, 0.001, 0.05)
+	b = _tone(b, 0.29, 0.42, 165.0, 660.0, W.SAW, 0.2, 0.03, 0.0, {"curve": 1.4, "trem": [24.0, 0.5], "rel": 0.05})
+	b = _filt(b, F.LP, 3200.0)
+	for p: Array in [[523.0, 0.35, 0.12], [1187.0, 0.25, 0.09], [1933.0, 0.15, 0.06]]:
+		b = _tone(b, 0.74, 0.4, p[0], p[0], W.SINE, p[1], 0.001, p[2])
+	var n := _tone(_buf(1.3), 0.74, 0.06, 1.0, 1.0, W.NOISE, 0.5, 0.001, 0.015)
+	b = _mix(b, _filt(n, F.BP, 2400.0, -1.0, 0.8))
+	_wav("upgrade", _echo(b, 0.07, 0.25, 0.25))
 
 
 ## Becoming a warrior: a quick rising arpeggio.

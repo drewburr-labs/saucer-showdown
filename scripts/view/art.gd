@@ -14,6 +14,8 @@ const RS := 2.0
 const BASE := "#ff00ff"
 const SHADE := "#800080"
 const LIGHT := "#ff80ff"
+const NEUTRAL := Color("c9d6ff") # a Probe Station nobody has claimed
+const NO_TEAM := 2 # pass as `team` to colour a sprite NEUTRAL
 
 const DISC_SIZE := 128
 const DISC_FILL := 0.96 # how much of the texture's half-width the circle reaches
@@ -78,7 +80,7 @@ static func svg(name: String, team: int = -1) -> String:
 	if out == "":
 		push_error("Art: can't read %s%s.svg" % [DIR, name])
 	if team >= 0:
-		var c: Color = Cfg.TEAM_COLORS[team]
+		var c: Color = NEUTRAL if team == NO_TEAM else Cfg.TEAM_COLORS[team]
 		out = out.replace(BASE, "#" + c.to_html(false))
 		out = out.replace(SHADE, "#" + c.darkened(0.45).to_html(false))
 		out = out.replace(LIGHT, "#" + c.lightened(0.5).to_html(false))

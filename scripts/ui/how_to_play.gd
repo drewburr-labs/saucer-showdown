@@ -72,14 +72,14 @@ const ELEMENTS := [
 	},
 	{
 		"name": "Probe Stations",
-		"where": "Three Probe Stations sit on the highest planks. Each starts neutral, with a white ring.",
+		"where": "On the highest planks: climb, or get a lift from your Overlord. They start neutral, lit white.",
 		"cards": [
-			["ov_claim", "An Overlord claims a station by touching it, and its ring turns their colour. Enemy stations can be taken the same way."],
-			["station", "Bring a cow to a neutral or friendly station to become a warrior. The cow is used up."],
+			["ov_claim", "An Overlord claims a station by touching it, and it turns their colour. Enemy stations can be taken the same way."],
+			["station", "Bring a cow to a neutral or friendly station to become a warrior. The station takes the cow and hands over a ray gun and armour."],
+			["st_recharge", "A station does one job, then goes dark and has to recharge. The cow shape inside fills up as it does, and lights up when it's ready for another cow."],
 			["warrior", "Warriors use {fire} to shoot and hold {jump} in the air to hover until the fuel runs out. Land to refill it. Warriors can't carry cows or herd the bull. Go down and the armour is gone."],
-			["cow_probe", "Your Overlord can beam a cow through a station to double its value."],
+			["cow_probe", "Your Overlord can beam a cow through a station to double its value. That uses the station up too, so choose between a warrior and a better cow."],
 			["st_locked", "Enemy stations don't work for you until your Overlord takes them back."],
-			["ov_carry", "Climb the planks to reach the stations, or get beamed up by your Overlord."],
 		],
 	},
 	{
