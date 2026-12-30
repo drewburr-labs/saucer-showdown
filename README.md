@@ -34,7 +34,7 @@ The game opens on the home screen, with bots playing behind it:
 - **How to play** explains the game one section at a time, down the left: the goal, the controls (read from the current bindings), a labelled map of the farm, the Overlord and Greys, then cows, the bull, Probe Stations, wormholes and combat, where every rule has its own animated picture. The d-pad or LB / RB move through the sections. It's in the in-game menu too.
 - **Settings** has sound (master, music and effects volume, mute), songs (turn any battle song off, or listen to it), display (windowed or fullscreen, resolution, frame rate limit, an optional 30 fps limit for the menus and while paused, VSync, a frame rate counter) and controls (rebind either keyboard player's keys). Settings are saved in `user://settings.cfg`.
 
-When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) to play again, fire (J or B) to go back to the lobby (online or local). If everyone votes to play again, the match starts over with the same seats; one vote to go back, or 10 seconds without everyone's vote, takes everyone back.
+When a match is decided, everyone votes on a rematch: jump (Space, Enter or A) to play again, fire (J or B) to go back to the lobby (online or local). If everyone votes to play again, the match starts over with the same seats; one vote to go back, or 10 seconds without everyone's vote, takes everyone back, to neutral ground: sides are picked afresh each time.
 
 ## How to win a round
 

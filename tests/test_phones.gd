@@ -286,13 +286,13 @@ func _run() -> void:
 	g.end_match()
 	await _frames(8)
 	_check(ann.state["phase"] == "lobby" and g.phones != null and g._menu.page() == "local", "ending it goes back to the lobby")
-	_check(g.lobby.size() == 3 and not ann.me()["ready"], "with everyone still there")
+	_check(g.lobby.size() == 3 and [ann, bo, cy].all(func(p: Phone) -> bool: return p.me()["team"] == -1 and not p.me()["ready"]), "with everyone back on neutral ground")
 
 	print("a full house")
 	for n: String in ["Ed", "Flo", "Gus", "Hal", "Ivy"]:
 		await _join(n)
 	_check(g.lobby.size() == 8 and g.greys_per_team == 3, "eight phones make it a 4v4")
-	_check(g.lobby.filter(func(e: Dictionary) -> bool: return e["team"] < 0).size() == 5, "the new ones on neutral ground")
+	_check(g.lobby.filter(func(e: Dictionary) -> bool: return e["team"] < 0).size() == 8, "all on neutral ground")
 	var jo := Phone.new("Jo")
 	jo.connect_to(port)
 	_phones.append(jo)

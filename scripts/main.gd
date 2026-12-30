@@ -405,7 +405,11 @@ func _stop_match() -> void:
 	humans.clear()
 	if phones != null:
 		phones.paused_by = ""
+	# Every lobby starts with everyone on neutral ground, after a match too.
+	for e: Dictionary in lobby:
+		_neutral(e)
 	if local_lobby:
+		lobby.erase(_entry(LOCAL)) # (Player 1 isn't playing without a side)
 		_fit_lobby()
 	map_wins = [0, 0]
 	map_results = []

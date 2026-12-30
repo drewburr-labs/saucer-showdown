@@ -363,7 +363,7 @@ func _run() -> void:
 	_check(g.in_match, "A on Ready, alone in the room, starts the match")
 	g.end_match()
 	await _frames(3)
-	_check(m.page() == "lobby" and not g.my_entry().get("ready", true), "after the match the host is back in the lobby, not ready")
+	_check(m.page() == "lobby" and g.my_entry()["team"] == -1 and not g.my_entry()["ready"], "after the match the host is back in the lobby, on neutral ground")
 	g.leave()
 	await _frames(3)
 
@@ -645,7 +645,8 @@ func _eight_players() -> void:
 	await _stick(5, JOY_AXIS_LEFT_X, 0.0)
 	g.end_match()
 	await _frames(3)
-	_check(m.page() == "local" and g.lobby.size() == 1, "the match ends back in the lobby")
+	_check(m.page() == "local" and g.lobby.is_empty(), "the match ends back in the lobby, with no side picked")
+	g.pick_seat(0, g.OVERLORD)
 
 	for i in 8:
 		if i != 3:
@@ -663,10 +664,11 @@ func _eight_players() -> void:
 	await _drives_own_unit()
 	g.end_match()
 	await _frames(3)
-	_check(g.lobby.size() == 8, "and all back in the lobby after")
+	_check(g.lobby.size() == 7 and g.my_entry().is_empty() and g.lobby.all(func(e: Dictionary) -> bool: return e["team"] == -1),
+			"and all back on neutral ground after (%s)" % [g.lobby])
 	Pads.fake.erase(5)
 	await _frames(3)
-	_check(g.lobby.size() == 7, "an unplugged pad loses its place")
+	_check(g.lobby.size() == 6, "an unplugged pad loses its place")
 	Pads.fake[5] = ["PS3 Controller", {}]
 	g.close_local()
 

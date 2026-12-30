@@ -697,11 +697,15 @@ func _lobby_tests() -> void:
 			"one vote for the lobby takes everyone back")
 	await _settle()
 	_check(all.all(func(g) -> bool: return g._menu.page() == "lobby"), "and sees it")
-	_check(_teams(lh) == before and lh.lobby.size() == 5, "with the same players on the same teams")
+	_check(everyone.all(func(g) -> bool: return _teams(g) == [-1, -1, -1, -1, -1]), "all on neutral ground (%s)" % [everyone.map(_teams)])
 	_check(_ready_count(lh) == 0 and _ready_count(la) == 0, "nobody is ready yet")
+	var picks := [[0, Main.OVERLORD, 0], [1, Main.OVERLORD, 0], [0, Main.GREY, 0], [1, Main.GREY, 0], [0, Main.GREY, 1]]
+	for i in everyone.size():
+		everyone[i].pick_seat(picks[i][0], picks[i][1], picks[i][2])
+	_check(await _until(func() -> bool: return everyone.all(func(g) -> bool: return _teams(g) == [0, 1, 0, 1, 0]), 3.0), "they pick sides again")
 	for g in everyone:
 		g.set_ready(true)
-	_check(await _until(func() -> bool: return all.all(func(g) -> bool: return g._started and g.sim.tick > 60), 6.0), "and once they are, the next match starts")
+	_check(await _until(func() -> bool: return all.all(func(g) -> bool: return g._started and g.sim.tick > 60), 6.0), "and once they're ready, the next match starts")
 	_check_sync(lh, la, 40)
 	_report()
 
