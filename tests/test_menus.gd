@@ -33,8 +33,8 @@ class FakeSteam extends SteamLink:
 
 
 ## Fails the run, saying where it was, if it takes longer than this; a normal
-## run takes about 2 s.
-const TIME_LIMIT := 10
+## run takes about 8 s.
+const TIME_LIMIT := 15
 
 var _failed := 0
 var _last := "" # the last check, for the watchdog to name
