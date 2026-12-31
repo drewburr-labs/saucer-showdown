@@ -145,7 +145,7 @@ static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu
   else k=hexc(0xfffbe0);
   col[y*w+x]=k;}
  // ink: a heavy line round the figure and wherever one part passes in front of another, a finer one between materials
- F u=ppu*A;
+ F u=ppu*A;auto off=[&](int x,int y){return x<0||y<0||x>=w||y>=h||g[y*w+x].m<0;};
  auto slope=[&](V n,int i,int j){F nz=max(dot(n,cd),.12f);F dx=i*sc,dy=-j*sc;return min(fabsf(dot(n,ri)*dx+dot(n,up)*dy)/nz*1.5f,.6f);};
  int R1=max(1,(int)(u*1.05f)),R2=max(1,(int)(u*.30f)),R3=max(1,(int)(u*.72f));vector<unsigned char>I(W*H*4);vector<V>o2(w*h);vector<F>al(w*h);
  #pragma omp parallel for schedule(dynamic,8)
@@ -153,8 +153,7 @@ static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu
    if(e.m<0)continue;if(q.m<0){ink=true;break;}
    if(dd<=R3*R3&&q.z-e.z>.040f+slope(q.n,i,j)&&!(q.m==EYEM&&e.m==SKIN)&&!(q.m==SKIN&&e.m==EYEM)){ink=true;break;}
    if(dd<=R2*R2&&e.m!=q.m&&q.m!=EYEM&&e.m!=EYEM){ink=true;break;}}
-  o2[y*w+x]=ink?INK:col[y*w+x];al[y*w+x]=ink||q.m>=0?1:0;}
- if(!KIT)moonrim(o2,al,w,h,u);
+  o2[y*w+x]=ink?INK:!KIT&&q.m>=0?moonrim(col[y*w+x],x,y,u,off):col[y*w+x];al[y*w+x]=ink||q.m>=0?1:0;}
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){V a(0);F s=0;for(int j=0;j<A;j++)for(int i=0;i<A;i++){int k=(y*A+j)*w+x*A+i;a=a+o2[k]*al[k];s+=al[k];}if(s>0)a=a*(1/s);unsigned char*o=&I[(y*W+x)*4];o[0]=255*cl(a.x);o[1]=255*cl(a.y);o[2]=255*cl(a.z);o[3]=255*s/(A*A);}
  return {W,H,I};}
 int main(int,char**v){string o=string(v[1])+"/";const F T=6.28318f;

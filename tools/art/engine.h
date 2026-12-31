@@ -37,10 +37,11 @@ struct Hit{F d;int m;};
 struct Mat{V hi,mid,lo;int flags;};enum{NOINK=1,FLAT=2,EYE=4,GLOSS=8};
 struct Scene{function<Hit(V,bool)>map;function<V(V,V,int,V)>tint;vector<Mat>mats;V tilt;F wx,wy,W,H;F ao=0,jump=1.5f,step=.85f,zr=70,ink=1.05f;function<V(V,V)>glass;bool rim=false;};// wx,wy: world of the canvas's top-left
 struct Img{int w,h;vector<unsigned char>px;};
-// Moonlight along the outside of the ink, on the side that faces the moon. It
-// lifts a unit off whatever is behind it. `u` is samples to a game pixel.
-static void moonrim(vector<V>&col,vector<F>&al,int w,int h,F u){const V RIM=hexc(0xdfe6ff);const vector<F>in=al;int n=max(1,(int)(u*1.25f));
- for(int y=0;y<h;y++)for(int x=0;x<w;x++){if(in[y*w+x]>0)continue;for(int i=1;i<=n;i++){int X=x-(int)lroundf(SIDE*.75f*i),Y=y+(int)lroundf(.66f*i);if(X<0||Y<0||X>=w||Y>=h)break;if(in[Y*w+X]>0){col[y*w+x]=RIM;al[y*w+x]=1;break;}}}}
+// Moonlight on a unit's own edge, just inside its ink, on the side that faces
+// the moon. `out(x,y)` is whether a sample is off the figure; `u` is samples to
+// a game pixel.
+template<class O>static V moonrim(V c,int x,int y,F u,O out){int n=max(1,(int)(u*1.15f));
+ for(int i=1;i<=n;i++)if(out(x+(int)lroundf(SIDE*.75f*i),y-(int)lroundf(.66f*i)))return mix(c,hexc(0xdfe6ff),.8f);return c;}
 static Img render(const Scene&S,F scale){const int A=3;int W=lroundf(S.W*scale),H=lroundf(S.H*scale),w=W*A,h=H*A;F sc=1/(scale*A);
  V L=nrm(V(SIDE*.50f,.80f,.62f)),EL=nrm(V(SIDE*.10f,.42f,.86f)),cd(0,0,1),INK=hexc(0x140f26);
  auto view=[&](V p){return roty(rotx(p,S.tilt.x),S.tilt.y);};// world -> model
@@ -58,6 +59,7 @@ static Img render(const Scene&S,F scale){const int A=3;int W=lroundf(S.W*scale),
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){G&q=g[y*w+x];q.m=-1;q.z=-999;V o(S.wx+(x+.5f)*sc,S.wy-(y+.5f)*sc,S.zr);F t=0;int m;bool gl=(bool)S.glass;if(!march(o,V(0,0,-1),S.zr*2,t,m,gl))continue;V p=o-V(0,0,t);V n=N(p,gl);q.m=m;q.z=p.z;q.n=n;
   if(gl&&m==0){V bg=hexc(0x24486e);F t2=t;int m2;if(march(o,V(0,0,-1),S.zr*2,t2,m2,false)){V p2=o-V(0,0,t2);V n2=N(p2,false);bg=shade(p2,m2,n2);}col[y*w+x]=S.glass(n,bg);}
   else col[y*w+x]=shade(p,m,n);}
+ auto off=[&](int x,int y){return x<0||y<0||x>=w||y>=h||g[y*w+x].m<0;};
  F u=scale*A;int R1=max(1,(int)(u*S.ink)),R2=max(1,(int)(u*.32f)),R3=max(1,(int)(u*.72f));
  #pragma omp parallel for schedule(dynamic,6)
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){const G&q=g[y*w+x];bool ink=false;bool qn=q.m>=0&&(S.mats[q.m].flags&NOINK);
@@ -65,8 +67,7 @@ static Img render(const Scene&S,F scale){const int A=3;int W=lroundf(S.W*scale),
    bool en=S.mats[e.m].flags&NOINK;if(qn||en)continue;
    if(dd<=R3*R3){F sl=min(fabsf(q.n.x*i*sc-q.n.y*j*sc)/max(q.n.z,.12f)*1.5f,18.f);if(e.z-q.z>S.jump+sl){ink=true;break;}}
    if(dd<=R2*R2&&e.m!=q.m){ink=true;break;}}
-  o2[y*w+x]=ink?INK:col[y*w+x];al[y*w+x]=ink||q.m>=0;}
- if(S.rim)moonrim(o2,al,w,h,u);
+  o2[y*w+x]=ink?INK:S.rim&&q.m>=0?moonrim(col[y*w+x],x,y,u,off):col[y*w+x];al[y*w+x]=ink||q.m>=0;}
  vector<unsigned char>I(W*H*4);for(int y=0;y<H;y++)for(int x=0;x<W;x++){V a(0);F s=0;for(int j=0;j<A;j++)for(int i=0;i<A;i++){int k=(y*A+j)*w+x*A+i;a=a+o2[k]*al[k];s+=al[k];}if(s>0)a=a*(1/s);unsigned char*o=&I[(y*W+x)*4];o[0]=255*cl(a.x);o[1]=255*cl(a.y);o[2]=255*cl(a.z);o[3]=255*s/(A*A);}
  return {W,H,I};}
 
