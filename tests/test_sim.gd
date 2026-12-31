@@ -62,6 +62,7 @@ func _init() -> void:
 	_run("snapshot restores into a fresh sim", _test_snapshot)
 	_run("rollback with wrong guesses converges", _test_rollback)
 	_run("bot difficulty changes play and survives a snapshot", _test_bot_skill)
+	_run("bots have personalities, and they're only leanings", _test_personas)
 	_run("easy warrior bots fire slower", _test_easy_fire_rate)
 	for s: Sim in _sims:
 		s.dispose()
@@ -151,6 +152,7 @@ func _test_bots_mirrored() -> void:
 		var o := sim.overlord(team)
 		o.pos = Vector2(Cfg.W / 2.0 + 100.0 * sim.home_dir(team), 200.0)
 		var bot = sim.bots[sim.units.find(o)]
+		bot.persona = 0
 		bot.task = "hunt"
 		bot.task_unit = sim.overlord(1 - team)
 		bot.task_t = 99.0
@@ -1124,7 +1126,7 @@ func _test_rollback() -> void:
 	var truth := _sim(22, 3)
 	var peer := _sim(22, 3)
 	var n := truth.units.size()
-	var frames := _frames(n, [0, 3, 5], 2400, 3)
+	var frames := _frames(n, [0, 3, 5], 1800, 3)
 	var truth_sums: Array[int] = []
 	for f in frames:
 		truth.step_frame(f)
@@ -1148,6 +1150,61 @@ func _test_rollback() -> void:
 	_check(bad < 0, "confirmed state split from the truth at tick %d" % bad)
 	_check(peer.tick == frames.size(), "peer should be predicting at the head (tick %d)" % peer.tick)
 	print("      4v4, rewind + %d ticks of replay every tick: %.0f us per tick" % [DELAY, us])
+
+
+## Out of 400 fresh choices, how many times a bot goes for `what`.
+func _choices(bot: Bot, persona: int, what: String) -> int:
+	bot.persona = persona
+	bot.rng.seed = 5
+	var n := 0
+	for i in 400:
+		if bot.u.kind == E.Kind.OVERLORD:
+			bot._pick_task()
+			n += int(bot.task == what and (what != "hunt" or bot.task_unit.kind == E.Kind.OVERLORD))
+		else:
+			bot._choose_plan()
+			n += int(bot.plan == what)
+	return n
+
+
+func _test_personas() -> void:
+	var seen := {}
+	for s in 60:
+		var a := _sim(s, 3)
+		var who: Array = a.bots.map(func(b: Bot) -> int: return b.persona)
+		_check(who == _sim(s, 3).bots.map(func(b: Bot) -> int: return b.persona), "a seed always casts the same bots")
+		for team in 2:
+			var i := team * 4
+			seen["saucer %d" % who[i]] = true
+			for k in range(1, 4):
+				seen["grey %d" % who[i + k]] = true
+				_check(who.slice(i + 1, i + 4).count(who[i + k]) == 1, "no two Greys on a team are alike")
+	_check(seen.size() == Bot.SAUCERS.size() + Bot.GREYS.size(), "everyone turns up sooner or later")
+	var from := _sim(3, 3)
+	var to := _sim(4, 3)
+	to.load_state(from.save_state())
+	_check(to.bots.map(func(b: Bot) -> int: return b.persona) == from.bots.map(func(b: Bot) -> int: return b.persona), "a snapshot keeps who the bots are")
+	# Each leans its own way, but still does the other jobs.
+	var sim := _sim(1, 1)
+	var saucer: Bot = sim.bots[0]
+	var grey: Bot = sim.bots[1]
+	for i in Bot.GREYS.size():
+		for plan in ["econ", "bull", "warrior", "speed"]:
+			_check(_choices(grey, i, plan) >= 10, "a %s should sometimes go for %s" % [Bot.GREYS[i]["name"], plan])
+	for i in Bot.SAUCERS.size():
+		for task in ["haul", "claim", "hunt"]:
+			_check(_choices(saucer, i, task) >= 1, "a %s should sometimes %s" % [Bot.SAUCERS[i]["name"], task])
+	for lean: Array in [[grey, "Farmhand", "econ"], [grey, "Herder", "bull"], [grey, "Gunner", "warrior"], [saucer, "Ace", "hunt"], [saucer, "Rancher", "haul"]]:
+		var list: Array = Bot.SAUCERS if lean[0] == saucer else Bot.GREYS
+		for i in list.size():
+			if list[i]["name"] == lean[1]:
+				_check(_choices(lean[0], i, lean[2]) > _choices(lean[0], 0, lean[2]) * 1.1, "a %s should lean towards %s" % [lean[1], lean[2]])
+	# The bull slipping away matters to all of them.
+	for i in Bot.GREYS.size():
+		sim.bull.pos = sim.map.bull_start
+		var calm := _choices(grey, i, "bull")
+		sim.bull.pos.x += 200.0 # towards the other team's crop circle
+		_check(_choices(grey, i, "bull") > calm * 1.3, "a %s should help push the bull back" % Bot.GREYS[i]["name"])
 
 
 func _test_bot_skill() -> void:

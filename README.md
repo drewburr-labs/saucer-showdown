@@ -87,7 +87,7 @@ Up to eight gamepads can play on one machine, in any mix of Xbox, PS3, PS4, PS5 
 
 ## Play local
 
-One lobby for every game on this machine. Everyone starts on **neutral ground** in the middle and picks an open spot on either side; picking your own again steps you back, which frees it. Bots play the spots nobody takes. Whatever opened the lobby is Player 1, and only Player 1 can work the menus and press **Start match**, which waits until everyone else has a side (Player 1 needn't: they can start a match for the others); everyone else joins from their own device:
+One lobby for every game on this machine. Everyone starts on **neutral ground** in the middle and picks an open spot on either side; picking your own again steps you back, which frees it. Bots play the spots nobody takes. Each bot draws a personality every round: some lean towards cows, the bull or a fight, but all of them still do every job. Whatever opened the lobby is Player 1, and only Player 1 can work the menus and press **Start match**, which waits until everyone else has a side (Player 1 needn't: they can start a match for the others); everyone else joins from their own device:
 
 | | Join | Pick a seat | Ready | Leave |
 | --- | --- | --- | --- | --- |

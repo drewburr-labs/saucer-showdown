@@ -27,12 +27,47 @@ const DUEL_PAUSE := [[1.4, 2.6], [0.9, 1.8], [0.5, 1.1]] # between pot-shots at 
 const BLOCK_CHANCE := [0.1, 0.35, 0.7] # that an Overlord raises its shield for a shot about to hit
 const REPLAN := [[8.0, 14.0], [8.0, 14.0], [5.0, 9.0]] # seconds a Grey sticks to a plan
 
+## Who a bot is: what it leans towards, whatever its skill. These are weights and
+## nudges, never rules: every bot does every job, and what's going on in the
+## match shifts the odds for all of them. The first of each is even-handed.
+# haul, claim, duel, warriors, thieves: weights for choosing the next task (a
+#   thief is a Grey carrying a cow; its weight is per point the cow is worth).
+# probe: chance it takes a cow through a Probe Station on the way home.
+# pin: chance it meets a Grey herding the bull by beaming the bull still first.
+# chase: seconds it keeps after the rival saucer.
+# reach: px within which it trades shots with a saucer it isn't after.
+# pause: times the wait between shots at the rival saucer.
+# aim: times the aim error against saucers.
+# room: times how far it keeps from anything armed.
+const SAUCERS := [
+	{"name": "All-rounder", "haul": 4.0, "claim": 1.5, "duel": 0.25, "warriors": 3.0, "thieves": 2.0,
+		"probe": 0.5, "pin": 0.0, "chase": 3.0, "reach": 230.0, "pause": 1.0, "aim": 1.0, "room": 1.0},
+	{"name": "Ace", "haul": 3.0, "claim": 1.5, "duel": 2.0, "warriors": 3.5, "thieves": 2.0,
+		"probe": 0.5, "pin": 0.0, "chase": 4.0, "reach": 200.0, "pause": 1.0, "aim": 1.0, "room": 1.0},
+	{"name": "Rancher", "haul": 5.5, "claim": 1.5, "duel": 0.1, "warriors": 3.0, "thieves": 2.0,
+		"probe": 0.6, "pin": 0.0, "chase": 3.0, "reach": 230.0, "pause": 1.0, "aim": 1.0, "room": 1.0},
+	{"name": "Guardian", "haul": 3.0, "claim": 1.5, "duel": 0.15, "warriors": 4.0, "thieves": 3.0,
+		"probe": 0.5, "pin": 0.4, "chase": 3.0, "reach": 230.0, "pause": 1.0, "aim": 1.0, "room": 1.0},
+]
+# econ, bull, warrior, speed: weights for choosing the next plan.
+# herd: times how long it gives the bull before thinking again.
+# saucer: px further off a saucer seems to it as a warrior; below 0, nearer.
+# aim: times the aim error against saucers.
+const GREYS := [
+	{"name": "All-rounder", "econ": 5.0, "bull": 3.0, "warrior": 2.0, "speed": 0.7, "herd": 1.0, "saucer": 120.0, "aim": 1.0},
+	{"name": "Farmhand", "econ": 6.5, "bull": 2.0, "warrior": 1.2, "speed": 1.3, "herd": 1.0, "saucer": 120.0, "aim": 1.0},
+	{"name": "Herder", "econ": 4.0, "bull": 5.5, "warrior": 1.7, "speed": 0.7, "herd": 1.4, "saucer": 120.0, "aim": 1.0},
+	{"name": "Gunner", "econ": 4.0, "bull": 2.5, "warrior": 4.5, "speed": 0.7, "herd": 1.0, "saucer": -100.0, "aim": 0.65},
+]
+
+const PIN_TIME := 3.0 # seconds a saucer holds the bull before it goes for the herder
 const STATION_WAIT := 2.0 # seconds of recharging it will put up with
 
 var sim # Sim; untyped to avoid a preload cycle
 var u: E.Unit
 var rng := RandomNumberGenerator.new()
 var skill: int # Skill; the sim's
+var persona := 0 # which of SAUCERS or GREYS it is, for the whole round
 
 # Grey workers
 var plan := "" # econ | bull | warrior | speed
@@ -40,7 +75,7 @@ var plan_t := 0.0
 var air_x := 0.0
 
 # Overlords
-var task := "" # hunt | claim | haul | idle
+var task := "" # hunt | pin | claim | haul | idle
 var task_t := 0.0
 var task_unit = null
 var task_cow = null
@@ -57,6 +92,27 @@ func _init(p_sim, p_unit: E.Unit, p_seed: int) -> void:
 	rng.seed = p_seed
 	skill = sim.skill
 	air_x = u.pos.x
+
+
+## What this bot leans towards.
+func traits() -> Dictionary:
+	return (SAUCERS if u.kind == E.Kind.OVERLORD else GREYS)[persona]
+
+
+## Who each unit's bot is this round, in unit order. Greys on one team are all
+## different, so a team never leans one way altogether.
+static func cast(units: Array, p_seed: int) -> Array[int]:
+	var draw := RandomNumberGenerator.new()
+	draw.seed = p_seed * 1000003 + 5
+	var out: Array[int] = []
+	var left: Array = []
+	for one: E.Unit in units:
+		if one.kind == E.Kind.OVERLORD: # each team's comes first
+			out.append(draw.randi_range(0, SAUCERS.size() - 1))
+			left = range(GREYS.size())
+		else:
+			out.append(left.pop_at(draw.randi_range(0, left.size() - 1)))
+	return out
 
 
 func think() -> void:
@@ -137,7 +193,8 @@ func _herd() -> void:
 
 
 func _choose_plan() -> void:
-	var w := {"econ": 5.0, "bull": 3.0, "warrior": 2.0, "speed": 0.0 if u.speedy else 0.7}
+	var lean := traits()
+	var w := {"econ": lean["econ"], "bull": lean["bull"], "warrior": lean["warrior"], "speed": 0.0 if u.speedy else lean["speed"]}
 	var mates := 0
 	var foes := 0
 	for e: E.Unit in sim.units:
@@ -170,6 +227,8 @@ func _choose_plan() -> void:
 			plan = k
 			break
 	plan_t = rng.randf_range(REPLAN[skill][0], REPLAN[skill][1])
+	if plan == "bull":
+		plan_t *= lean["herd"]
 
 
 func _warrior() -> void:
@@ -209,7 +268,7 @@ func _pick_enemy():
 		if e.carrying != null:
 			score -= 150.0
 		if e.kind == E.Kind.OVERLORD:
-			score += 120.0
+			score += traits()["saucer"]
 		if score < best_score:
 			best_score = score
 			best = e
@@ -298,13 +357,21 @@ func _goto(target: Vector2, tol: float) -> bool:
 # --- Overlords -----------------------------------------------------------
 
 func _overlord() -> void:
+	var lean := traits()
 	task_t -= Cfg.TICK
 	var threat = _bull_threat()
 	if threat != null:
-		# Nothing matters more than knocking the enemy away from the bull.
-		task = "hunt"
+		# Nothing matters more than knocking the enemy away from the bull. Some
+		# hold the bull still for a moment first.
+		if task == "pin" and task_t > 0.0:
+			pass
+		elif task != "pin" and (task != "hunt" or task_unit != threat) and rng.randf() < lean["pin"]:
+			task = "pin"
+			task_t = PIN_TIME
+		else:
+			task = "hunt"
+			task_t = 2.0
 		task_unit = threat
-		task_t = 2.0
 	elif task == "" or task_t <= 0.0 or not _task_ok():
 		_pick_task()
 
@@ -315,6 +382,10 @@ func _overlord() -> void:
 			if side == 0.0:
 				side = 1.0
 			move = _fly(task_unit.pos + Vector2(140.0 * side, -110.0))
+		"pin":
+			var over: Vector2 = sim.bull.pos + Vector2(0.0, -120.0)
+			u.in_beam = u.pos.distance_to(over) < 40.0
+			move = _fly(over)
 		"claim":
 			move = _fly(sim.map.stations[task_station])
 		"haul":
@@ -325,16 +396,17 @@ func _overlord() -> void:
 	# Keep away from anything armed that we aren't hunting, and climb: warriors
 	# can only hover briefly. A saucer can't shoot while beaming, so let go.
 	var threatened := false
+	var room: float = 320.0 * lean["room"]
 	for e: E.Unit in sim.units:
 		if e.team == u.team or not e.alive or e == task_unit:
 			continue
 		if not e.warrior and e.kind != E.Kind.OVERLORD:
 			continue
 		var away: Vector2 = u.pos - e.pos
-		if away.length() < 320.0:
+		if away.length() < room:
 			threatened = true
-			move += (away.normalized() + Vector2(0.0, -0.4)) * 4.0 * (1.0 - away.length() / 320.0)
-			if away.length() < 230.0:
+			move += (away.normalized() + Vector2(0.0, -0.4)) * 4.0 * (1.0 - away.length() / room)
+			if away.length() < 230.0 * lean["room"]:
 				u.in_beam = false
 	# Weave, so a hovering saucer isn't a sitting duck. The two teams' weaves
 	# mirror each other, so neither side of the map has the better one.
@@ -349,7 +421,7 @@ func _overlord() -> void:
 		var t = _shot_target()
 		if t != null and (t.kind != E.Kind.OVERLORD or trigger_t <= 0.0) and _shoot(t, SHOT_REST[skill]):
 			if t.kind == E.Kind.OVERLORD and u.fire_cd <= 0.0:
-				trigger_t = rng.randf_range(DUEL_PAUSE[skill][0], DUEL_PAUSE[skill][1])
+				trigger_t = rng.randf_range(DUEL_PAUSE[skill][0], DUEL_PAUSE[skill][1]) * lean["pause"]
 
 
 ## Whether to raise the shield now: a shot is about to hit, and it's a shot
@@ -414,16 +486,17 @@ func _task_ok() -> bool:
 func _pick_task() -> void:
 	task_unit = null
 	task_cow = null
+	var lean := traits()
 	var options: Array = [["idle", 0.5, null]]
 	for e: E.Unit in sim.units:
 		if e.team == u.team or not e.alive or e.shield_t > 0.0:
 			continue
 		if e.kind == E.Kind.OVERLORD:
-			options.append(["hunt", 0.25, e])
+			options.append(["hunt", lean["duel"], e])
 		elif e.warrior:
-			options.append(["hunt", 3.0, e])
+			options.append(["hunt", lean["warriors"], e])
 		elif e.carrying != null:
-			options.append(["hunt", 2.0 * sim.cow_value(e.carrying, e.team), e])
+			options.append(["hunt", lean["thieves"] * sim.cow_value(e.carrying, e.team), e])
 	var st := -1
 	var st_d := INF
 	var rival: E.Unit = sim.overlord(1 - u.team)
@@ -435,7 +508,7 @@ func _pick_task() -> void:
 			st_d = d
 			st = i
 	if st >= 0:
-		options.append(["claim", 1.5, st])
+		options.append(["claim", lean["claim"], st])
 	var cow = null
 	var cow_d := INF
 	for c: E.Cow in sim.cows:
@@ -443,7 +516,7 @@ func _pick_task() -> void:
 			cow_d = u.pos.distance_to(c.pos)
 			cow = c
 	if cow != null:
-		options.append(["haul", 4.0, cow])
+		options.append(["haul", lean["haul"], cow])
 
 	var total := 0.0
 	for o in options:
@@ -460,16 +533,16 @@ func _pick_task() -> void:
 		"hunt":
 			task_unit = pick[2]
 			# Saucer duels are short raids, not fights to the death.
-			task_t = 3.0 if task_unit.kind == E.Kind.OVERLORD else 6.0
+			task_t = lean["chase"] if task_unit.kind == E.Kind.OVERLORD else 6.0
 		"claim":
 			task_station = pick[2]
 			task_t = 6.0
 		"haul":
 			task_cow = pick[2]
 			task_t = 16.0
-			# Half the time, run the cow through a Probe Station first for double value.
+			# Now and then, run the cow through a Probe Station first for double value.
 			via_station = -1
-			if rng.randf() < 0.5:
+			if rng.randf() < lean["probe"]:
 				via_station = _nearest_station()
 		_:
 			task_t = 1.5
@@ -478,13 +551,14 @@ func _pick_task() -> void:
 func _shot_target():
 	var best = null
 	var best_d: float = Cfg.BOLT_RANGE * REACH[skill]
+	var reach: float = traits()["reach"]
 	for e: E.Unit in sim.units:
 		if e.team == u.team or not e.alive or e.shield_t > 0.0:
 			continue
 		var d := u.pos.distance_to(e.pos)
 		if e == task_unit:
 			d -= 80.0
-		elif e.kind == E.Kind.OVERLORD and d > 150.0:
+		elif e.kind == E.Kind.OVERLORD and d > reach:
 			continue # only trade shots with her when duelling or cornered
 		if d < best_d:
 			best_d = d
@@ -508,7 +582,7 @@ func _shoot(t: E.Unit, rest: float) -> bool:
 
 
 func _aim_at(t: E.Unit) -> Vector2:
-	var err: float = (AIM_ERROR_VS_OVERLORD if t.kind == E.Kind.OVERLORD else AIM_ERROR) * AIM_SCALE[skill]
+	var err: float = (AIM_ERROR_VS_OVERLORD * traits()["aim"] if t.kind == E.Kind.OVERLORD else AIM_ERROR) * AIM_SCALE[skill]
 	return FMath.rotated((t.pos - u.pos).normalized(), rng.randf_range(-err, err))
 
 

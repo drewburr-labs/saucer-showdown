@@ -14,7 +14,7 @@ const MapData = preload("res://scripts/sim/map_data.gd")
 const Bot = preload("res://scripts/sim/bot.gd")
 const InputFrame = preload("res://scripts/sim/input_frame.gd")
 
-const STATE_VERSION := 8
+const STATE_VERSION := 9
 
 enum Win { NONE, MILITARY, ECONOMIC, BULL }
 const WIN_NAMES := ["", "Military", "Economic", "Bull"]
@@ -55,9 +55,11 @@ func _init(p_seed: int = 1, p_greys: int = 1, p_skill: int = Bot.Skill.NORMAL) -
 			_add_unit(team, E.Kind.GREY, i)
 	bull = E.Bull.new()
 	bull.pos = map.bull_start
+	var personas := Bot.cast(units, p_seed)
 	for u: E.Unit in units:
 		# Bot seeds come from the match seed, so every peer's bots agree.
 		bots.append(Bot.new(self, u, p_seed * 1000003 + u.id * 7919 + 17))
+		bots[-1].persona = personas[bots.size() - 1]
 	for i in Cfg.COW_START:
 		_spawn_cow()
 
@@ -857,7 +859,7 @@ func save_state() -> PackedByteArray:
 	for b: Bot in bots:
 		bots_s.append([b.plan, b.plan_t, b.air_x, b.task, b.task_t,
 				_ref(live, b.task_unit), _ref(live, b.task_cow), b.task_station,
-				b.via_station, b.trigger_t, b.rng.state, b.rest_t, b.judged_bolt])
+				b.via_station, b.trigger_t, b.rng.state, b.rest_t, b.judged_bolt, b.persona])
 	return var_to_bytes([STATE_VERSION, greys_per_team, tick, time, winner, win_reason,
 			_cow_t, _next_id, rng.state, silo.duplicate(), station_owner.duplicate(),
 			us, cs, bs, ws, bots_s,
@@ -928,7 +930,7 @@ func load_state(bytes: PackedByteArray) -> void:
 		b.plan = a[0]; b.plan_t = a[1]; b.air_x = a[2]; b.task = a[3]; b.task_t = a[4]
 		b.task_unit = live.get(a[5]); b.task_cow = live.get(a[6]); b.task_station = a[7]
 		b.via_station = a[8]; b.trigger_t = a[9]; b.rng.state = a[10]
-		b.rest_t = a[11]; b.judged_bolt = a[12]
+		b.rest_t = a[11]; b.judged_bolt = a[12]; b.persona = a[13]
 
 
 ## A 32-bit fingerprint of the whole state. Peers compare these to catch a
