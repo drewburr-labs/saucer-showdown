@@ -38,6 +38,15 @@ class Edge extends RefCounted:
 				best = v
 		return best
 
+	func mirrored() -> Edge:
+		var e := Edge.new()
+		e.kind = kind
+		for x in xs:
+			e.xs.append(Cfg.W - x)
+		e.dir = -dir
+		e.land_x = Cfg.W - land_x
+		return e
+
 
 var platforms: Array[Plat] = [] # index 0 is the ground
 var stations: Array[Vector2] = []
@@ -50,8 +59,12 @@ var pasture := Vector2(500, 780) # x range, on the ground
 var bull_start := Vector2.ZERO
 var barn := Rect2()
 
+# Routes for team 0. Where two are as short, one side of the map has to win, so
+# team 1 takes team 0's routes mirrored: otherwise one team gets the detours.
 var _next: Array = [] # [from][to] -> next platform index, or -1
 var _edges: Dictionary = {} # from * 64 + to -> Edge
+var _mirror: Array[int] = [] # platform -> the one across the map from it
+var _mirror_edges: Dictionary = {} # _edges, as team 1 takes them
 
 
 func _init() -> void:
@@ -60,7 +73,7 @@ func _init() -> void:
 
 
 func _build_farm() -> void:
-	platforms.append(Plat.new(0.0, Cfg.W, Cfg.GROUND_Y))
+	_single(0.0, Cfg.W, Cfg.GROUND_Y)
 	_mirrored(90, 250, T1) # step up to the silo
 	_mirrored(340, 540, T1) # wormhole deck
 	_mirrored(0, 150, T2) # silo ledge
@@ -82,11 +95,15 @@ func _build_farm() -> void:
 	barn = Rect2(520, T2, 240, Cfg.GROUND_Y - T2)
 
 
+## A platform centred on the map, so it's its own mirror image.
 func _single(x0: float, x1: float, y: float) -> void:
+	_mirror.append(platforms.size())
 	platforms.append(Plat.new(x0, x1, y))
 
 
 func _mirrored(x0: float, x1: float, y: float) -> void:
+	var i := platforms.size()
+	_mirror.append_array([i + 1, i])
 	platforms.append(Plat.new(x0, x1, y))
 	platforms.append(Plat.new(Cfg.W - x1, Cfg.W - x0, y))
 
@@ -108,17 +125,20 @@ func plat_under(p: Vector2) -> int:
 	return best
 
 
-## First hop from platform `from` towards platform `to`, or null if there is none.
-func edge(from: int, to: int) -> Edge:
-	var hop: int = _next[from][to]
+## `team`'s first hop from platform `from` towards platform `to`, or null if there is none.
+func edge(team: int, from: int, to: int) -> Edge:
+	var hop := next_hop(team, from, to)
 	if hop < 0:
 		return null
-	return _edges[from * 64 + hop]
+	return (_edges if team == 0 else _mirror_edges)[from * 64 + hop]
 
 
-## The platform the first hop of the route from `from` to `to` lands on, or -1.
-func next_hop(from: int, to: int) -> int:
-	return _next[from][to]
+## The platform the first hop of `team`'s route from `from` to `to` lands on, or -1.
+func next_hop(team: int, from: int, to: int) -> int:
+	if team == 0:
+		return _next[from][to]
+	var hop: int = _next[_mirror[from]][_mirror[to]]
+	return _mirror[hop] if hop >= 0 else -1
 
 
 func _first_below(a: int, x: float) -> int:
@@ -172,6 +192,7 @@ func _build_nav() -> void:
 					e.land_x = pb.x1 - 20.0
 			if e.xs.size() > 0:
 				_edges[a * 64 + b] = e
+				_mirror_edges[_mirror[a] * 64 + _mirror[b]] = e.mirrored()
 
 	# Breadth-first from every platform, remembering the first hop.
 	_next.clear()

@@ -26,6 +26,7 @@ func _init() -> void:
 	var started := Time.get_ticks_msec()
 	_watchdog = Watchdog.new(TIME_LIMIT, func() -> String: return _current)
 	_run("nav graph reaches every platform", _test_nav)
+	_run("both teams' bots play the map as mirror images", _test_bots_mirrored)
 	_run("jumps forgive early and late presses", _test_jump_timing)
 	_run("a held down + jump drops a warrior", _test_warrior_drop)
 	_run("hover fuel only comes back on landing", _test_hover_fuel)
@@ -113,10 +114,53 @@ func _give_cow(sim: Sim, u: E.Unit) -> E.Cow:
 
 func _test_nav() -> void:
 	var m := MapData.new()
+	for team in 2:
+		for a in m.platforms.size():
+			for b in m.platforms.size():
+				if a != b:
+					_check(m.edge(team, a, b) != null, "no route from platform %d to %d for team %d" % [a, b, team])
+
+
+## The platform straight across the map from `i`.
+func _across(m: MapData, i: int) -> int:
+	for j in m.platforms.size():
+		if m.platforms[j].y == m.platforms[i].y and m.platforms[j].x0 == Cfg.W - m.platforms[i].x1:
+			return j
+	return -1
+
+
+## Neither side of the map may suit its bots better: where one team goes left,
+## the other goes right.
+func _test_bots_mirrored() -> void:
+	var m := MapData.new()
 	for a in m.platforms.size():
 		for b in m.platforms.size():
-			if a != b:
-				_check(m.edge(a, b) != null, "no route from platform %d to %d" % [a, b])
+			if a == b:
+				continue
+			var ma := _across(m, a)
+			var mb := _across(m, b)
+			var what := "from platform %d to %d" % [a, b]
+			_check(_across(m, m.next_hop(0, a, b)) == m.next_hop(1, ma, mb), "the teams' routes %s should mirror" % what)
+			var e := m.edge(0, a, b)
+			var f := m.edge(1, ma, mb)
+			_check(e.kind == f.kind and e.dir == -f.dir and absf(e.nearest(300.0) + f.nearest(Cfg.W - 300.0) - Cfg.W) < 0.01, "and so should the hops %s" % what)
+			_check(e.kind != MapData.GAP or absf(e.land_x + f.land_x - Cfg.W) < 0.01, "and where they land %s" % what)
+	# Two saucers hunting each other from mirrored spots weave as mirror images.
+	var sim := _sim(1, 1)
+	for team in 2:
+		var o := sim.overlord(team)
+		o.pos = Vector2(Cfg.W / 2.0 + 100.0 * sim.home_dir(team), 200.0)
+		var bot = sim.bots[sim.units.find(o)]
+		bot.task = "hunt"
+		bot.task_unit = sim.overlord(1 - team)
+		bot.task_t = 99.0
+	for i in 8:
+		sim.time = i * 0.4
+		for team in 2:
+			sim.bots[sim.units.find(sim.overlord(team))].think()
+		var l := sim.overlord(0).in_move
+		var r := sim.overlord(1).in_move
+		_check(l.distance_to(Vector2(-r.x, r.y)) < 0.001, "saucers should weave as mirror images, not %s and %s" % [l, r])
 
 
 ## Ticks until the first grey lands, dropped from `pos`.
@@ -1077,14 +1121,15 @@ func _test_rollback() -> void:
 	# when a real frame arrives it rewinds to its last confirmed tick and
 	# replays. This is the loop rollback netcode runs.
 	const DELAY := 7
-	var truth := _sim(21, 3)
-	var peer := _sim(21, 3)
+	var truth := _sim(22, 3)
+	var peer := _sim(22, 3)
 	var n := truth.units.size()
 	var frames := _frames(n, [0, 3, 5], 2400, 3)
 	var truth_sums: Array[int] = []
 	for f in frames:
 		truth.step_frame(f)
 		truth_sums.append(truth.checksum())
+	_check(truth.winner < 0, "the match should outlast the test, but ended at tick %d: pick another seed" % truth.tick)
 
 	var confirmed := peer.save_state()
 	var bad := -1

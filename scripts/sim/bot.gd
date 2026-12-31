@@ -265,7 +265,7 @@ func _goto(target: Vector2, tol: float) -> bool:
 			return true
 		u.in_move.x = signf(dx)
 		return false
-	var e: MapData.Edge = m.edge(u.on_plat, tp)
+	var e: MapData.Edge = m.edge(u.team, u.on_plat, tp)
 	if e == null:
 		return false
 	var tx := e.nearest(u.pos.x)
@@ -276,8 +276,8 @@ func _goto(target: Vector2, tol: float) -> bool:
 	# Hops up or down go straight, so first turn to face where we'll walk after
 	# landing, rather than keep looking the way we came to the take-off spot.
 	# A light touch turns without really moving.
-	var hop := m.next_hop(u.on_plat, tp)
-	var then_x := target.x if hop == tp else m.edge(hop, tp).nearest(u.pos.x)
+	var hop := m.next_hop(u.team, u.on_plat, tp)
+	var then_x := target.x if hop == tp else m.edge(u.team, hop, tp).nearest(u.pos.x)
 	var want := signf(then_x - u.pos.x)
 	if e.kind != MapData.GAP and absf(then_x - u.pos.x) > 6.0 and want != u.facing:
 		u.in_move.x = want * 0.3
@@ -336,9 +336,10 @@ func _overlord() -> void:
 			move += (away.normalized() + Vector2(0.0, -0.4)) * 4.0 * (1.0 - away.length() / 320.0)
 			if away.length() < 230.0:
 				u.in_beam = false
-	# Weave, so a hovering saucer isn't a sitting duck.
+	# Weave, so a hovering saucer isn't a sitting duck. The two teams' weaves
+	# mirror each other, so neither side of the map has the better one.
 	if task == "hunt" or (threatened and u.fire_cd > 0.0):
-		move += Vector2(0.35 * FMath.cos_d(sim.time * 3.1 + u.id), 0.7 * FMath.sin_d(sim.time * 4.3 + u.id * 2.0))
+		move += Vector2(0.35 * sim.home_dir(1 - u.team) * FMath.cos_d(sim.time * 3.1), 0.7 * FMath.sin_d(sim.time * 4.3))
 	u.in_move = move.limit_length(1.0) * SAUCER_SPEED[skill]
 
 	u.in_shield = _wants_block()
