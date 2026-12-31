@@ -2,10 +2,10 @@
 #include "engine.h"
 // Kept dark and low in contrast, the doors most of all: units fight right in front of it.
 // boards, shingles and trim, all with real thickness so the light catches their edges
-static Scene barn(){Scene S;S.tilt=V(-3,0,0);S.wx=-2;S.wy=192;S.W=284;S.H=194;S.jump=1.8f;S.ao=2.2f;S.zr=70;S.step=.8f;S.ink=1.2f;
+static auto barn(){Stage S;S.tilt=V(-3,0,0);S.wx=-2;S.wy=192;S.W=284;S.H=194;S.jump=1.8f;S.ao=2.2f;S.zr=70;S.step=.8f;S.ink=1.2f;
  enum{WALL,ROOF,CREAM,DOOR,LAMP,HAY,STRAP,IRON,HOLE,BULB,DOORTRIM};
  S.mats={{hexc(0x6b2a35),hexc(0x54222f),hexc(0x2f1521),0},{hexc(0x4d4060),hexc(0x3b3048),hexc(0x241c30),0},{hexc(0xb0a2aa),hexc(0x92848d),hexc(0x5c5164),0},{hexc(0x4a1d2a),hexc(0x3d1824),hexc(0x26101a),0},{0,hexc(0xffcf6a),0,FLAT},{hexc(0xa8854a),hexc(0x8d6a38),hexc(0x5c4327),0},{hexc(0x75502f),hexc(0x5c3c22),hexc(0x3b2618),0},{hexc(0x5a5570),hexc(0x3c384e),hexc(0x221f30),0},{0,hexc(0x1e0c13),0,FLAT},{0,hexc(0xffe9a0),0,FLAT},{hexc(0x76626e),hexc(0x64505c),hexc(0x41333f),0}};
- S.map=[](V p,bool){Hit r{1e9f,0};auto B=[&](F x0,F y0,F x1,F y1,F z0,F z1,F rd){return box(p-V((x0+x1)*.5f,190-(y0+y1)*.5f,(z0+z1)*.5f),V((x1-x0)*.5f,(y1-y0)*.5f,(z1-z0)*.5f),rd);};
+ auto map=[](V p,bool){Hit r{1e9f,0};auto B=[&](F x0,F y0,F x1,F y1,F z0,F z1,F rd){return box(p-V((x0+x1)*.5f,190-(y0+y1)*.5f,(z0+z1)*.5f),V((x1-x0)*.5f,(y1-y0)*.5f,(z1-z0)*.5f),rd);};
   // vertical siding: one bevelled board every 14 px, each set a hair differently
   {F k=floorf(p.x/14),lx=p.x-(k+.5f)*14;F j=rnd(k)*.9f;F w=box(V(lx,p.y-71,p.z+10-j),V(6.55f,72,10),.9f);w=max(w,max(20-p.x,p.x-260));w=max(w,-B(116,66,164,98,-9,9,0));U(w*.8f,WALL);}
   U(B(19,50,261,192,-30,-3,0),HOLE);
@@ -31,41 +31,41 @@ static Scene barn(){Scene S;S.tilt=V(-3,0,0);S.wx=-2;S.wy=192;S.W=284;S.H=194;S.
   struct Bl{F x0,y0,x1,y1,z;}bl[]={{26,166,64,191,14},{42,146,76,167,13},{212,166,254,191,14}};
   for(auto&b:bl){V c((b.x0+b.x1)*.5f,190-(b.y0+b.y1)*.5f,b.z);V h((b.x1-b.x0)*.5f,(b.y1-b.y0)*.5f,8);F d=box(p-c,h,4.0f)+.35f*sinf(p.y*2.3f+3*noise(p*.4f))*1.0f;U(d*.75f,HAY);for(int i=-1;i<=1;i+=2){F s2=box(p-c-V(i*h.x*.45f,0,0),V(1.0f,h.y+.35f,8.5f),.8f);U(s2,STRAP);}}
   return r;};
- S.tint=[](V p,V n,int m,V c){F y=190-p.y;
+ auto tint=[](V p,V n,int m,V c){F y=190-p.y;
   if(m==WALL){F k=floorf(p.x/14);c=c*(.90f+.20f*rnd(k,7));F g=noise(V(p.x*1.4f,p.y*.10f,k));if(g>.70f)c=c*.86f;c=c*(1-.22f*ss(120,192,y));}
   if(m==ROOF){F r=floorf((y-6)/9.2f);c=c*(.84f+.32f*rnd(floorf((p.x-((int)r&1?8:0))/16),r));}
   if(m==DOOR)c=c*(.92f+.16f*rnd(floorf(p.x/8.7f)));
   if(m==LAMP){bool lo=y<101&&p.x>100&&p.x<180;V o=lo?V(140,190-84,0):V(p.x<140?53:227,95,0);F d=len(V(p.x-o.x,p.y-o.y,0))/(lo?30:20);c=mix(hexc(0xffefb0),hexc(0xf09a3c),cl(d));}
   // light spilling out of the windows and the lantern
   if(m!=LAMP&&m!=BULB){V g[4]={{53,95,10},{227,95,10},{140,106,10},{140,82,16}};F s=0;for(auto&q:g){F d=len(p-q);s+=.30f*ss(34,12,d);}c=c+V(1,.62f,.22f)*(s*.42f);}
-  return c;};return S;}
+  return c;};return scene(S,map,tint);}
 // a platform is boards side by side, with a brace under each end and maybe a lantern.
 // Dull on purpose: they must not outshine the units.
 static const Mat WOODS[]={{hexc(0x93795f),hexc(0x6c564b),hexc(0x3e3137),0},{hexc(0x54423f),hexc(0x3e3135),hexc(0x241c27),0},{hexc(0x8b86a4),hexc(0x4a4660),hexc(0x2a2638),NOINK},{0,hexc(0xffdf8a),0,FLAT},{hexc(0x5a5570),hexc(0x3c384e),hexc(0x221f30),0},{hexc(0x7f88aa),hexc(0x565e7e),hexc(0x2a2f49),0},{hexc(0x6a5c7c),hexc(0x453951),hexc(0x271f34),0}};
 enum{WOOD,BEAM,NAIL,LANTERN,HOOK,STEEL,SLATE};
 // Steel plate, for the silo ledges and under the Probe Stations.
-static Scene steel(int k){Scene S;S.tilt=V(-9,0,0);S.wx=-17;S.wy=4;S.W=34;S.H=20;S.ao=1.6f;S.jump=1.2f;S.zr=50;S.ink=1.2f;S.mats=vector<Mat>(WOODS,WOODS+7);
- S.map=[](V p,bool){Hit r{1e9f,0};V q=p-V(0,-5.4f,0);F d=min(box(q,V(14.8f,5.4f,6.5f),.6f),min(box(q-V(0,4.1f,0),V(14.9f,1.5f,8.2f),.6f),box(q+V(0,4.1f,0),V(14.9f,1.5f,8.2f),.6f)));U(d*.9f,STEEL);
+static auto steel(int k){Stage S;S.tilt=V(-9,0,0);S.wx=-17;S.wy=4;S.W=34;S.H=20;S.ao=1.6f;S.jump=1.2f;S.zr=50;S.ink=1.2f;S.mats=Mats(WOODS,WOODS+7);
+ auto map=[](V p,bool){Hit r{1e9f,0};V q=p-V(0,-5.4f,0);F d=min(box(q,V(14.8f,5.4f,6.5f),.6f),min(box(q-V(0,4.1f,0),V(14.9f,1.5f,8.2f),.6f),box(q+V(0,4.1f,0),V(14.9f,1.5f,8.2f),.6f)));U(d*.9f,STEEL);
   for(int s=-1;s<=1;s+=2)U(len(q-V(s*10.8f,0,6.6f))-1.0f,NAIL);return r;};
- S.tint=[=](V,V,int m,V c){return m==STEEL?c*(.92f+.16f*rnd(k,11)):c;};return S;}
+ auto tint=[=](V,V,int m,V c){return m==STEEL?c*(.92f+.16f*rnd(k,11)):c;};return scene(S,map,tint);}
 // The top of the barn's roof: two courses of its shingles.
-static Scene ridge(int k){Scene S;S.tilt=V(-9,0,0);S.wx=-17;S.wy=4;S.W=34;S.H=20;S.ao=1.6f;S.jump=1.2f;S.zr=50;S.ink=1.2f;S.mats=vector<Mat>(WOODS,WOODS+7);
- S.map=[](V p,bool){Hit r{1e9f,0};V q=p-V(0,-5.4f,0);U(box(q-V(0,3.0f,0),V(14.9f,2.8f,8.2f),.8f)*.9f,SLATE);
+static auto ridge(int k){Stage S;S.tilt=V(-9,0,0);S.wx=-17;S.wy=4;S.W=34;S.H=20;S.ao=1.6f;S.jump=1.2f;S.zr=50;S.ink=1.2f;S.mats=Mats(WOODS,WOODS+7);
+ auto map=[](V p,bool){Hit r{1e9f,0};V q=p-V(0,-5.4f,0);U(box(q-V(0,3.0f,0),V(14.9f,2.8f,8.2f),.8f)*.9f,SLATE);
   for(int s=-1;s<=1;s+=2)U(box(q-V(s*7.45f,-2.6f,0),V(7.2f,3.0f,6.8f),.8f)*.9f,SLATE);return r;};
- S.tint=[=](V p,V,int m,V c){return p.y<-5?c*(.84f+.24f*rnd(k,p.x<0?3:5)):c;};return S;}
-static Scene board(int k){Scene S;S.tilt=V(-9,0,0);S.wx=-17;S.wy=4;S.W=34;S.H=20;S.ao=1.6f;S.jump=1.6f;S.zr=50;S.ink=1.2f;S.mats=vector<Mat>(WOODS,WOODS+5);
- S.map=[=](V p,bool){Hit r{1e9f,0};V q=rotz(p-V(0,-5.4f+(rnd(k,1)-.5f)*.7f,(rnd(k,4)-.5f)*1.2f),(rnd(k,6)-.5f)*1.2f);F d=box(q,V(14.55f,5.6f,8),1.5f);d+=.18f*sinf(q.y*2.2f+2.5f*noise(V(q.x*.12f+9*k,q.y*.5f,k)));U(d*.8f,WOOD);
+ auto tint=[=](V p,V,int m,V c){return p.y<-5?c*(.84f+.24f*rnd(k,p.x<0?3:5)):c;};return scene(S,map,tint);}
+static auto board(int k){Stage S;S.tilt=V(-9,0,0);S.wx=-17;S.wy=4;S.W=34;S.H=20;S.ao=1.6f;S.jump=1.6f;S.zr=50;S.ink=1.2f;S.mats=Mats(WOODS,WOODS+5);
+ auto map=[=](V p,bool){Hit r{1e9f,0};V q=rotz(p-V(0,-5.4f+(rnd(k,1)-.5f)*.7f,(rnd(k,4)-.5f)*1.2f),(rnd(k,6)-.5f)*1.2f);F d=box(q,V(14.55f,5.6f,8),1.5f);d+=.18f*sinf(q.y*2.2f+2.5f*noise(V(q.x*.12f+9*k,q.y*.5f,k)));U(d*.8f,WOOD);
   for(int s=-1;s<=1;s+=2)U(len(q-V(s*10.8f,.3f,8.0f))-1.0f,NAIL);return r;};
- S.tint=[=](V p,V,int m,V c){if(m==WOOD){c=c*(.88f+.24f*rnd(k,9));if(noise(V(p.x*.11f+k*7,p.y*.95f,3))>.66f)c=c*.80f;}return c;};return S;}
-static Scene brace(int right,int metal){Scene S;S.tilt=V(-9,0,0);S.wx=-6;S.wy=-8;S.W=34;S.H=24;S.jump=1.6f;S.zr=50;S.ink=1.2f;S.mats=vector<Mat>(WOODS,WOODS+7);if(right)S.wx=-28;if(metal)S.mats[BEAM]={hexc(0x565e7e),hexc(0x3f4662),hexc(0x23273d),0};
- S.map=[=](V p,bool){Hit r{1e9f,0};F d=right?-1:1;U(box(p-V(0,-16,-1),V(2.3f,7.5f,2.8f),.8f),BEAM);V a(0,-24,0),b(d*15,-11,0);V dd=nrm(b-a),z=p-(a+b)*.5f;U(box(V(dot(z,dd),dot(z,V(-dd.y,dd.x,0)),z.z),V(10.5f,2.0f,2.2f),.7f),BEAM);return r;};
- S.tint=[](V p,V,int,V c){return c*(.62f+.38f*ss(-9,-15,p.y));};return S;}// in the deck's shadow at the top
-static Scene lantern(){Scene S;S.tilt=V(-9,0,0);S.wx=-7;S.wy=-9;S.W=14;S.H=20;S.zr=50;S.mats=vector<Mat>(WOODS,WOODS+5);
- S.map=[](V p,bool){Hit r{1e9f,0};V c(0,-22,0);U(cap(p,V(0,-10,0),V(0,-17,0),.8f,.8f),HOOK);U(ell(p-c,V(2.7f,3.5f,2.7f)),LANTERN);U(smax(ell(p-c-V(0,2.6f,0),V(3.8f,2.4f,3.8f)),-(p.y-c.y-2.0f),.3f),HOOK);return r;};return S;}
-static Scene silo(int team){Scene S;S.tilt=V(0,0,0);S.wx=-4;S.wy=404;S.W=88;S.H=406;S.ao=2;S.jump=2;S.zr=60;S.ink=1.2f;
+ auto tint=[=](V p,V,int m,V c){if(m==WOOD){c=c*(.88f+.24f*rnd(k,9));if(noise(V(p.x*.11f+k*7,p.y*.95f,3))>.66f)c=c*.80f;}return c;};return scene(S,map,tint);}
+static auto brace(int right,int metal){Stage S;S.tilt=V(-9,0,0);S.wx=-6;S.wy=-8;S.W=34;S.H=24;S.jump=1.6f;S.zr=50;S.ink=1.2f;S.mats=Mats(WOODS,WOODS+7);if(right)S.wx=-28;if(metal)S.mats[BEAM]={hexc(0x565e7e),hexc(0x3f4662),hexc(0x23273d),0};
+ auto map=[=](V p,bool){Hit r{1e9f,0};F d=right?-1:1;U(box(p-V(0,-16,-1),V(2.3f,7.5f,2.8f),.8f),BEAM);V a(0,-24,0),b(d*15,-11,0);V dd=nrm(b-a),z=p-(a+b)*.5f;U(box(V(dot(z,dd),dot(z,V(-dd.y,dd.x,0)),z.z),V(10.5f,2.0f,2.2f),.7f),BEAM);return r;};
+ auto tint=[](V p,V,int,V c){return c*(.62f+.38f*ss(-9,-15,p.y));};return scene(S,map,tint);}// in the deck's shadow at the top
+static auto lantern(){Stage S;S.tilt=V(-9,0,0);S.wx=-7;S.wy=-9;S.W=14;S.H=20;S.zr=50;S.mats=Mats(WOODS,WOODS+5);
+ auto map=[](V p,bool){Hit r{1e9f,0};V c(0,-22,0);U(cap(p,V(0,-10,0),V(0,-17,0),.8f,.8f),HOOK);U(ell(p-c,V(2.7f,3.5f,2.7f)),LANTERN);U(smax(ell(p-c-V(0,2.6f,0),V(3.8f,2.4f,3.8f)),-(p.y-c.y-2.0f),.3f),HOOK);return r;};return scene(S,map);}
+static auto silo(int team){Stage S;S.tilt=V(0,0,0);S.wx=-4;S.wy=404;S.W=88;S.H=406;S.ao=2;S.jump=2;S.zr=60;S.ink=1.2f;
  V T=team?hexc(0x5fd35f):hexc(0xa66bff);enum{TIN,DOME,BAND,DARK,FRAME,IRON,CAP,RING};
  S.mats={{hexc(0x9aa3c4),hexc(0x737c9e),hexc(0x363c5a),0},{mix(T,V(1),.45f),T,T*.48f,GLOSS},{mix(T,V(1),.35f),T,T*.5f,0},{0,hexc(0x0e0f1e),0,FLAT},{hexc(0xc4cbe4),hexc(0x8b93b3),hexc(0x474d6c),0},{hexc(0x5c6284),hexc(0x3f4462),hexc(0x20233a),0},{0,mix(T,V(1),.25f),0,FLAT},{hexc(0xaab2d0),hexc(0x828bab),hexc(0x40466a),0}};
- S.map=[=](V p0,bool){Hit r{1e9f,0};V p((team?80-p0.x:p0.x)-40,p0.y,p0.z);F y=400-p.y;F R=len(p.x,p.z);
+ auto map=[=](V p0,bool){Hit r{1e9f,0};V p((team?80-p0.x:p0.x)-40,p0.y,p0.z);F y=400-p.y;F R=len(p.x,p.z);
   F rib=.28f*cosf(y*6.28318f/11.f);F bd=max(R-31.2f-rib,max(42-y,y-402));V w=p-V(0,400-222,30);F cut=box(w,V(12.5f,149,16),6);bd=smax(bd,-cut,.6f);V hq=p-V(27,400-163,20);F hc=box(hq,V(9.5f,46,24),2.5f);bd=smax(bd,-hc,.5f);U(bd*.75f,TIN);
   U(max(R-22,max(42-y,y-402)),DARK);
   {F f=box(w-V(0,0,-0.f),V(15,151.5f,3.2f),7);f=max(f,-box(w,V(12.0f,148.5f,30),5.5f));U(f*.9f,FRAME);}
@@ -78,28 +78,33 @@ static Scene silo(int team){Scene S;S.tilt=V(0,0,0);S.wx=-4;S.wy=404;S.W=88;S.H=
   for(int s=0;s<2;s++){V q=p-V(-26+s*9.5f,0,25.5f+s*2.6f);U(max(len(q.x,q.z)-1.15f,max(62-y,y-402)),IRON);}
   {F k=roundf((y-70)/9.5f)*9.5f+70;if(k>66&&k<400){V a(-26,400-k,25.5f),b(-16.5f,400-k,28.1f);U(cap(p,a,b,.95f,.95f),IRON);}}
   return r;};
- S.tint=[=](V p,V n,int m,V c){if(m==TIN||m==RING||m==BAND){F u=(p.x-40)/33;c=c*(1.06f-.42f*ss(-.05f,-1.f,u)-.20f*ss(.55f,1.f,u));}return c;};return S;}
+ auto tint=[=](V p,V n,int m,V c){if(m==TIN||m==RING||m==BAND){F u=(p.x-40)/33;c=c*(1.06f-.42f*ss(-.05f,-1.f,u)-.20f*ss(.55f,1.f,u));}return c;};return scene(S,map,tint);}
 // The Probe Station's floor pad. Its light, the cow over it and what it hands out
 // are drawn in code.
-static Scene station(){Scene S;S.tilt=V(-14,0,0);S.wx=-28;S.wy=-12;S.W=56;S.H=18;S.ao=1.5f;S.jump=1.6f;S.ink=1.2f;enum{METAL,BASE,BOLT};
+static auto station(){Stage S;S.tilt=V(-14,0,0);S.wx=-28;S.wy=-12;S.W=56;S.H=18;S.ao=1.5f;S.jump=1.6f;S.ink=1.2f;enum{METAL,BASE,BOLT};
  S.mats={{hexc(0xe9eefc),hexc(0xaab2cc),hexc(0x555d7c),0},{hexc(0x757da0),hexc(0x545b7a),hexc(0x2e334e),0},{hexc(0xc9d0e6),hexc(0x7c84a4),hexc(0x3f4562),NOINK}};
- S.map=[](V p,bool){Hit r{1e9f,0};V q=p;q.x=fabsf(q.x);
+ auto map=[](V p,bool){Hit r{1e9f,0};V q=p;q.x=fabsf(q.x);
   U(smax(box(p-V(0,-21.6f,0),V(24,2.6f,7),1.1f),(q.x-22.5f)*.75f+(p.y+21)*.6f,.6f),BASE);
   U(box(p-V(0,-18.9f,0),V(20,1.3f,5.6f),1),METAL);
   U(ell(q-V(21.0f,-21.6f,6.4f),V(1.2f,1.2f,.9f)),BOLT);
-  return r;};return S;}
-static Scene ground(){Scene S;S.tilt=V(-10,0,0);S.wx=-16;S.wy=14;S.W=1312;S.H=74;S.ao=1.8f;S.jump=1.6f;S.zr=40;S.step=.6f;S.ink=.9f;
+  return r;};return scene(S,map);}
+static auto ground(){Stage S;S.tilt=V(-10,0,0);S.wx=-16;S.wy=14;S.W=1312;S.H=74;S.ao=1.8f;S.jump=1.6f;S.zr=40;S.step=.6f;S.ink=.9f;
  enum{TURF,DIRT,STONE,BLADE};S.mats={{hexc(0x72c46e),hexc(0x4f9a5a),hexc(0x26573a),0},{hexc(0x3f3a55),hexc(0x322e46),hexc(0x1c1a2b),0},{hexc(0x6c6788),hexc(0x514c6a),hexc(0x2e2a42),0},{hexc(0x9be07f),hexc(0x62b45f),hexc(0x2f6a42),0}};
- S.map=[](V p,bool){Hit r{1e9f,0};F lo=-9-2.6f*sinf(p.x*.21f)-2.0f*sinf(p.x*.087f+1)-1.2f*sinf(p.x*.53f);
+ auto map=[](V p,bool){Hit r{1e9f,0};F lo=-9-2.6f*sinf(p.x*.21f)-2.0f*sinf(p.x*.087f+1)-1.2f*sinf(p.x*.53f);
   F t=box(V(0,p.y-(lo*.5f),p.z+4),V(9,-lo*.5f,14),2.2f)+.35f*sinf(p.x*.9f)*sinf(p.x*.37f+2);U(t*.7f,TURF);
   F d=max(p.y+6,p.z-5)+ .9f*noise(p*.16f);U(d*.8f,DIRT);
-  {F k=floorf(p.x/38);for(int e=-1;e<=1;e++){F kk=k+e;for(int s=0;s<2;s++){V c((kk+.2f+.6f*rnd(kk,s+2))*38,-22-34*rnd(kk,s+5),4.5f);F q=1.8f+3.0f*rnd(kk,s+8);U(ell(p-c,V(q*1.5f,q,q*.8f)),STONE);}}}
+  {F k=floorf(p.x/38);for(int e=-1;e<=1;e++){F kk=k+e;for(int s=0;s<2;s++){V c((kk+.2f+.6f*rnd2(kk,s+2))*38,-22-34*rnd2(kk,s+5),4.5f);F q=1.8f+3.0f*rnd2(kk,s+8);U(ell(p-c,V(q*1.5f,q,q*.8f)),STONE);}}}
   {F k=floorf(p.x/5);for(int e=-1;e<=1;e++){F kk=k+e;F h=2.2f+6.5f*powf(rnd(kk,1),2.4f);F x=(kk+.2f+.6f*rnd(kk,2))*5,z=9-7*rnd(kk,4),le=(rnd(kk,3)-.5f)*4;U(cap(p,V(x,-1,z),V(x+le,h,z),1.25f,.25f)*.85f,BLADE);}}
   return r;};
- S.tint=[](V p,V n,int m,V c){if(m==DIRT||m==STONE)c=c*(1-.55f*ss(-18,-62,p.y));if(m==DIRT&&noise(p*.35f)>.68f)c=c*1.16f;if(m==TURF&&noise(V(p.x*.12f,p.y*.3f,1))>.6f)c=c*.88f;return c;};return S;}
-int main(int,char**v){string o=string(v[1])+"/";
- sheet(o+"barn.png",{render(barn(),3)},1);sheet(o+"station.png",{render(station(),4)},1);sheet(o+"ground.png",{render(ground(),3)},1);
- for(int t=0;t<2;t++)sheet(o+"silo_"+to_string(t)+".png",{render(silo(t),3)},1);
- vector<Img>f;for(int k=0;k<8;k++)f.push_back(render(board(k),4));sheet(o+"board.png",f,4);
- f.clear();for(int k=0;k<4;k++)f.push_back(render(steel(k),4));sheet(o+"steel.png",f,4);f.clear();for(int k=0;k<4;k++)f.push_back(render(ridge(k),4));sheet(o+"ridge.png",f,4);
- sheet(o+"brace.png",{render(brace(0,0),4),render(brace(1,0),4),render(brace(0,1),4),render(brace(1,1),4)},2);sheet(o+"lantern.png",{render(lantern(),4)},1);}
+ auto tint=[](V p,V n,int m,V c){if(m==DIRT||m==STONE)c=c*(1-.55f*ss(-18,-62,p.y));if(m==DIRT&&noise(p*.35f)>.68f)c=c*1.16f;if(m==TURF&&noise(V(p.x*.12f,p.y*.3f,1))>.6f)c=c*.88f;return c;};return scene(S,map,tint);}
+int main(int c,char**v){start(c,v);
+ SPRITE("barn")One("barn",1).add(barn(),3);
+ SPRITE("station")One("station",1).add(station(),4);
+ SPRITE("ground")One("ground",1).add(ground(),3);
+ SPRITE("silo")for(int t=0;t<2;t++)One("silo_"+to_string(t),1).add(silo(t),3);
+ SPRITE("board"){One s("board",4);for(int k=0;k<8;k++)s.add(board(k),4);}
+ SPRITE("steel"){One s("steel",4);for(int k=0;k<4;k++)s.add(steel(k),4);}
+ SPRITE("ridge"){One s("ridge",4);for(int k=0;k<4;k++)s.add(ridge(k),4);}
+ SPRITE("brace"){One s("brace",2);for(int metal=0;metal<2;metal++)for(int right=0;right<2;right++)s.add(brace(right,metal),4);}
+ SPRITE("lantern")One("lantern",1).add(lantern(),4);
+ return finish();}
