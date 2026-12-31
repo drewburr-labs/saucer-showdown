@@ -119,6 +119,7 @@ func _ready() -> void:
 	for team in 2:
 		for n: String in Art.SHEETS:
 			_sheets.append(Art.sheet(n, team))
+			_sheets.append(Art.sheet(n, team, true))
 	_sheets.append(Art.sheet("raygun", Art.NO_TEAM))
 	for size: Vector2 in [Vector2(9, 6), Vector2(22, 2), Vector2(26, 5), Vector2(36, 2)]:
 		Art.ring(size.x, size.y)
@@ -287,7 +288,7 @@ func _draw_glow() -> void:
 	_light(g, b.position + Vector2(120, 81), 70.0, Color(1.0, 0.7, 0.3, 0.35 * flick))
 	_light(g, b.position + Vector2(33, 95), 40.0, Color(1.0, 0.7, 0.3, 0.3 * flick))
 	_light(g, b.position + Vector2(207, 95), 40.0, Color(1.0, 0.7, 0.3, 0.3 * flick))
-	_light(g, b.position + Vector2(120, 104), 26.0, Color(1.0, 0.8, 0.4, 0.8 * flick))
+	_light(g, b.position + Vector2(120, 104), 26.0, Color(1.0, 0.8, 0.4, 0.45 * flick))
 	# Silo hatches and gauges
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
@@ -493,19 +494,37 @@ func _draw_ground() -> void:
 		_disc(base + Vector2(0, -46), 3.0, Color.WHITE)
 
 
+## What a deck is made of: steel for the silo ledges and under the Probe
+## Stations, the barn's own roof, and wooden boards for the rest.
+func _deck_sprite(p) -> String:
+	var m = sim.map
+	if p.y == m.barn.position.y and p.x0 <= m.barn.position.x and p.x1 >= m.barn.end.x:
+		return "ridge"
+	if p.x0 <= 0.0 or p.x1 >= Cfg.W:
+		return "steel"
+	for s: Vector2 in m.stations:
+		if s.x > p.x0 and s.x < p.x1 and p.y > s.y and p.y - s.y < 60.0:
+			return "steel"
+	return "board"
+
+
 func _draw_platforms() -> void:
 	var m = sim.map
 	for i in range(1, m.platforms.size()):
 		var p = m.platforms[i]
 		var w: float = p.x1 - p.x0
-		Art.draw(self, "brace", -1, 0, Vector2(p.x0 + 13.0, p.y))
-		Art.draw(self, "brace", -1, 1, Vector2(p.x1 - 35.0, p.y))
+		var deck := _deck_sprite(p)
+		var kinds := 8 if deck == "board" else 4
+		if deck != "ridge":
+			var metal := 2 if deck == "steel" else 0
+			Art.draw(self, "brace", -1, metal, Vector2(p.x0 + 13.0, p.y))
+			Art.draw(self, "brace", -1, metal + 1, Vector2(p.x1 - 35.0, p.y))
 		if w >= 180.0 and i % 3 == 0: # little lanterns on the long decks
 			Art.draw(self, "lantern", -1, 0, Vector2(p.x0 + w * 0.5, p.y))
 		# Boards about 30 px long, stretched a touch to fit.
 		var n := maxi(1, roundi(w / BOARD))
 		for k in n:
-			Art.draw(self, "board", -1, (i * 3 + k * 5) % 8, Vector2(p.x0 + w * (k + 0.5) / n, p.y), Vector2(w / n / BOARD, 1.0))
+			Art.draw(self, deck, -1, (i * 3 + k * 5) % kinds, Vector2(p.x0 + w * (k + 0.5) / n, p.y), Vector2(w / n / BOARD, 1.0))
 
 
 func _draw_gates() -> void:
@@ -647,7 +666,7 @@ static func draw_cow(ci: CanvasItem, team: int, at_frame: int, p: Vector2, scale
 	if k >= 1.0:
 		Art.draw(ci, "cow_probed", team, at_frame, p, scale, rot, Color(1, 1, 1, a))
 		return
-	var tex := Art.sheet("cow_probed", team)
+	var tex := Art.sheet("cow_probed", team, scale.x < 0.0)
 	var size: Vector2 = Art.SHEETS["cow_probed"][0]
 	var pivot: Vector2 = Art.SHEETS["cow_probed"][1]
 	var cell := Art.cell(tex, "cow_probed", at_frame)

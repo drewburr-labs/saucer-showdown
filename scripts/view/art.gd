@@ -38,7 +38,9 @@ const SHEETS := {
 	"station": [Vector2(56, 18), Vector2(28, -12), 1, false],
 	"ground": [Vector2(1312, 74), Vector2(16, 14), 1, false],
 	"board": [Vector2(34, 20), Vector2(17, 4), 4, false],
-	"brace": [Vector2(34, 24), Vector2(6, -8), 2, false],
+	"steel": [Vector2(34, 20), Vector2(17, 4), 4, false],
+	"ridge": [Vector2(34, 20), Vector2(17, 4), 4, false],
+	"brace": [Vector2(34, 24), Vector2(6, -8), 2, false], # left and right in wood, then in steel
 	"lantern": [Vector2(14, 20), Vector2(7, -9), 1, false],
 	"grey0": [Vector2(46, 54), Vector2(23, 52), 10, true],
 	"grey1": [Vector2(46, 54), Vector2(23, 52), 10, true],
@@ -56,6 +58,11 @@ const SHEETS := {
 	"grey1_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
 	"grey2_big": [Vector2(46, 54), Vector2(23, 52), 7, true],
 }
+## The moon lights everything from the right, so sprites that get turned round
+## have a second sheet, "_flip", lit from what is then the right.
+const TURNS: Array[String] = ["cow", "cow_probed", "bull", "saucer", "pod", "raygun", "wreck",
+		"grey0", "grey1", "grey2", "grey0_big", "grey1_big", "grey2_big",
+		"warrior0", "warrior1", "warrior2", "armour0", "armour1", "armour2"]
 ## Frames of the animated ones: [first, how many].
 const COW := {"stand": [0, 1], "held": [1, 1], "walk": [2, 8]}
 const BULL := {"stand": [0, 1], "walk": [1, 8], "windup": [9, 1], "charge": [10, 8]}
@@ -89,8 +96,10 @@ static func tex(name: String, team: int = -1) -> Texture2D:
 
 
 ## The sheet of painted sprite `name`, for `team` if it comes in team colours.
-static func sheet(name: String, team := 0) -> Texture2D:
-	return load(ART_DIR + (name + "_%d" % team if SHEETS[name][3] else name) + ".png")
+## Pass `turned` when it will be drawn mirrored.
+static func sheet(name: String, team := 0, turned := false) -> Texture2D:
+	return load(ART_DIR + (name + "_%d" % team if SHEETS[name][3] else name)
+			+ ("_flip" if turned and name in TURNS else "") + ".png")
 
 
 ## The frame `phase` (0 to 1, and round again) of the way through an animation
@@ -103,7 +112,7 @@ static func frame(anim: Array, phase := 0.0) -> int:
 ## `scale.x` turns it round. `ci` needs a texture_filter that uses mipmaps.
 static func draw(ci: CanvasItem, name: String, team: int, at_frame: int, pos: Vector2,
 		scale := Vector2.ONE, rot := 0.0, mod := Color.WHITE) -> void:
-	var tex := sheet(name, team)
+	var tex := sheet(name, team, scale.x < 0.0)
 	ci.draw_set_transform(pos, rot, scale)
 	ci.draw_texture_rect_region(tex, Rect2(-SHEETS[name][1], SHEETS[name][0]), cell(tex, name, at_frame), mod)
 	ci.draw_set_transform(Vector2.ZERO)

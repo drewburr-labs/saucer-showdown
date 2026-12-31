@@ -1,7 +1,7 @@
 // The cow, the bull, the saucers and their blaster pod.
 #include "engine.h"
 // `team` is who probed it, or -1: a probed cow is painted and wears an antenna.
-static Scene cow(F walk,int tuck,int team=-1){Scene S;S.tilt=V(-6,34,0);S.wx=-30;S.wy=32;S.W=62;S.H=48;
+static Scene cow(F walk,int tuck,int team=-1){Scene S;S.rim=true;S.tilt=V(-6,34,0);S.wx=-30;S.wy=32;S.W=62;S.H=48;
  enum{HIDE,PINK,EYEM,HOOF,HORN,GOLD,TUFT,STRAP,WIRE,BULB};V T=team==1?hexc(0x5fd35f):hexc(0xa66bff);
  S.mats={{hexc(0xffffff),hexc(0xe4e7f0),hexc(0xa3aac2),0},{hexc(0xffc2cb),hexc(0xf598a8),hexc(0xb7607a),0},{0,hexc(0x0b0814),0,NOINK|EYE},{hexc(0x5a4c62),hexc(0x43384c),hexc(0x2a2234),0},{hexc(0xf4ead2),hexc(0xd9c8a4),hexc(0x9a8a72),0},{hexc(0xffe98a),hexc(0xffc93a),hexc(0xb87a18),0},{hexc(0x4a4058),hexc(0x332b40),hexc(0x211b2c),0},{hexc(0xd4574f),hexc(0xb03a3c),hexc(0x6e2230),0},{hexc(0xd9def0),hexc(0x9aa2bf),hexc(0x565d7c),0},{0,mix(T,V(1),.35f),0,FLAT}};
  if(team>=0){S.mats[HIDE]={mix(T,V(1),.45f),mix(T,V(1),.12f),T*.62f,0};S.mats[TUFT]={T*.6f,T*.42f,T*.3f,0};}
@@ -23,7 +23,7 @@ static Scene cow(F walk,int tuck,int team=-1){Scene S;S.tilt=V(-6,34,0);S.wx=-30
   if(team>=0){U(cap(p,V(15.5f,14.5f,0),V(13.0f,24.0f,0),.75f,.75f),WIRE);U(len(p-V(12.8f,25.6f,0))-2.7f,BULB);}
   return r;};
  S.tint=[=](V p,V n,int m,V c){if(m==HIDE){V s=p;static const V a[]={{-9,6.5f,6},{1.5f,6.5f,7},{-3.5f,-2.5f,8.2f},{17,14.5f,5},{8.5f,-1,6.5f},{-15,-1.5f,5},{-6,8,-6},{14,12,9}};static const F q[]={5.0f,3.4f,3.3f,4.4f,2.6f,3.0f,5,3.6f};F b=9;for(int i=0;i<8;i++)b=min(b,len((s-a[i])*V(.85f,1.05f,.75f))-q[i]);b+=(noise(p*.55f)-.5f)*2.2f;if(b<0)return team>=0?c*.46f:V(c.x*.24f,c.y*.21f,c.z*.29f);}return c;};return S;}
-static Scene bull(F walk,F lean){Scene S;S.tilt=V(-6,34,0);S.wx=-44;S.wy=40;S.W=96;S.H=64;S.jump=2.2f;S.ink=1.2f;
+static Scene bull(F walk,F lean){Scene S;S.rim=true;S.tilt=V(-6,34,0);S.wx=-44;S.wy=40;S.W=96;S.H=64;S.jump=2.2f;S.ink=1.2f;
  enum{HIDE,PINK,EYEM,HOOF,HORN,GOLD,MANE};
  S.mats={{hexc(0xa56a4c),hexc(0x7d4a36),hexc(0x40231f),0},{hexc(0xf0aea2),hexc(0xd48a80),hexc(0x8a4c50),0},{0,hexc(0x0b0814),0,NOINK|EYE},{hexc(0x4a3c4a),hexc(0x352a38),hexc(0x201824),0},{hexc(0xfff6de),hexc(0xe6d2a6),hexc(0xa08458),0},{hexc(0xffe98a),hexc(0xffc93a),hexc(0xb87a18),GLOSS},{hexc(0x5c3428),hexc(0x432420),hexc(0x261416),0}};
  S.map=[=](V p0,bool){Hit r{1e9f,0};V p=p0,s=p;s.z=fabsf(s.z);
@@ -43,7 +43,7 @@ static Scene bull(F walk,F lean){Scene S;S.tilt=V(-6,34,0);S.wx=-44;S.wy=40;S.W=
   F hn=smin(cap(hs,V(20.5f,12.0f,5.5f),V(21.5f,13.8f,12.5f),2.9f,2.5f),cap(hs,V(21.5f,13.8f,12.5f),V(24.5f,20.5f,15.0f),2.5f,1.7f),1.8f);hn=smin(hn,cap(hs,V(24.5f,20.5f,15.0f),V(28.0f,25.5f,13.0f),1.7f,.35f),1.2f);U(hn*.95f,HORN);
   return r;};
  S.tint=[=](V p,V n,int m,V c){if(m==HIDE){F k=ss(5,13,p.y+(noise(p*.5f)-.5f)*7)*ss(-8,2,p.x)*ss(23,17,p.x);c=mix(c,c*V(.62f,.58f,.66f),k>.5f?1.f:0.f);}return c;};return S;}
-static Scene saucer(int team){Scene S;S.tilt=V(-7,0,0);S.wx=-48;S.wy=32;S.W=96;S.H=56;S.jump=1.6f;S.ink=1.2f;
+static Scene saucer(int team){Scene S;S.rim=true;S.tilt=V(-7,0,0);S.wx=-48;S.wy=32;S.W=96;S.H=56;S.jump=1.6f;S.ink=1.2f;
  V T=team?hexc(0x5fd35f):hexc(0xa66bff);enum{GLASS,METAL,BAND,BELLY,LAMP,JET,SKIN,EYEM,SUIT,TRIM};
  S.mats={{0,0,0,0},{hexc(0xf6f8ff),hexc(0xb6bed6),hexc(0x69718f),GLOSS},{mix(T,V(1),.42f),T,T*.5f,0},{hexc(0x5a6184),hexc(0x424865),hexc(0x262a40),0},{0,hexc(0xfff6a8),0,FLAT},{0,mix(T,V(1),.62f),0,FLAT},{hexc(0xe3e9f2),hexc(0xb7c2d2),hexc(0x76819a),0},{0,hexc(0x0b0814),0,NOINK|EYE},{mix(T,V(1),.35f),T,T*.5f,0},{hexc(0xd9def0),hexc(0x9aa2bf),hexc(0x565d7c),0}};
  S.map=[=](V p,bool gl){Hit r{1e9f,0};F R=len(p.x,p.z);
@@ -59,13 +59,13 @@ static Scene saucer(int team){Scene S;S.tilt=V(-7,0,0);S.wx=-48;S.wy=32;S.W=96;S
   U(smin(ell(p-V(0,5.2f,0),V(6.6f,3.6f,4.5f)),cap(s,V(4,6,0),V(7.6f,3.5f,2.5f),1.8f,1.5f),1.5f),SUIT);
   return r;};
  S.tint=[=](V p,V n,int m,V c){if(m==METAL){F a=atan2f(p.x,p.z)/6.28318f*10;F f=fabsf(a-roundf(a));F R=len(p.x,p.z);if(f*6.28f*R/10<.42f||fabsf(R-28.5f)<.40f)c=c*V(.62f,.62f,.70f);}return c;};
- S.glass=[=](V n,V bg){V c=mix(bg,hexc(0x8fdcff),.26f+.35f*powf(1-cl(n.z),1.5f));V r=n*(2*n.z)-V(0,0,1);if(dot(r,nrm(V(-.80f,.52f,.30f)))>.93f)c=mix(c,V(1),.80f);if(dot(r,nrm(V(.62f,.10f,.6f)))>.965f)c=mix(c,V(1),.35f);return c;};
+ S.glass=[=](V n,V bg){V c=mix(bg,hexc(0x8fdcff),.26f+.35f*powf(1-cl(n.z),1.5f));V r=n*(2*n.z)-V(0,0,1);if(dot(r,nrm(V(SIDE*.80f,.52f,.30f)))>.93f)c=mix(c,V(1),.80f);if(dot(r,nrm(V(-SIDE*.62f,.10f,.6f)))>.965f)c=mix(c,V(1),.35f);return c;};
  return S;}
 static Scene pod(){Scene S;S.tilt=V(-6,0,0);S.wx=-13;S.wy=8;S.W=26;S.H=16;enum{METAL,DARK,TIP};
  S.mats={{hexc(0xe9eefc),hexc(0xaab2cc),hexc(0x555d7c),0},{hexc(0x5a6184),hexc(0x424865),hexc(0x262a40),0},{0,hexc(0xffcc33),0,FLAT}};
  S.map=[](V p,bool){Hit r{1e9f,0};U(cap(p,V(-5,0,0),V(3,0,0),3.6f,3.0f),METAL);U(max(len(p.y,p.z)-3.9f,fabsf(p.x+2.5f)-1.2f)*.9f,DARK);U(smax(len(p.y,p.z)-2.2f,fabsf(p.x-7)-2.4f,.5f),TIP);return r;};return S;}
 // A downed saucer, nose in the dirt.
-static Scene wreck(int team){Scene S=saucer(team);S.tilt=V(-7,0,0);S.wx=-48;S.wy=26;S.W=96;S.H=48;auto up=S.map;auto tint=S.tint;V T=team?hexc(0x5fd35f):hexc(0xa66bff);
+static Scene wreck(int team){Scene S=saucer(team);S.rim=false;S.tilt=V(-7,0,0);S.wx=-48;S.wy=26;S.W=96;S.H=48;auto up=S.map;auto tint=S.tint;V T=team?hexc(0x5fd35f):hexc(0xa66bff);
  enum{SOOT=10,DIRT};S.glass=nullptr;S.mats[1]={hexc(0xb4bad0),hexc(0x858ca8),hexc(0x474d68),0};S.mats[2]={mix(T*.8f,V(.8f),.2f),T*.75f,T*.36f,0};S.mats[4]={0,hexc(0x4a4560),0,FLAT};S.mats[5]={0,hexc(0x3a3650),0,FLAT};
  S.mats.push_back({hexc(0x4a4358),hexc(0x2e2938),hexc(0x18141f),0});S.mats.push_back({hexc(0x5a4a44),hexc(0x41352f),hexc(0x261d1a),0});
  S.map=[=](V p0,bool){V p=rotz(p0-V(0,1,0),-9);Hit r=up(p,false);if(r.m>=6)r={1e9f,0};
@@ -84,12 +84,13 @@ static Scene raygun(int team){Scene S;S.tilt=V(-6,-14,0);S.wx=-6;S.wy=8;S.W=30;S
  S.map=[](V p,bool){Hit r{1e9f,0};U(cap(p,V(-1,2,0),V(12,2,0),3.3f,2.6f),STEEL);U(cap(p,V(1.5f,-1,0),V(.2f,-4.6f,0),1.7f,1.9f),GRIP);U(max(len(p.y-2,p.z)-3.9f,fabsf(p.x-7)-1.3f)*.9f,FIN);U(smax(len(p.y-2,p.z)-2.1f,fabsf(p.x-17.5f)-3,.6f),TIP);
   U(max(fabsf(p.z)-.8f,len((p.x-1.5f)*.6f,p.y-4.8f)-2.2f)*.8f,FIN);return r;};return S;}
 int main(int,char**v){string o=string(v[1])+"/";vector<Img>f;
+ for(F side:{1.f,-1.f}){SIDE=side;
  // standing, held up, and 8 steps of a walk
- f={render(cow(0,0),4),render(cow(0,1),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0),4));sheet(o+"cow.png",f,5);
- for(int t=0;t<2;t++){f={render(cow(0,0,t),4),render(cow(0,1,t),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0,t),4));sheet(o+"cow_probed_"+to_string(t)+".png",f,5);}
+ f={render(cow(0,0),4),render(cow(0,1),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0),4));sheet(o+"cow"+flip()+".png",f,5);
+ for(int t=0;t<2;t++){f={render(cow(0,0,t),4),render(cow(0,1,t),4)};for(int i=0;i<8;i++)f.push_back(render(cow(i*6.28318f/8+.001f,0,t),4));sheet(o+"cow_probed_"+to_string(t)+flip()+".png",f,5);}
  // standing, 8 steps of a walk, head down, and 8 of a charge
- f={render(bull(0,0),4)};for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,0),4));f.push_back(render(bull(0,16),4));for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,16),4));sheet(o+"bull.png",f,6);
- for(int t=0;t<2;t++)sheet(o+"saucer_"+to_string(t)+".png",{render(saucer(t),6)},1);
- for(int t=0;t<2;t++)sheet(o+"wreck_"+to_string(t)+".png",{render(wreck(t),4)},1);
- for(int t=0;t<3;t++)sheet(o+"raygun_"+to_string(t)+".png",{render(raygun(t),6)},1);
- sheet(o+"pod.png",{render(pod(),4)},1);}
+ f={render(bull(0,0),4)};for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,0),4));f.push_back(render(bull(0,16),4));for(int i=0;i<8;i++)f.push_back(render(bull(i*6.28318f/8+.001f,16),4));sheet(o+"bull"+flip()+".png",f,6);
+ for(int t=0;t<2;t++)sheet(o+"saucer_"+to_string(t)+flip()+".png",{render(saucer(t),6)},1);
+ for(int t=0;t<2;t++)sheet(o+"wreck_"+to_string(t)+flip()+".png",{render(wreck(t),4)},1);
+ for(int t=0;t<3;t++)sheet(o+"raygun_"+to_string(t)+flip()+".png",{render(raygun(t),6)},1);
+ sheet(o+"pod"+flip()+".png",{render(pod(),4)},1);}}

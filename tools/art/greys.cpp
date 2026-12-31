@@ -122,13 +122,13 @@ static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu
  V T=team==2?hexc(0xaab8e6):team?hexc(0x5fd35f):hexc(0xa66bff),Tl=mix(T,V(1),.42f),Td=T*.55f,Tdd=T*.36f,INK=hexc(0x140f26);
  V sk[3][3]={{hexc(0xe3e9f2),hexc(0xaab5c6),hexc(0x76819a)},{hexc(0xf0eaee),hexc(0xbfb5c1),hexc(0x877c91)},{hexc(0xc6d2e0),hexc(0x8b9bb1),hexc(0x5a6881)}};
  V tgt(0,cyy,0),cd=nrm(V(sinf(yaw),.05f,cosf(yaw)));V cam=tgt+cd*30.f,fw=cd*-1.f,ri=nrm(cross(fw,V(0,1,0))),up=cross(ri,fw);
- V Lg=nrm(ri*-.50f+up*.80f+cd*.62f);V ELT=nrm(ri*-.10f+up*.42f+cd*.86f);
+ V Lg=nrm(ri*(SIDE*.50f)+up*.80f+cd*.62f);V ELT=nrm(ri*(SIDE*.10f)+up*.42f+cd*.86f);
  F sc=FH*PX/h;struct G{int m;F z;V n,p;};vector<G>g(w*h);vector<V>col(w*h);
  #pragma omp parallel for schedule(dynamic,8)
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){G&q=g[y*w+x];q.m=-1;q.z=99;V o=cam+ri*((x+.5f-w*.5f)*sc)+up*((h*.5f-y-.5f)*sc);F t=28.2f;int m;if(!hits(o,fw,31.8f,t,m))continue;q.m=m;q.z=t;q.p=o+fw*t;q.n=m==EYEM?eyeN(q.p):normal(q.p);
   V n=q.n;F d=dot(n,Lg);F tt=.02f;int mm;V so=q.p+n*.012f;bool sh=d>0&&hits(so,Lg,.9f,tt,mm)&&mm!=m;V k;
   if(m==SKIN){V hh=P.mh.to(q.p-P.neck)*(1/L.headS);bool hd=len(q.p-(P.neck+P.mh.from(V(0,.3f,0)*L.headS)))<.62f*L.headS;
-   if(hd){F u=cl(len(V((dot(n,ri)+.32f),(dot(n,up)-.42f),0))/1.45f);k=u<.72f?mix(sk[lk][0],sk[lk][1],u/.72f):mix(sk[lk][1],sk[lk][2],(u-.72f)/.28f);
+   if(hd){F u=cl(len(V((dot(n,ri)-SIDE*.32f),(dot(n,up)-.42f),0))/1.45f);k=u<.72f?mix(sk[lk][0],sk[lk][1],u/.72f):mix(sk[lk][1],sk[lk][2],(u-.72f)/.28f);
     if(L.mark==1){V sp[4]={{.12f,.50f,.24f},{.215f,.475f,.21f},{.05f,.545f,.2f},{.285f,.42f,.19f}};F rr[4]={.036f,.028f,.024f,.020f};for(int i=0;i<4;i++){V a=V(-hh.x,hh.y,hh.z)-sp[i];if(len(V(a.x,a.y,a.z*.3f))<rr[i])k=mix(k,sk[lk][2],.75f);}}
     V sx=hh;F mz=L.jc.z+L.jr.z-.022f;F mx=sx.x/.070f;if(fabsf(sx.x)<.064f&&fabsf(sx.y-(.052f+P.mouth*mx*mx))<.0095f&&sx.z>mz-.12f)k=sk[lk][2]*.72f;
    }else k=d<-.05f||sh?sk[lk][2]:mix(sk[lk][1],sk[lk][0],cl(d*1.1f));}
@@ -154,19 +154,20 @@ static Img draw(int lk,int team,F yawd,F ppu){const int A=3;int W=lroundf(FW*ppu
    if(dd<=R3*R3&&q.z-e.z>.040f+slope(q.n,i,j)&&!(q.m==EYEM&&e.m==SKIN)&&!(q.m==SKIN&&e.m==EYEM)){ink=true;break;}
    if(dd<=R2*R2&&e.m!=q.m&&q.m!=EYEM&&e.m!=EYEM){ink=true;break;}}
   o2[y*w+x]=ink?INK:col[y*w+x];al[y*w+x]=ink||q.m>=0?1:0;}
+ if(!KIT)moonrim(o2,al,w,h,u);
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){V a(0);F s=0;for(int j=0;j<A;j++)for(int i=0;i<A;i++){int k=(y*A+j)*w+x*A+i;a=a+o2[k]*al[k];s+=al[k];}if(s>0)a=a*(1/s);unsigned char*o=&I[(y*W+x)*4];o[0]=255*cl(a.x);o[1]=255*cl(a.y);o[2]=255*cl(a.z);o[3]=255*s/(A*A);}
  return {W,H,I};}
 int main(int,char**v){string o=string(v[1])+"/";const F T=6.28318f;
  {vector<Img>f;for(int k=0;k<3;k++){look(k);build(idle(0));f.push_back(draw(k,2,-10,6));}sheet(o+"neutral.png",f,3);}// on neither side, for the lobby
- for(int k=0;k<3;k++)for(int t=0;t<2;t++){look(k);vector<Img>f;auto add=[&](Q q,F yaw,F ppu=4){build(q);f.push_back(draw(k,t,yaw,ppu));};string n=o+"grey"+to_string(k);
+ for(F side:{1.f,-1.f})for(int k=0;k<3;k++)for(int t=0;t<2;t++){SIDE=side;look(k);vector<Img>f;auto add=[&](Q q,F yaw,F ppu=4){build(q);f.push_back(draw(k,t,yaw,ppu));};string n=o+"grey"+to_string(k);
   // The order is GREY's in scripts/view/art.gd.
   for(int i=0;i<6;i++)add(idle(i*T/6),-28);for(int i=0;i<10;i++)add(run(i*T/10),-50);
   add(rise(),-34);add(fall(),-34);add(blend(idle(0),rise(),.5f),-31);add(blend(idle(0),lift(),.35f),-26);add(blend(idle(0),lift(),.7f),-23);add(lift(),-22);
   for(int i=0;i<10;i++)add(lift_run(i*T/10),-32);add(wide(),-24);for(int i=0;i<6;i++)add(wave(i*T/6),-24);
-  sheet(n+"_"+to_string(t)+".png",f,10);
+  sheet(n+"_"+to_string(t)+flip()+".png",f,10);
   // and big, for the lobby: standing, then waving
-  f.clear();add(idle(0),-28,8);for(int i=0;i<6;i++)add(wave(i*T/6),-24,8);sheet(n+"_big_"+to_string(t)+".png",f,7);
+  f.clear();add(idle(0),-28,8);for(int i=0;i<6;i++)add(wave(i*T/6),-24,8);sheet(n+"_big_"+to_string(t)+flip()+".png",f,7);
   // Armed (WARRIOR in art.gd): breathing, running, hovering, falling. Then just the armour.
   FW=56;FH=60;WAR=true;f.clear();n=o+"warrior"+to_string(k);for(int i=0;i<6;i++){Q q=gun_stand(),b=idle(i*T/6);q.pel.y+=b.pel.y-.597f;add(q,-42);}for(int i=0;i<10;i++)add(gun_run(i*T/10),-52);
-  add(hover(),-52);{Q q=fall();aim(q);add(q,-48);}sheet(n+"_"+to_string(t)+".png",f,6);
-  KIT=true;f.clear();add(wide(),-24);sheet(o+"armour"+to_string(k)+"_"+to_string(t)+".png",f,1);WAR=KIT=false;FW=46;FH=54;}}
+  add(hover(),-52);{Q q=fall();aim(q);add(q,-48);}sheet(n+"_"+to_string(t)+flip()+".png",f,6);
+  KIT=true;f.clear();add(wide(),-24);sheet(o+"armour"+to_string(k)+"_"+to_string(t)+flip()+".png",f,1);WAR=KIT=false;FW=46;FH=54;}}

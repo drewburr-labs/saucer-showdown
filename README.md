@@ -238,7 +238,7 @@ A 4v4 tick with bots costs about 0.2 ms, so rewinding and replaying 7 ticks ever
 
 ## Art
 
-The Greys, cow, bull, saucers and the arena itself are PNG sheets in `assets/art`. They're rendered from small 3D shapes in `tools/art`, shaded flat with ink outlines, so to change one, edit its shape and run `tools/art/render.sh` (it needs `g++` and `ffmpeg`).
+The Greys, cow, bull, saucers and the arena itself are PNG sheets in `assets/art`. They're rendered from small 3D shapes in `tools/art`, shaded flat with ink outlines and lit from the right, where the moon is, so to change one, edit its shape and run `tools/art/render.sh` (it needs `g++` and `ffmpeg`).
 
 Every other sprite is a plain SVG in `assets/sprites`, so it can be edited in Inkscape or any text editor. They are imported as "Keep File" and shipped as-is; `scripts/view/art.gd` rasterises them at 2× when the game starts.
 

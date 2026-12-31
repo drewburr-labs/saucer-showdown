@@ -1030,8 +1030,8 @@ func _map(w: float, h: float) -> void:
 	for i in range(1, m.platforms.size()):
 		var p = m.platforms[i]
 		var a: Vector2 = at.call(Vector2(p.x0, p.y))
-		draw_rect(Rect2(a, Vector2((p.x1 - p.x0) * s, 5.0)), Color("8a6440"))
-		draw_rect(Rect2(a + Vector2(0, 5.0), Vector2((p.x1 - p.x0) * s, 2.0)), Color("4a3424"))
+		draw_rect(Rect2(a, Vector2((p.x1 - p.x0) * s, 5.0)), Color("6c564b"))
+		draw_rect(Rect2(a + Vector2(0, 5.0), Vector2((p.x1 - p.x0) * s, 2.0)), Color("3e3137"))
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
 		var z: Rect2 = m.silo_zone[team]
@@ -1090,8 +1090,8 @@ func _ground(w: float, h: float) -> void:
 
 
 func _plank(x0: float, x1: float, y: float) -> void:
-	draw_rect(Rect2(x0, y, x1 - x0, 6.0), Color("8a6440"))
-	draw_rect(Rect2(x0, y + 6.0, x1 - x0, 3.0), Color("4a3424"))
+	draw_rect(Rect2(x0, y, x1 - x0, 6.0), Color("6c564b"))
+	draw_rect(Rect2(x0, y + 6.0, x1 - x0, 3.0), Color("3e3137"))
 
 
 func _word(pos: Vector2, s: String, sz: int, c: Color) -> void:
@@ -1222,7 +1222,7 @@ func _silo(base: Vector2, team: int) -> void:
 	var r := Rect2(base.x - 6.0, 12.0, 46.0, base.y - 12.0)
 	draw_rect(r, c.darkened(0.45))
 	draw_rect(Rect2(r.position.x, r.position.y, 8.0, r.size.y), c.darkened(0.2))
-	draw_rect(Rect2(base.x - 26.0, base.y - 24.0, 26.0, 6.0), Color("8a6440"))
+	draw_rect(Rect2(base.x - 26.0, base.y - 24.0, 26.0, 6.0), Color("6c564b"))
 	draw_arc(Vector2(base.x + 17.0, 12.0), 23.0, PI, TAU, 20, c, 4.0, true)
 
 

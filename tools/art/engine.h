@@ -1,7 +1,7 @@
 #pragma once
 // Draws the game's sprites. Each is a small 3D shape (a signed distance field)
-// drawn flat: two tones and a soft light from the upper left, cast shadows, and
-// ink round its outline and wherever one part passes in front of another.
+// drawn flat: two tones and a soft light from the upper right, where the moon is,
+// cast shadows, and ink round its outline and wherever one part passes in front of another.
 // Units are game pixels, y up, z toward the viewer. See render.sh.
 #include <cmath>
 #include <cstdio>
@@ -29,12 +29,20 @@ static inline V rotz(V p,F d){F a=d*.0174533f,c=cosf(a),s=sinf(a);return{p.x*c-p
 static F rnd(F a,F b=0){F s=sinf(a*127.1f+b*311.7f)*43758.5453f;return s-floorf(s);}
 static F noise(V p){V i{floorf(p.x),floorf(p.y),floorf(p.z)};auto h=[&](F a,F b,F c){F s=sinf(a*127.1f+b*311.7f+c*74.7f)*43758.5453f;return s-floorf(s);};V f=p-i;f=f*f*(V(3)-f*2.f);F r=0;for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++)r+=h(i.x+a,i.y+b,i.z+c)*(a?f.x:1-f.x)*(b?f.y:1-f.y)*(c?f.z:1-f.z);return r;}
 static V hexc(unsigned h){auto f=[](int v){return v/255.f;};return V(f(h>>16&255),f(h>>8&255),f(h&255));}
+// Which side the light is on: 1 for the right. The game turns a sprite round by
+// mirroring it, so whatever turns is drawn again with -1 (its "_flip" sheet).
+static F SIDE=1;
+static const char*flip(){return SIDE<0?"_flip":"";}
 struct Hit{F d;int m;};
 struct Mat{V hi,mid,lo;int flags;};enum{NOINK=1,FLAT=2,EYE=4,GLOSS=8};
-struct Scene{function<Hit(V,bool)>map;function<V(V,V,int,V)>tint;vector<Mat>mats;V tilt;F wx,wy,W,H;F ao=0,jump=1.5f,step=.85f,zr=70,ink=1.05f;function<V(V,V)>glass;};// wx,wy: world of the canvas's top-left
+struct Scene{function<Hit(V,bool)>map;function<V(V,V,int,V)>tint;vector<Mat>mats;V tilt;F wx,wy,W,H;F ao=0,jump=1.5f,step=.85f,zr=70,ink=1.05f;function<V(V,V)>glass;bool rim=false;};// wx,wy: world of the canvas's top-left
 struct Img{int w,h;vector<unsigned char>px;};
+// Moonlight along the outside of the ink, on the side that faces the moon. It
+// lifts a unit off whatever is behind it. `u` is samples to a game pixel.
+static void moonrim(vector<V>&col,vector<F>&al,int w,int h,F u){const V RIM=hexc(0xdfe6ff);const vector<F>in=al;int n=max(1,(int)(u*1.25f));
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){if(in[y*w+x]>0)continue;for(int i=1;i<=n;i++){int X=x-(int)lroundf(SIDE*.75f*i),Y=y+(int)lroundf(.66f*i);if(X<0||Y<0||X>=w||Y>=h)break;if(in[Y*w+X]>0){col[y*w+x]=RIM;al[y*w+x]=1;break;}}}}
 static Img render(const Scene&S,F scale){const int A=3;int W=lroundf(S.W*scale),H=lroundf(S.H*scale),w=W*A,h=H*A;F sc=1/(scale*A);
- V L=nrm(V(-.50f,.80f,.62f)),EL=nrm(V(-.10f,.42f,.86f)),cd(0,0,1),INK=hexc(0x140f26);
+ V L=nrm(V(SIDE*.50f,.80f,.62f)),EL=nrm(V(SIDE*.10f,.42f,.86f)),cd(0,0,1),INK=hexc(0x140f26);
  auto view=[&](V p){return roty(rotx(p,S.tilt.x),S.tilt.y);};// world -> model
  auto M=[&](V p,bool g){return S.map(view(p),g);};
  auto N=[&](V p,bool g){F e=.03f;return nrm(V(M(p+V(e,0,0),g).d-M(p-V(e,0,0),g).d,M(p+V(0,e,0),g).d-M(p-V(0,e,0),g).d,M(p+V(0,0,e),g).d-M(p-V(0,0,e),g).d));};
@@ -44,7 +52,7 @@ static Img render(const Scene&S,F scale){const int A=3;int W=lroundf(S.W*scale),
   if(k.flags&EYE){V r=n*(2*n.z)-cd;return dot(r,EL)>.945f?V(.96f):k.mid;}
   F d=dot(n,L);F t=.25f;int mm;bool sh=d>0&&march(p+n*.35f,L,60,t,mm,false);bool dark=d<.10f||sh;V hi=S.tint?S.tint(view(p),n,m,k.hi):k.hi,mi=S.tint?S.tint(view(p),n,m,k.mid):k.mid,lo=S.tint?S.tint(view(p),n,m,k.lo):k.lo;
   V c=dark?lo:mix(mi,hi,cl((d-.10f)*1.1f));
-  if((k.flags&GLOSS)&&!sh){V r=n*(2*n.z)-cd;if(dot(r,nrm(V(-.42f,.72f,.55f)))>.955f)c=mix(c,V(1),.75f);}
+  if((k.flags&GLOSS)&&!sh){V r=n*(2*n.z)-cd;if(dot(r,nrm(V(SIDE*.42f,.72f,.55f)))>.955f)c=mix(c,V(1),.75f);}
   if(S.ao>0){F a=0;for(int i=1;i<=3;i++){F r=i*S.ao;a+=cl((r-M(p+n*r,false).d)/r)/i;}c=mix(c,c*V(.42f,.38f,.55f),cl(a*.45f));}return c;};
  #pragma omp parallel for schedule(dynamic,6)
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){G&q=g[y*w+x];q.m=-1;q.z=-999;V o(S.wx+(x+.5f)*sc,S.wy-(y+.5f)*sc,S.zr);F t=0;int m;bool gl=(bool)S.glass;if(!march(o,V(0,0,-1),S.zr*2,t,m,gl))continue;V p=o-V(0,0,t);V n=N(p,gl);q.m=m;q.z=p.z;q.n=n;
@@ -58,6 +66,7 @@ static Img render(const Scene&S,F scale){const int A=3;int W=lroundf(S.W*scale),
    if(dd<=R3*R3){F sl=min(fabsf(q.n.x*i*sc-q.n.y*j*sc)/max(q.n.z,.12f)*1.5f,18.f);if(e.z-q.z>S.jump+sl){ink=true;break;}}
    if(dd<=R2*R2&&e.m!=q.m){ink=true;break;}}
   o2[y*w+x]=ink?INK:col[y*w+x];al[y*w+x]=ink||q.m>=0;}
+ if(S.rim)moonrim(o2,al,w,h,u);
  vector<unsigned char>I(W*H*4);for(int y=0;y<H;y++)for(int x=0;x<W;x++){V a(0);F s=0;for(int j=0;j<A;j++)for(int i=0;i<A;i++){int k=(y*A+j)*w+x*A+i;a=a+o2[k]*al[k];s+=al[k];}if(s>0)a=a*(1/s);unsigned char*o=&I[(y*W+x)*4];o[0]=255*cl(a.x);o[1]=255*cl(a.y);o[2]=255*cl(a.z);o[3]=255*s/(A*A);}
  return {W,H,I};}
 

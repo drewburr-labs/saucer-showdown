@@ -22,7 +22,7 @@
       <stop offset="0.35" stop-color="#ffe9a8" stop-opacity="0.12"/>
       <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="moon" cx="0.4" cy="0.38" r="0.65">
+    <radialGradient id="moon" cx="0.5" cy="0.45" r="0.65">
       <stop offset="0" stop-color="#fffdf0"/><stop offset="0.7" stop-color="#ece4c2"/><stop offset="1" stop-color="#c9bf98"/>
     </radialGradient>
     <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
