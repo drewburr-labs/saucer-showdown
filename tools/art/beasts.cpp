@@ -50,7 +50,7 @@ static auto saucer(int team){Stage S;S.rim=true;S.tilt=V(-7,0,0);S.wx=-48;S.wy=3
   V q(R,p.y,0);
   F top=ell(p-V(0,-1.5f,0),V(37,10.2f,37));top=smax(top,-(p.y+.5f),.6f);U(top*.75f,METAL);
   F lip=len(V(R-16.0f,(p.y-7.2f)*1.0f,0))-1.7f;U(lip,TRIM);
-  F rim=len(V(max(fabsf(R-37.6f)-1.2f,0.f),max(fabsf(p.y+2.2f)-1.6f,0.f),0))-3.3f;U(rim*.9f,BAND);
+  F rim=len(V(max(fabsf(R-37.2f)-.2f,0.f),p.y+2.2f,0))-4.7f;U(rim*.9f,BAND);
   F bel=ell(p-V(0,-3.5f,0),V(33,10.5f,33));bel=smax(bel,p.y+3,.6f);U(bel*.72f,BELLY);
   F jet=len(V(max(R-7.5f,0.f),max(fabsf(p.y+13.2f)-1.0f,0.f),0))-1.2f;U(jet,JET);U(len(V(R-9.6f,p.y+12.6f,0))-1.5f,TRIM);
   {F a=atan2f(p.x,p.z),st=6.28318f/14;F k=roundf(a/st)*st;V c(sinf(k)*42.0f,-2.2f,cosf(k)*42.0f);U(len((p-c)*V(1,1,1))-1.75f,LAMP);}
@@ -92,4 +92,8 @@ int main(int c,char**v){start(c,v);const F T=6.28318f;
  SPRITE("wreck")for(int t=0;t<2;t++)Pair("wreck_"+to_string(t),1).add(wreck(t),4);
  SPRITE("raygun")for(int t=0;t<3;t++)Pair("raygun_"+to_string(t),1).add(raygun(t),6);
  SPRITE("pod")Pair("pod",1).add(pod(),4);
+ // For the game's icon, at its size. tools/make_icon.gd asks for these; they aren't in assets/art.
+ if constexpr(*ONLY){
+  SPRITE("icon_saucer")One("icon_saucer",1).add(saucer(0),8.6f);
+  SPRITE("icon_cow"){auto s=cow(.9f,0);s.wx=-36;s.wy=36;s.W=s.H=72;F a=-14*.0174533f;V x=s.vx,y=s.vy;s.vx=x*cosf(a)+y*sinf(a);s.vy=y*cosf(a)-x*sinf(a);One("icon_cow",1).add(s,6.6f);}}// nose up
  return finish();}

@@ -182,7 +182,7 @@ tools/
   menu_shots.gd        saves a screenshot of every menu page
   art/                 the shapes the painted sprites are rendered from, and render.sh
   sprite_sheet.gd      saves every sprite, in both team colours, on one sheet
-  make_icon.gd         draws docs/icon.png, the game's icon (also the Discord app's), from the sprites
+  make_icon.gd         draws docs/icon.png, the game's icon (also the Discord app's), from the shapes in tools/art
   make_sounds.gd       synthesises every sound in assets/sounds
   sim_trace.gd         plays fixed matches and writes the sim's checksums
   update_relay.sh      refreshes relay/ from a tag of drewburr-labs/game-relay, and fetches its server for test_net

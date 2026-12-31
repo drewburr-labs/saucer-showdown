@@ -45,7 +45,7 @@ if [ -n "$preview" ]; then
 	name="${1:?--preview needs a sheet to draw, such as grey1_0}"
 	case "$name" in
 		neutral|grey*|warrior*|armour*) part=greys ;;
-		cow*|bull*|saucer*|wreck*|raygun*|pod*) part=beasts ;;
+		cow*|icon*|bull*|saucer*|wreck*|raygun*|pod*) part=beasts ;;
 		*) part=props ;;
 	esac
 	mkdir -p "$(dirname "$preview")"
