@@ -47,6 +47,7 @@ func _init() -> void:
 	_run("an upgrade holds the grey, and can be stopped", _test_upgrade)
 	_run("wormhole gives a speed boost", _test_wormhole)
 	_run("overlord beams a cow into the silo", _test_beam_deposit)
+	_run("tapping the beam is no faster than holding it", _test_haul_speed)
 	_run("probed cow is worth two", _test_probed_cow)
 	_run("a stolen probed cow is worth three", _test_stolen_cow)
 	_run("cow heist out of the beam", _test_heist)
@@ -773,6 +774,33 @@ func _test_beam_deposit() -> void:
 	_steps(sim, 10)
 	_check(sim.silo[0] == 1, "beamed cow should be banked, silo has %d" % sim.silo[0])
 	_check(o.beam_target == null, "beam lets go after the deposit")
+
+
+## How far a saucer gets a cow in two seconds, with the beam on for `on` ticks
+## then off for `off`, over and over.
+func _haul_dist(on: int, off: int) -> float:
+	var sim := _sim(1, 1)
+	sim.cows.clear()
+	for i in sim.station_cd.size():
+		sim.station_cd[i] = 99.0 # nothing gets probed on the way
+	var o := sim.overlord(0)
+	var c: E.Cow = sim._spawn_cow()
+	o.pos = Vector2(250, 90)
+	c.pos = o.pos + Vector2(0, Cfg.BEAM_HANG)
+	o.in_move = Vector2.RIGHT
+	for i in 120:
+		o.in_beam = i % (on + off) < on
+		sim.step()
+	return c.pos.x - 250.0
+
+
+func _test_haul_speed() -> void:
+	var held := _haul_dist(1, 0)
+	_check(held > Cfg.OV_SPEED * 2.0 * 0.85, "a saucer hauls a cow at full speed, went %d" % held)
+	for on in range(1, 9):
+		for off in range(1, 9):
+			var tapped := _haul_dist(on, off)
+			_check(tapped <= held + 1.0, "tapping the beam (%d on, %d off) shouldn't beat holding it: %d against %d" % [on, off, tapped, held])
 
 
 func _test_probed_cow() -> void:

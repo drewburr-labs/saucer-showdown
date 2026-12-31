@@ -60,7 +60,7 @@ When a round is won, a pop-up names how ("BULL VICTORY"), then slides away to th
 
 Everyone keeps the unit they start the match with.
 
-- **Overlord (saucer):** flies freely. Fire shoots where you're moving. Hold the beam over a cow or a teammate to lift it, and fly it wherever you like; you're slow while beaming. Touch a Probe Station to claim it.
+- **Overlord (saucer):** flies freely. Fire shoots where you're moving. Hold the beam over a cow or a teammate to lift it, and fly it wherever you like at full speed; you can't shoot while beaming. Touch a Probe Station to claim it.
 - **Grey:** runs and jumps; down + jump drops through a platform. Press use next to a cow to pick it up, and again to put it down. Carry it to your silo ledge to bank it. Stand beside the bull to shoo it away from you.
 - **Probe Station** (upper decks): stand in it with a cow and it takes the cow and arms you: you come out a warrior with a ray gun and a short hover (hold jump). Hovering burns fuel, shown by a bar overhead; landing refills it. Warriors can't carry cows or herd the bull. Enemy-claimed stations are locked. A station does one job, a warrior or a probed cow, then goes dark for 15 seconds; the cow shape on it fills up as it recharges.
 - **Wormhole** (lower decks): stand in it with a cow for a speed boost that lasts until you go down.

@@ -323,7 +323,7 @@ func _overlord() -> void:
 			move = _fly(sim.map.overlord_spawn[u.team] + Vector2(0.0, 60.0))
 
 	# Keep away from anything armed that we aren't hunting, and climb: warriors
-	# can only hover briefly. A saucer with a cow in its beam is slow, so let go.
+	# can only hover briefly. A saucer can't shoot while beaming, so let go.
 	var threatened := false
 	for e: E.Unit in sim.units:
 		if e.team == u.team or not e.alive or e == task_unit:

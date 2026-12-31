@@ -213,11 +213,9 @@ func _block(u: E.Unit, b: E.Bolt) -> void:
 
 
 func _step_overlord(u: E.Unit, dt: float) -> void:
-	var speed := Cfg.OV_SPEED
-	if u.in_beam:
-		speed *= Cfg.BEAM_SLOW
 	var mv := u.in_move.limit_length(1.0)
-	u.vel = u.vel.move_toward(mv * speed, Cfg.OV_ACCEL * dt)
+	# Beaming doesn't slow it: if it did, tapping the beam would outrun holding it.
+	u.vel = u.vel.move_toward(mv * Cfg.OV_SPEED, Cfg.OV_ACCEL * dt)
 	u.pos += u.vel * dt
 	var lo := Vector2(u.half.x, Cfg.CEIL_Y + u.half.y)
 	var hi := Vector2(Cfg.W - u.half.x, Cfg.GROUND_Y - u.half.y - 2.0)

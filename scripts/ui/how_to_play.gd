@@ -29,7 +29,7 @@ const ELEMENTS := [
 		"where": "The saucer. Each team has one, and it starts high on its own side.",
 		"cards": [
 			["ov_fly", "Fly anywhere, and press {fire} to shoot the way you're moving."],
-			["ov_carry", "Hold {beam} to lift a cow or one of your Greys and carry it anywhere. You're slower while beaming, and can't shoot."],
+			["ov_carry", "Hold {beam} to lift a cow or one of your Greys and carry it anywhere at full speed. You can't shoot while beaming."],
 			["ov_bank", "Beam a plain cow into your silo to bank it. Coloured cows are for Greys to carry."],
 			["ov_claim", "Touch a Probe Station to claim it for your team."],
 			["ov_shield", "Press {shield} just before a shot lands to block it. The shield is brief and you can't shoot behind it, but it recharges, and sooner if it blocked something."],
