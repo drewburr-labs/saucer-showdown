@@ -371,8 +371,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_escape()
 		get_viewport().set_input_as_handled()
 	elif is_open() and event.is_action_pressed("ui_cancel"):
-		# Gamepad B; Esc is handled above.
-		_escape()
+		# Gamepad B; Esc is handled above. In the local lobby it steps Player 1
+		# back first, as it does the other gamepads, and then leaves.
+		var me: Dictionary = game.my_entry()
+		if _page == "local" and not me.is_empty():
+			var seat := Vector2i(me["team"], 0 if me["role"] == game.OVERLORD else 1 + me["slot"])
+			game.step_back()
+			_refresh_local()
+			_nearest_seat(seat).grab_focus() # the one they left
+		else:
+			_escape()
 		get_viewport().set_input_as_handled()
 
 

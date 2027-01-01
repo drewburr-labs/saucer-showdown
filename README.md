@@ -91,6 +91,7 @@ One lobby for every game on this machine. Everyone starts on **neutral ground** 
 
 | | Join | Pick a seat | Ready | Leave |
 | --- | --- | --- | --- | --- |
+| Player 1 on a gamepad | Already in | Move to it, then A | | B: steps back, then leaves the lobby |
 | Gamepad | A | Point your marker at it with the stick or d-pad, then A (B goes back) | A | B: takes back ready, then steps back, then leaves |
 | Second keyboard player | `.` (their fire key) | `.` again tries the next one | | `/` (their beam key) steps back, then leaves |
 | Phone | Scan the code | Tap it | Tap **Ready** | In its menu |
