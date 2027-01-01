@@ -95,6 +95,7 @@ var _ready_btn: Button # everyone's: the match starts when all are ready
 var _lobby_p2: Button
 var _waiting: Label
 var _lobby_sig := ""
+var _lobby_seat := [] # the seat we had when the online lobby was last drawn: [team, role, slot]
 var _lobby_neutral: VBoxContainer # who hasn't picked a side, online and in a local game
 var _local_neutral: VBoxContainer
 
@@ -371,17 +372,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		_escape()
 		get_viewport().set_input_as_handled()
 	elif is_open() and event.is_action_pressed("ui_cancel"):
-		# Gamepad B; Esc is handled above. In the local lobby it steps Player 1
-		# back first, as it does the other gamepads, and then leaves.
-		var me: Dictionary = game.my_entry()
-		if _page == "local" and not me.is_empty():
-			var seat := Vector2i(me["team"], 0 if me["role"] == game.OVERLORD else 1 + me["slot"])
-			game.step_back()
-			_refresh_local()
-			_nearest_seat(seat).grab_focus() # the one they left
-		else:
+		# Gamepad B; Esc is handled above.
+		if not _undo_seat():
 			_escape()
 		get_viewport().set_input_as_handled()
+
+
+## B in a lobby undoes what we've picked, one thing at a time, as it does for
+## the other gamepads in a local game: ready, then our seat. Returns whether
+## there was anything to undo.
+func _undo_seat() -> bool:
+	var me: Dictionary = game.my_entry()
+	if not _page in ["local", "lobby"] or me.get("team", -1) < 0:
+		return false
+	if me["ready"]:
+		game.set_ready(false)
+		return true
+	# From our own seat, so that focus stays there once it's open. (Online, that
+	# may take the host a moment.)
+	var lists := _local_lists if _page == "local" else _team_lists
+	lists[me["team"]].get_child(0 if me["role"] == game.OVERLORD else 1 + me["slot"]).grab_focus()
+	game.step_back()
+	return true
 
 
 static func _is_start(event: InputEvent) -> bool:
@@ -738,18 +750,19 @@ func _refresh_local() -> void:
 	_fill_neutral(_local_neutral, neutral)
 	_link_local()
 	if at.x >= 0:
-		_nearest_seat(at).grab_focus()
+		_nearest_seat(_local_lists, at, _local_match_btn).grab_focus()
 
 
 ## The button closest to row `at.y` of team `at.x`, else one of the other
-## team's. Never Start match: a press meant for a seat mustn't start it.
-func _nearest_seat(at: Vector2i) -> Control:
+## team's, else `other`. Never Start match: a press meant for a seat mustn't
+## start it.
+static func _nearest_seat(lists: Array[Container], at: Vector2i, other: Control) -> Control:
 	for team: int in [at.x, 1 - at.x]:
-		var seats := _local_lists[team].get_children().filter(func(seat: Control) -> bool: return seat is Button)
+		var seats := lists[team].get_children().filter(func(seat: Control) -> bool: return seat is Button)
 		if not seats.is_empty():
 			seats.sort_custom(func(a: Node, b: Node) -> bool: return absi(a.get_index() - at.y) < absi(b.get_index() - at.y))
 			return seats[0]
-	return _local_match_btn
+	return other
 
 
 ## How the others join and, once some have, how they pick seats.
@@ -1277,13 +1290,19 @@ func _refresh_lobby() -> void:
 	if sig == _lobby_sig:
 		return
 	_lobby_sig = sig
-	# Rebuilding frees the seat button that had focus (say, the one just
-	# pressed), so put focus back on an open seat on the same team.
-	var had := -1
+	# Rebuilding frees the seat button that had focus, so put focus back on it,
+	# or the nearest one that's open. Only our own pick moves it on to Ready:
+	# what anyone else does mustn't.
+	var mine: Dictionary = game.my_entry()
+	var my_seat := [mine["team"], mine["role"], mine["slot"]] if seated else []
+	var picked := seated and my_seat != _lobby_seat
+	_lobby_seat = my_seat
+	var had := Vector2i(-1, -1)
 	var owner := get_viewport().gui_get_focus_owner()
 	for team in 2:
-		if owner != null and _team_lists[team].is_ancestor_of(owner):
-			had = team
+		for row in _team_lists[team].get_children():
+			if owner != null and (owner == row or row.is_ancestor_of(owner)):
+				had = Vector2i(team, row.get_index())
 	# Each team's seats: its Overlord, then its Greys.
 	for team in 2:
 		var list := _team_lists[team]
@@ -1299,15 +1318,10 @@ func _refresh_lobby() -> void:
 		return [e["id"], e["name"], " · ".join(tags), e["id"] == me]))
 	_link_seats(_team_lists, _match_btn if host else null, [_lobby_name, _ready_btn if seated else _lobby_p2])
 	_lobby_p2.focus_neighbor_right = _lobby_p2.get_path_to(_ready_btn) if seated else NodePath()
-	if had >= 0 and seated and not ready:
+	if had.x >= 0 and picked and not ready:
 		_ready_btn.grab_focus.call_deferred() # just picked a side
-	elif had >= 0:
-		for team: int in [had, 1 - had]:
-			var c := _first_usable(_team_lists[team])
-			if c != null:
-				c.grab_focus.call_deferred()
-				return
-		_focus_page.call_deferred()
+	elif had.x >= 0:
+		_nearest_seat(_team_lists, had, _lobby_name).grab_focus.call_deferred()
 
 
 ## Seats nobody can press take no focus, and then Godot's guess at what's next to
