@@ -31,6 +31,14 @@ const PRIZE_GUN := Vector2(-13, -17) # what a station hands out, over the cow
 const PRIZE_X2 := Vector2(13, -17)
 const GUN_READY := Vector2(0, -44) # and where the gun waits, over a Grey being upgraded
 const PROBE_TIME := 0.7 # the rings that paint a cow
+const CHEVRONS := Vector2(0, -19) # a Boost Pad's, over its cow
+const CHEVRONS_UP := Vector2(0, -95) # and while a Grey stands there, over its cow and name
+const BOOST_DIVE := 0.28 # the cow dropping into the pad as the Grey takes off
+const BOOST_BURST := 0.45 # and the streaks it leaves
+const GHOSTS := [0.12, 0.08, 0.04] # how long ago each afterimage of a boosted Grey was
+const GHOST := Color(0.6, 0.9, 1.0)
+const WISP_LIFE := 0.32
+const WISP_RATE := 22.0 # a second, off each boosted Grey
 const PRIZE_RANGE := 190.0 # how near a cow is when its prize lights alone
 # When, from 0 to 1, each part of turning a Grey into a warrior is done: the cow
 # is in the slot, its light has reached the gun, and the gun and armour are on.
@@ -61,6 +69,8 @@ var _seen_bolts: Dictionary = {}
 var _charging: Array[float] = [] # each station's recharge time left, last frame
 var _probing: Dictionary = {} # cow id -> seconds since it was probed
 var _pulled: Dictionary = {} # and how far the pad then pulled it, which the view eases
+var _boosts: Array = [] # Greys that just took off from a Boost Pad
+var _wisps: Array = [] # wind left behind by boosted Greys
 var _shake := 0.0
 var _gate_t := [0.0, 0.0] # seconds since each pen's gate began to shut, or 0 while it's open
 var _shoot_t := 4.0
@@ -129,14 +139,14 @@ func _ready() -> void:
 			"v": _rng.randf_range(4.0, 10.0),
 		})
 	# Rasterise everything up front so the first frames don't hitch.
-	for n in ["backdrop", "station_cow", "station_slot", "swirl"]:
+	for n in ["backdrop", "station_cow", "station_slot"]:
 		Art.tex(n)
 	for team in 2:
 		for n: String in Art.SHEETS:
 			_sheets.append(Art.sheet(n, team))
 			_sheets.append(Art.sheet(n, team, true))
 	_sheets.append(Art.sheet("raygun", Art.NO_TEAM))
-	for size: Vector2 in [Vector2(9, 6), Vector2(22, 2), Vector2(26, 5), Vector2(36, 2)]:
+	for size: Vector2 in [Vector2(9, 6), Vector2(22, 2), Vector2(36, 2)]:
 		Art.ring(size.x, size.y)
 
 
@@ -145,6 +155,12 @@ func _process(delta: float) -> void:
 	for f in _fx:
 		f["t"] += delta
 	_fx = _fx.filter(func(f: Dictionary) -> bool: return f["t"] < FX_LIFE)
+	for b: Dictionary in _boosts:
+		b["t"] += delta
+	_boosts = _boosts.filter(func(b: Dictionary) -> bool: return b["t"] < BOOST_BURST)
+	for w: Dictionary in _wisps:
+		w["t"] += delta
+	_wisps = _wisps.filter(func(w: Dictionary) -> bool: return w["t"] < WISP_LIFE)
 	_step_particles(delta)
 	_step_gates(delta)
 	if sim != null:
@@ -198,6 +214,7 @@ func add_events(events: Array) -> void:
 				text = "SPEED"
 				_burst(p, 24, CYAN, 80.0, 300.0, 0.7, true)
 				_flash(p, 80.0, CYAN)
+				_boosts.append({"pos": p, "face": _booster_facing(p, team), "by": ev["by"], "t": 0.0})
 			"probed":
 				text = "PROBED ×2"
 				_burst(p, 20, c.lightened(0.4), 40.0, 200.0, 0.8, true)
@@ -337,9 +354,9 @@ func _draw_glow() -> void:
 			var p: Vector2 = m.stations[u.upgrade_at]
 			_light(g, p, 70.0 + 30.0 * k, Color(c.lightened(0.3), 0.75 * _bump(k, UP_COW, UP_ARMED)))
 			_light(g, p, 85.0, Color(GOLD, 0.8 * _bump(k, UP_ARMED - 0.08, 1.0)))
-	# Wormholes
-	for p: Vector2 in m.wormholes:
-		_light(g, p, 56.0, Color(CYAN, 0.35 + 0.1 * sin(_t * 5.0)))
+	# Boost Pads
+	for p: Vector2 in m.boost_pads:
+		_light(g, p + Vector2(0, 6), 46.0, Color(CYAN, 0.34 + 0.12 * sin(_t * 4.0)))
 	# Wrecks
 	for w: E.Wreck in sim.wrecks:
 		var fl := 0.6 + 0.4 * sin(_t * 17.0 + w.pos.x) * sin(_t * 7.0)
@@ -382,7 +399,7 @@ func _draw_glow() -> void:
 			if u.hovering():
 				_light(g, u.pos + Vector2(0, 20), 26.0, Color(1.0, 0.6, 0.2, 0.7))
 			if u.speedy:
-				_light(g, u.pos + Vector2(0, 12), 18.0, Color(CYAN, 0.25))
+				_light(g, u.pos + Vector2(0, 12), 26.0, Color(CYAN, 0.5))
 	for cow: E.Cow in sim.cows:
 		if cow.probed_by >= 0:
 			_light(g, cow.pos, 36.0, Color(Cfg.TEAM_COLORS[cow.probed_by], 0.5 + 0.12 * sin(_t * 5.0)))
@@ -602,14 +619,16 @@ func _draw_gates() -> void:
 				up = u
 		draw_station(self, m.stations[i], sim.station_owner[i], _charge(i), _t + i * 0.7,
 				_upgrade_k(up) if up != null else -1.0, up.facing if up != null else 1.0, 1.0, _prize(i))
-	for p: Vector2 in m.wormholes:
-		var r := Cfg.GATE_RADIUS
-		_disc(p, r + 3.0, INK)
-		_disc(p, r, Color("061224"))
-		_tex("swirl", -1, p, Vector2(32, 32), false, _t * 2.4, 0.78, Color(CYAN, 0.9))
-		_tex("swirl", -1, p, Vector2(32, 32), false, -_t * 1.5 + 1.0, 0.5, Color(Color("b48cff"), 0.8))
-		_disc(p, 4.0, Color.WHITE)
-		_stamp(Art.ring(r + 1.0, 2.5), p, Color(CYAN, 0.8))
+	for p: Vector2 in m.boost_pads:
+		var use := -1.0
+		for u: E.Unit in sim.units:
+			if u.alive and u.gate_t > 0.0 and u.pos.distance_to(p) < 60.0:
+				use = maxf(use, clampf(u.gate_t / Cfg.GATE_DWELL, 0.0, 1.0))
+		draw_boost_pad(self, p, _t, 1.0 if p.x < Cfg.W * 0.5 else -1.0, 1.0, use)
+	for b: Dictionary in _boosts:
+		draw_take_off(self, b["pos"], b["face"], b["t"], 1.0, b["by"])
+	for w: Dictionary in _wisps:
+		draw_wisp(self, w["pos"], w["dir"], w["t"] / WISP_LIFE)
 
 
 static func station_color(team: int) -> Color:
@@ -775,6 +794,84 @@ static func draw_upgrade_gear(ci: CanvasItem, st: Vector2, team: int, slot: int,
 		ci.draw_arc(feet + Vector2(0, -15.0) * scale, lerpf(12.0, 34.0, snap) * sc, 0.0, TAU, 32, Color(GOLD.lightened(0.5), 1.0 - snap), 4.0 * sc, true)
 
 
+# --- Boost Pads --------------------------------------------------------------
+
+## A Boost Pad centred on `p`: the same floor pad as a Probe Station, with a cow
+## running `dir` over it and chevrons for the speed it gives. `use` is how far
+## through taking a Grey's cow it is, which lights the chevrons one by one, or
+## -1; they move `up` out of the Grey's way. How to Play draws it too.
+static func draw_boost_pad(ci: CanvasItem, p: Vector2, t: float, dir := 1.0, sc := 1.0, use := -1.0,
+		up := CHEVRONS_UP) -> void:
+	var busy := use >= 0.0
+	Art.draw(ci, "station", -1, 0, p, Vector2(sc, sc))
+	ci.draw_line(p + Vector2(-16, 21.8) * sc, p + Vector2(16, 21.8) * sc, CYAN, 2.2 * sc, true)
+	var low := PAD_TOP * sc
+	ci.draw_polygon(PackedVector2Array([p + low + Vector2(-17, 0) * sc, p + low + Vector2(17, 0) * sc,
+			p + Vector2(23, -11) * sc, p + Vector2(-23, -11) * sc]),
+			PackedColorArray([Color(CYAN, 0.3), Color(CYAN, 0.3), Color(CYAN, 0.0), Color(CYAN, 0.0)]))
+	# The station's cow, leaning into a run.
+	var tex := Art.tex("station_cow")
+	ci.draw_set_transform_matrix(Transform2D(Vector2(dir, 0) * sc, Vector2(-dir * 0.32, 1.0) * sc, p + (PAD_TOP + Vector2(2.0 * dir, 0)) * sc))
+	ci.draw_texture_rect(tex, Rect2(-PAD_COW * PAD, tex.get_size() / Art.RS * PAD), false, CYAN.lightened(0.15 + 0.12 * sin(t * 4.0)))
+	ci.draw_set_transform(Vector2.ZERO)
+	for i in 3: # wind streaming off its back
+		var k := fposmod(t * (4.4 if busy else 2.2) + i * 0.37, 1.0)
+		var tail := Vector2(-dir * (15.0 + 9.0 * k), -5.0 + 7.0 * i)
+		ci.draw_line(p + tail * sc, p + (tail - Vector2(dir * 9.0, 0)) * sc, Color(CYAN.lightened(0.3), 0.9 * sin(k * PI)), 2.0 * sc, true)
+	var mid := CHEVRONS.lerp(up, smoothstep(0.0, 0.25, use)) + Vector2(0, sin(t * 2.5) * 1.2)
+	for i in 3:
+		var at := p + (mid + Vector2(dir * (i - 1) * 9.0, 0)) * sc
+		if not busy: # a ripple runs forward along them
+			_chevron(ci, at, dir, sc, Color(CYAN.lightened(0.2), 0.35 + 0.65 * maxf(0.0, sin(t * 5.0 - i * 0.9))))
+		elif use * 3.0 > i:
+			_chevron(ci, at, dir, sc * 1.15, CYAN.lightened(0.6))
+		else:
+			_chevron(ci, at, dir, sc, Color(CYAN.lightened(0.2), 0.25))
+
+
+static func _chevron(ci: CanvasItem, at: Vector2, dir: float, sc: float, c: Color) -> void:
+	var pts := PackedVector2Array([at + Vector2(-dir * 3.0, -5) * sc, at + Vector2(dir * 2.5, 0) * sc, at + Vector2(-dir * 3.0, 5) * sc])
+	ci.draw_polyline(pts, Color(INK, c.a), 5.8 * sc, true)
+	ci.draw_polyline(pts, c, 3.2 * sc, true)
+
+
+## `t` seconds after a Grey centred on `p` got its boost: the cow it carried
+## (`by` is the team that probed it, if any) dives into the pad, and streaks fly
+## off the way the Grey faces.
+static func draw_take_off(ci: CanvasItem, p: Vector2, face: float, t: float, sc := 1.0, by := -1) -> void:
+	if t < BOOST_DIVE:
+		var q := t / BOOST_DIVE
+		var size := lerpf(1.0, 0.25, q) * sc
+		draw_cow(ci, by, Art.COW["held"][0], p + Vector2(0, lerpf(-37.0, 6.0, q * q)) * sc,
+				Vector2(face * size, size), face * q * 3.0, 1.0 - q * 0.5)
+	var k := t / BOOST_BURST
+	if k < 1.0:
+		for i in 4:
+			var y := -14.0 + i * 9.0
+			ci.draw_line(p + Vector2(face * 50.0 * k, y) * sc, p + Vector2(face * lerpf(22.0, 84.0, k), y) * sc,
+					Color(CYAN.lightened(0.4), 1.0 - k), 3.0 * sc, true)
+
+
+## A wisp of wind off a boosted Grey running `dir`, whose front end is at `at`.
+## It stays where the Grey left it, and thins away as `k` goes from 0 to 1.
+static func draw_wisp(ci: CanvasItem, at: Vector2, dir: float, k: float, sc := 1.0) -> void:
+	var length := 34.0 * smoothstep(0.0, 0.3, k) * (1.0 - 0.5 * k)
+	if length < 1.0:
+		return
+	var back := Vector2(-dir * length, 0) * sc
+	var c := CYAN.lightened(0.45)
+	ci.draw_polyline_colors(PackedVector2Array([at, at + back * 0.3, at + back]),
+			PackedColorArray([Color(c, 0.0), Color(c, 0.85 * (1.0 - k)), Color(c, 0.0)]), 2.6 * sc, true)
+
+
+## Which way the Grey that just got its boost at `p` faces.
+func _booster_facing(p: Vector2, team: int) -> float:
+	for u: E.Unit in sim.units:
+		if u.alive and u.speedy and u.team == team and u.pos.distance_to(p) < 40.0:
+			return u.facing
+	return 1.0
+
+
 # --- Things ----------------------------------------------------------------
 
 func _draw_wreck(w: E.Wreck) -> void:
@@ -893,7 +990,7 @@ func _stolen(c: E.Cow) -> bool:
 
 func _draw_grey(u: E.Unit) -> void:
 	var id := u.get_instance_id()
-	var a: Dictionary = _anim.get_or_add(id, {"walk": 0.0, "squash": 0.0, "was_grounded": true, "fuel": 1.0, "refill_t": 0.0, "air_t": 0.0, "hold_t": 0.0})
+	var a: Dictionary = _anim.get_or_add(id, {"walk": 0.0, "squash": 0.0, "was_grounded": true, "fuel": 1.0, "refill_t": 0.0, "air_t": 0.0, "hold_t": 0.0, "trail": []})
 	var dt := get_process_delta_time()
 	var on_ground := u.grounded
 	if on_ground and not a["was_grounded"]:
@@ -933,12 +1030,13 @@ func _draw_grey(u: E.Unit) -> void:
 
 	if u.hovering():
 		_draw_jets(u, feet)
-	Art.draw(self, ("warrior%d" if u.warrior else "grey%d") % u.slot, u.team, _grey_frame(u, a, running, up >= 0.0), feet,
-			Vector2(scale.x * face, scale.y), rot)
+	var sprite := ("warrior%d" if u.warrior else "grey%d") % u.slot
+	var at_frame := _grey_frame(u, a, running, up >= 0.0)
+	_draw_boost_trail(u, a, feet, sprite, at_frame, Vector2(scale.x * face, scale.y))
+	Art.draw(self, sprite, u.team, at_frame, feet, Vector2(scale.x * face, scale.y), rot)
 	if up >= 0.0:
 		draw_upgrade_gear(self, sim.map.stations[u.upgrade_at], u.team, u.slot, feet, up, face, scale)
 	_draw_fuel(u, a, dt)
-	_draw_gate(u)
 
 
 ## Flames from a warrior's jetpack, which shrink as the fuel goes and sputter at
@@ -978,13 +1076,21 @@ func _grey_frame(u: E.Unit, a: Dictionary, running: bool, upgrading: bool) -> in
 	return Art.frame(Art.GREY["idle"], _t * 0.45 + u.id * 0.37)
 
 
-## The ring that fills round a Grey while a wormhole takes the cow it carries.
-func _draw_gate(u: E.Unit) -> void:
-	var p := u.pos
-	if u.gate_t > 0.0 and sim.map.wormholes.any(func(wh: Vector2) -> bool: return wh.distance_to(p) < 60.0):
-		var k := u.gate_t / Cfg.GATE_DWELL
-		_stamp(Art.ring(26.0, 5.0), p, Color(0, 0, 0, 0.4))
-		draw_arc(p, 26.0, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color.WHITE, 3.5, true)
+## Behind a Grey with a speed boost: afterimages while it runs.
+func _draw_boost_trail(u: E.Unit, a: Dictionary, feet: Vector2, sprite: String, at_frame: int, scale: Vector2) -> void:
+	var trail: Array = a["trail"]
+	if not u.speedy or u.held_by != null or absf(u.vel.x) < 60.0:
+		trail.clear()
+		return
+	for age: float in GHOSTS:
+		for i in range(trail.size() - 1, -1, -1): # the newest that's old enough
+			var g: Dictionary = trail[i]
+			if _t - g["t"] >= age:
+				Art.draw(self, g["sprite"], u.team, g["frame"], g["feet"], g["scale"], 0.0, Color(GHOST, 0.4 - age * 2.4))
+				break
+	trail.append({"t": _t, "feet": feet, "sprite": sprite, "frame": at_frame, "scale": scale})
+	while _t - trail[0]["t"] > 0.2:
+		trail.pop_front()
 
 
 ## A warrior's hover fuel, over its head while the tank isn't full. The sim
@@ -1235,8 +1341,9 @@ func _spawn_ambient(dt: float) -> void:
 	for u: E.Unit in sim.units:
 		if not u.alive:
 			continue
-		if u.kind == E.Kind.GREY and u.speedy and u.grounded and absf(u.vel.x) > 60.0 and _rng.randf() < 0.5 * rate:
-			_part(u.pos + Vector2(-u.facing * 8.0, 10.0), Vector2(-u.facing * 30.0, -10.0), 0.35, 2.0, CYAN, true)
+		if u.kind == E.Kind.GREY and u.speedy and u.held_by == null and absf(u.vel.x) > 60.0 and _rng.randf() < WISP_RATE / 60.0 * rate:
+			var dir := signf(u.vel.x)
+			_wisps.append({"pos": u.pos + Vector2(-dir * 6.0, u.half.y - _rng.randf_range(3.0, 42.0)), "dir": dir, "t": 0.0})
 		if u.hovering() and _rng.randf() < 0.6 * rate:
 			_part(u.pos + Vector2(0, 22), Vector2(_rng.randf_range(-20.0, 20.0), 120.0), 0.3, 2.0, Color(1.0, 0.6, 0.2), true)
 		if u.kind == E.Kind.OVERLORD and u.hp < Cfg.OV_HP:
@@ -1245,10 +1352,6 @@ func _spawn_ambient(dt: float) -> void:
 			var bottom := minf(u.pos.y + Cfg.BEAM_RANGE, Cfg.GROUND_Y)
 			var q := Vector2(u.pos.x + _rng.randf_range(-Cfg.BEAM_HALF_W, Cfg.BEAM_HALF_W) * 0.8, _rng.randf_range(u.pos.y + 20.0, bottom))
 			_part(q, Vector2(0, -90.0), 0.6, 1.6, Cfg.TEAM_COLORS[u.team].lightened(0.6), true)
-	for p: Vector2 in sim.map.wormholes:
-		if _rng.randf() < 0.15 * rate:
-			var off := Vector2.from_angle(_rng.randf() * TAU) * 30.0
-			_part(p + off, -off * 1.6, 0.6, 1.5, CYAN, true, 0.0, -0.5)
 
 
 ## A damaged saucer trails smoke from each scorch; badly damaged, it also
@@ -1287,18 +1390,6 @@ func _track_bolts() -> void:
 
 
 # --- Helpers ---------------------------------------------------------------
-
-## Draws sprite `name` with its SVG-space `pivot` at `pos`.
-func _tex(name: String, team: int, pos: Vector2, pivot: Vector2, flip := false, rot := 0.0,
-		scale := 1.0, mod := Color.WHITE, squash := Vector2.ONE) -> void:
-	var t := Art.tex(name, team)
-	var s := Vector2(scale / RS * squash.x, scale / RS * squash.y)
-	if flip:
-		s.x = -s.x
-	draw_set_transform(pos, rot, s)
-	draw_texture(t, -pivot * RS, mod)
-	draw_set_transform(Vector2.ZERO)
-
 
 ## A filled, smooth-edged circle. draw_circle's antialiased version builds two
 ## 64-sided polygons with GPU buffers of their own on every call, and none of

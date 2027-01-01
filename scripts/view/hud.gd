@@ -22,7 +22,7 @@ const HELP := [
 	["", "Overlord (saucer): flies, shoots, beams cows or teammates, claims Probe Stations by touch. Its shield blocks shots."],
 	["", "Grey: carries cows. Use next to a cow to pick it up, and again to put it down."],
 	["", "Greys shoo the bull by standing beside it. Down + jump drops through a platform."],
-	["", "Stand in a lit Probe Station with a cow to become a warrior; in a wormhole for a speed boost."],
+	["", "Stand in a lit Probe Station with a cow to become a warrior; on a Boost Pad for a speed boost."],
 	["", ""],
 	["Win", "Shoot down the rival Overlord 3 times (3 hits each), bank 12 cows, or get the bull home."],
 	["", ""],

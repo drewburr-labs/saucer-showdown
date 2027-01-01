@@ -50,7 +50,7 @@ class Edge extends RefCounted:
 
 var platforms: Array[Plat] = [] # index 0 is the ground
 var stations: Array[Vector2] = []
-var wormholes: Array[Vector2] = []
+var boost_pads: Array[Vector2] = []
 var silo_zone: Array[Rect2] = []
 var silo_point: Array[Vector2] = []
 var pen_x: Array[float] = [] # where the bull wins, just inside each pen's gate
@@ -75,7 +75,7 @@ func _init() -> void:
 func _build_farm() -> void:
 	_single(0.0, Cfg.W, Cfg.GROUND_Y)
 	_mirrored(90, 250, T1) # step up to the silo
-	_mirrored(340, 540, T1) # wormhole deck
+	_mirrored(340, 540, T1) # Boost Pad deck
 	_mirrored(0, 150, T2) # silo ledge
 	_mirrored(200, 390, T2)
 	_single(500, 780, T2) # barn roof
@@ -86,7 +86,7 @@ func _build_farm() -> void:
 	_single(560, 720, T4)
 
 	stations = [Vector2(325, T4 - 24), Vector2(640, T4 - 24), Vector2(Cfg.W - 325, T4 - 24)]
-	wormholes = [Vector2(440, T1 - 24), Vector2(Cfg.W - 440, T1 - 24)]
+	boost_pads = [Vector2(440, T1 - 24), Vector2(Cfg.W - 440, T1 - 24)]
 	silo_zone = [Rect2(0, T2 - 100, 70, 100), Rect2(Cfg.W - 70, T2 - 100, 70, 100)]
 	silo_point = [Vector2(40, T2 - Cfg.GREY_HALF.y), Vector2(Cfg.W - 40, T2 - Cfg.GREY_HALF.y)]
 	pen_x = [150.0, Cfg.W - 150.0]

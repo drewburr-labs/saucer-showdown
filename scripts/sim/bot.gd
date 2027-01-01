@@ -157,7 +157,7 @@ func _worker() -> void:
 			if s >= 0:
 				dest = sim.map.stations[s]
 		elif plan == "speed" and not u.speedy:
-			dest = sim.map.wormholes[u.team]
+			dest = sim.map.boost_pads[u.team]
 		_goto(dest, 6.0)
 		return
 	if sim.cow_in_reach(u) != null:

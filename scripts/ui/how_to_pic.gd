@@ -354,7 +354,7 @@ func _cow_steal(w: float, h: float) -> void:
 		_word(Vector2(ledge - 34.0, gy - 48.0 - 16.0 * f), "+3", 26, Color(GOLD, clampf(2.0 - f * 1.4, 0.0, 1.0)))
 
 
-# --- Stations and wormholes --------------------------------------------------------
+# --- Stations and Boost Pads --------------------------------------------------------
 
 ## A Grey carries a cow into a station and comes out a warrior.
 func _station(w: float, h: float) -> void:
@@ -404,37 +404,28 @@ func _st_recharge(w: float, h: float) -> void:
 	_carried(feet, sc)
 
 
-## A Grey stands in a wormhole, the cow it carries spirals in, and it zips away.
-func _wh_enter(w: float, h: float) -> void:
+## A Grey brings a cow to a Boost Pad, which takes it, and zips away.
+func _boost_use(w: float, h: float) -> void:
 	var cycle := 3.4
 	var k := fmod(_t, cycle)
+	var sc := 0.9
 	var gy := h - 14.0
-	var wp := Vector2(w * 0.34, gy - 24.0)
-	_wormhole(wp)
-	var x: float
-	if k < 1.0:
-		x = lerpf(-10.0, wp.x, k)
-	elif k < 1.6:
-		x = wp.x
+	var pad := Vector2(w * 0.34, gy - 24.0 * sc)
+	var here := 1.0
+	var off := k - here - Cfg.GATE_DWELL # since it took off
+	ArenaView.draw_boost_pad(self, pad, _t, 1.0, sc, (k - here) / Cfg.GATE_DWELL if k >= here and off < 0.0 else -1.0,
+			Vector2(0, -60))
+	if off < 0.0:
+		var feet := Vector2(lerpf(-10.0, pad.x, minf(k / here, 1.0)), gy)
+		_grey(feet, sc, US, _t * 11.0 if k < here else 0.0, false, 1.0, "lift")
+		_carried(feet, sc)
 	else:
-		x = wp.x + (k - 1.6) * 230.0
-	var fast := k >= 1.6
-	if fast:
-		for i in 3:
-			var ly := gy - 10.0 - i * 9.0
-			draw_line(Vector2(x - 50.0, ly), Vector2(x - 16.0 - 6.0 * i, ly), Color(CYAN, 0.6), 3.0, true)
-	_grey(Vector2(x, gy), 0.9, US, _t * (18.0 if fast else 11.0) if k < 1.0 or fast else 0.0, false, 1.0, "lift" if k < 1.0 else "")
-	if k < 1.0:
-		_carried(Vector2(x, gy), 0.9)
-	elif k < 1.6:
-		var s := (k - 1.0) / 0.6
-		var held := Vector2(x, gy) + Vector2(0, -52.0 * 0.9)
-		var spot := held.lerp(wp, s)
-		Art.draw(self, "cow", -1, Art.COW["held"][0], spot, Vector2.ONE * 0.55 * (1.0 - s), s * 9.0)
+		ArenaView.draw_take_off(self, Vector2(pad.x, gy - Cfg.GREY_HALF.y * sc), 1.0, off, sc)
+		_fast_grey(Vector2(pad.x + off * 230.0, gy), sc, _t * 18.0)
 
 
 ## Two Greys race: the boosted one pulls ahead.
-func _wh_fast(w: float, h: float) -> void:
+func _boost_fast(w: float, h: float) -> void:
 	var speed0 := 140.0
 	var finish := w - 100.0 # the labels sit past the finish
 	var cycle := (finish - 16.0) / (speed0 * 1.35) + 0.5
@@ -446,10 +437,9 @@ func _wh_fast(w: float, h: float) -> void:
 		var x := minf(16.0 + k * speed0 * speed, finish)
 		var gy: float = lanes[i]
 		if i == 1:
-			for s in 3:
-				var ly := gy - 10.0 - s * 9.0
-				draw_line(Vector2(x - 46.0, ly), Vector2(x - 16.0 - 6.0 * s, ly), Color(CYAN, 0.6), 3.0, true)
-		_grey(Vector2(x, gy), 0.85, US, _t * (14.0 if i == 1 else 10.0))
+			_fast_grey(Vector2(x, gy), 0.85, _t * 14.0)
+		else:
+			_grey(Vector2(x, gy), 0.85, US, _t * 10.0)
 		_word(Vector2(w - 84.0, gy - 12.0), "boosted" if i == 1 else "normal", 15, Color(CYAN if i == 1 else Color.WHITE, 0.8))
 
 
@@ -872,7 +862,7 @@ func _chevrons(p: Vector2, side: float, n: int, c: Color) -> void:
 				Color(c, a), 3.0, true)
 
 
-# --- More stations and wormholes ----------------------------------------------------
+# --- More stations and Boost Pads ----------------------------------------------------
 
 ## A Grey brings a cow to an enemy station, and nothing happens.
 func _st_locked(w: float, h: float) -> void:
@@ -896,7 +886,7 @@ func _st_locked(w: float, h: float) -> void:
 
 
 ## A boosted Grey goes down and comes back at normal speed.
-func _wh_lose(w: float, h: float) -> void:
+func _boost_lose(w: float, h: float) -> void:
 	var cycle := 3.6
 	var k := fmod(_t, cycle)
 	var gy := h - 14.0
@@ -904,8 +894,7 @@ func _wh_lose(w: float, h: float) -> void:
 	var back := 1.5
 	if k < hit:
 		var x := 20.0 + k * 150.0
-		_speed_lines(Vector2(x, gy))
-		_grey(Vector2(x, gy), 0.9, US, _t * 16.0)
+		_fast_grey(Vector2(x, gy), 0.9, _t * 16.0)
 	elif k < back:
 		_poof(Vector2(20.0 + hit * 150.0, gy - 16.0), (k - hit) / 0.5)
 	else:
@@ -1011,10 +1000,21 @@ func _shield(w: float, h: float) -> void:
 			_bolt(muzzle + Vector2((w - muzzle.x + 10.0) * fly, 0), 1.0, US, 1.0 - fly * fly * fly)
 
 
-func _speed_lines(feet: Vector2) -> void:
+## A Grey with a speed boost, running right, as the arena draws one.
+func _fast_grey(feet: Vector2, sc: float, walk: float) -> void:
 	for i in 3:
-		var ly := feet.y - 10.0 - i * 9.0
-		draw_line(Vector2(feet.x - 46.0, ly), Vector2(feet.x - 16.0 - 6.0 * i, ly), Color(CYAN, 0.6), 3.0, true)
+		var back := 3 - i
+		Art.draw(self, "grey%d" % LOOKS[US], US, Art.frame(Art.GREY["run"], (walk - 0.6 * back) / TAU), feet - Vector2(10.0 * back * sc, 0),
+				Vector2.ONE * sc * GREY_SCALE, 0.0, Color(ArenaView.GHOST, 0.12 + 0.09 * i))
+	for i in 4:
+		draw_circle(feet - Vector2(0, 3.0 * sc), (16.0 - i * 3.0) * sc, Color(CYAN, 0.1), true, -1.0, true)
+	var n := int(ArenaView.WISP_RATE * ArenaView.WISP_LIFE)
+	for i in n: # each falls back as the Grey runs on, then starts over at another height
+		var at := _t / ArenaView.WISP_LIFE + float(i) / n
+		var k := fmod(at, 1.0)
+		var height := 3.0 + 39.0 * fmod((floorf(at) * n + i) * 0.618, 1.0)
+		ArenaView.draw_wisp(self, feet - Vector2(6.0 + 200.0 * ArenaView.WISP_LIFE * k, height) * sc, 1.0, k, sc)
+	_grey(feet, sc, US, walk)
 
 
 # --- The farm map --------------------------------------------------------------------
@@ -1048,8 +1048,8 @@ func _map(w: float, h: float) -> void:
 			ArenaView.draw_pen(self, at.call(Vector2(m.pen_x[team], Cfg.GROUND_Y)), team, front, 0.0, s)
 	for i in m.stations.size():
 		_station_at(at.call(m.stations[i]), -1, s * 1.1)
-	for p: Vector2 in m.wormholes:
-		_wormhole(at.call(p), s * 1.2)
+	for p: Vector2 in m.boost_pads:
+		ArenaView.draw_boost_pad(self, at.call(p), _t, 1.0 if p.x < Cfg.W * 0.5 else -1.0, s * 1.1)
 	_bull(at.call(m.bull_start), s * 1.1, 1.0, 0.0)
 	# Cows amble back and forth in the pasture, either side of the bull.
 	var homes := [m.pasture.x + 30.0, m.pasture.x + 70.0, m.pasture.y - 45.0]
@@ -1067,8 +1067,8 @@ func _map(w: float, h: float) -> void:
 		var tw := Art.title_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		_word(q - Vector2(tw * 0.5 if centre else 0.0, 0.0), text, 15, GOLD)
 	lbl.call(Vector2(640, m.stations[1].y - 40.0), "Probe Stations")
-	lbl.call(Vector2(m.wormholes[0].x, m.wormholes[0].y - 34.0), "Wormhole")
-	lbl.call(Vector2(m.wormholes[1].x, m.wormholes[1].y - 34.0), "Wormhole")
+	lbl.call(Vector2(m.boost_pads[0].x, m.boost_pads[0].y - 40.0), "Boost Pad")
+	lbl.call(Vector2(m.boost_pads[1].x, m.boost_pads[1].y - 40.0), "Boost Pad")
 	lbl.call(Vector2(640, Cfg.GROUND_Y + 34.0), "Bull · pasture with cows")
 	lbl.call(Vector2(m.pen_x[0], Cfg.GROUND_Y + 34.0), "Zeta pen")
 	lbl.call(Vector2(m.pen_x[1], Cfg.GROUND_Y + 34.0), "Kepler pen")
@@ -1234,13 +1234,3 @@ func _silo(base: Vector2, team: int) -> void:
 ## and `up` are how far it has recharged and got through an upgrade.
 func _station_at(p: Vector2, team: int, sc: float, charge := 1.0, up := -1.0, prize := "") -> void:
 	ArenaView.draw_station(self, p, team, charge, _t, up, 1.0, sc, prize)
-
-
-func _wormhole(p: Vector2, sc := 1.0) -> void:
-	var r := Cfg.GATE_RADIUS * sc
-	draw_circle(p, r + 3.0 * sc, INK, true, -1.0, true)
-	draw_circle(p, r, Color("061224"), true, -1.0, true)
-	WinScreen._tex(self, "swirl", -1, p, Vector2(32, 32), 0.78 * sc, _t * 2.4, Color(CYAN, 0.9))
-	WinScreen._tex(self, "swirl", -1, p, Vector2(32, 32), 0.5 * sc, -_t * 1.5 + 1.0, Color(Color("b48cff"), 0.8))
-	draw_circle(p, 4.0 * sc, Color.WHITE, true, -1.0, true)
-	draw_arc(p, r + 1.0 * sc, 0.0, TAU, 40, Color(CYAN, 0.8), 2.5 * sc, true)

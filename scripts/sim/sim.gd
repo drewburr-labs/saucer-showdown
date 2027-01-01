@@ -701,18 +701,19 @@ func _step_gates(dt: float) -> void:
 		for i in map.stations.size():
 			if u.carrying.probed_by < 0 and station_ready(i, u.team) and u.pos.distance_to(map.stations[i]) <= Cfg.GATE_RADIUS + 6.0:
 				station = i
-		var wormhole := false
+		var boost := false
 		if not u.speedy:
-			for wh in map.wormholes:
-				if u.pos.distance_to(wh) <= Cfg.GATE_RADIUS + 6.0:
-					wormhole = true
-		if station < 0 and not wormhole:
+			for bp in map.boost_pads:
+				if u.pos.distance_to(bp) <= Cfg.GATE_RADIUS + 6.0:
+					boost = true
+		if station < 0 and not boost:
 			u.gate_t = 0.0
 			continue
 		u.gate_t += dt
 		if u.gate_t < (Cfg.STATION_DWELL if station >= 0 else Cfg.GATE_DWELL):
 			continue
 		u.gate_t = 0.0
+		var by: int = u.carrying.probed_by
 		_remove_cow(u.carrying)
 		if station >= 0:
 			# The cow and the charge are spent now, even if it's shot before it's done.
@@ -722,7 +723,7 @@ func _step_gates(dt: float) -> void:
 			events.append({"type": "upgrade", "pos": map.stations[station], "team": u.team})
 		else:
 			u.speedy = true
-			events.append({"type": "speed", "pos": u.pos, "team": u.team})
+			events.append({"type": "speed", "pos": u.pos, "team": u.team, "by": by})
 
 
 # --- Bolts and wrecks ----------------------------------------------------

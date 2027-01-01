@@ -46,7 +46,7 @@ func _init() -> void:
 	_run("enemy-owned station is locked", _test_station_locked)
 	_run("a used station recharges", _test_station_recharge)
 	_run("an upgrade holds the grey, and can be stopped", _test_upgrade)
-	_run("wormhole gives a speed boost", _test_wormhole)
+	_run("Boost Pad gives a speed boost", _test_boost_pad)
 	_run("overlord beams a cow into the silo", _test_beam_deposit)
 	_run("tapping the beam is no faster than holding it", _test_haul_speed)
 	_run("probed cow is worth two", _test_probed_cow)
@@ -783,11 +783,11 @@ func _test_upgrade() -> void:
 	_check(v.alive and not v.warrior and v.upgrade_t == 0.0, "a grey shot mid-upgrade comes back a plain grey")
 
 
-func _test_wormhole() -> void:
+func _test_boost_pad() -> void:
 	var sim := _sim(1, 1)
 	sim.cows.clear()
 	var g := sim.unit_at(0, 1)
-	g.pos = Vector2(sim.map.wormholes[0].x, MapData.T1 - g.half.y)
+	g.pos = Vector2(sim.map.boost_pads[0].x, MapData.T1 - g.half.y)
 	_give_cow(sim, g)
 	_steps(sim, 45)
 	_check(g.speedy and g.carrying == null, "grey should get the speed boost and spend the cow")

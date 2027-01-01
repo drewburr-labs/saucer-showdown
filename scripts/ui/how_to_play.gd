@@ -41,7 +41,7 @@ const ELEMENTS := [
 		"where": "Everyone on the team who isn't the Overlord. Greys start on the ground by their silo.",
 		"cards": [
 			["grey_jump", "Run and jump. Hold {down} and press {jump} to drop through a plank."],
-			["grey_bank", "Carry cows to your silo to bank them. Greys also herd the bull and use Probe Stations and wormholes."],
+			["grey_bank", "Carry cows to your silo to bank them. Greys also herd the bull and use Probe Stations and Boost Pads."],
 			["grey_shot", "Greys have no gun, and one shot takes a Grey down. It respawns after a short wait."],
 			["warrior", "Bring a cow to a Probe Station to become a warrior: use {fire} to shoot and hold {jump} to hover. Hovering burns fuel, and landing refills it."],
 			["warrior_limits", "Warriors can't pick up cows or herd the bull."],
@@ -84,12 +84,12 @@ const ELEMENTS := [
 		],
 	},
 	{
-		"name": "Wormholes",
-		"where": "Two wormholes sit on low planks either side of the barn. Either team can use them.",
+		"name": "Boost Pads",
+		"where": "Two Boost Pads sit on low planks either side of the barn. Either team can use them.",
 		"cards": [
-			["wh_enter", "Bring a cow to a wormhole to run faster until you go down. The cow is used up."],
-			["wh_lose", "Go down and the boost is gone. Bring another cow to get it back."],
-			["wh_fast", "Boosted Greys outrun everyone, though carrying a cow still slows them down."],
+			["boost_use", "Bring a cow to a Boost Pad to run faster until you go down. The cow is used up."],
+			["boost_lose", "Go down and the boost is gone. Bring another cow to get it back."],
+			["boost_fast", "Boosted Greys outrun everyone, though carrying a cow still slows them down."],
 		],
 	},
 	{

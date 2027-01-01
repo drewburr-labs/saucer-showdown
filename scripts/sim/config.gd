@@ -30,7 +30,7 @@ const PROBED_SLOW := 0.65
 const GREY_RESPAWN := 3.0
 const HOVER_TIME := 0.7 # a full tank; landing refills it at once
 const HOVER_RISE := 120.0
-const GATE_DWELL := 0.5 # in a wormhole
+const GATE_DWELL := 0.5 # on a Boost Pad
 
 # Overlords
 const OV_HALF := Vector2(24, 11)
