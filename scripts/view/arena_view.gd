@@ -34,6 +34,7 @@ const UP_GUN := 0.52
 const UP_ARMED := 0.82
 const BOARD := 30.0 # a platform board's length
 const LAMPS := [Vector2(-32.8, 5.4), Vector2(-18.2, 6.8), Vector2(0, 7.3), Vector2(18.2, 6.8), Vector2(32.8, 5.4)] # on a saucer's rim, from its pivot
+const SIDE := (Art.WIDEST - Cfg.W) * 0.5 # the scenery past each end of the arena, at its widest
 const GREY_SCALE := 1.12 # drawn a touch larger than the hitbox so they read at a glance
 # Where a damaged saucer shows its hits: [scorch centre, crack] in pixels from its pivot.
 const SCORCHES := [
@@ -106,9 +107,17 @@ func _ready() -> void:
 			"ph": _rng.randf_range(0.0, TAU),
 			"sp": _rng.randf_range(1.0, 3.5),
 		})
-	for i in 5:
+	for i in 140: # and more past the ends
+		var sx := _rng.randf_range(0.0, SIDE)
+		_stars.append({
+			"p": Vector2(sx - SIDE if i % 2 == 0 else Cfg.W + sx, _rng.randf_range(0.0, 470.0)),
+			"s": _rng.randf_range(0.6, 2.0) if i % 9 != 0 else 2.6,
+			"ph": _rng.randf_range(0.0, TAU),
+			"sp": _rng.randf_range(1.0, 3.5),
+		})
+	for i in 9:
 		_clouds.append({
-			"x": _rng.randf_range(0.0, Cfg.W),
+			"x": _rng.randf_range(-SIDE, Cfg.W + SIDE),
 			"y": _rng.randf_range(90.0, 330.0),
 			"w": _rng.randf_range(120.0, 220.0),
 			"v": _rng.randf_range(4.0, 10.0),
@@ -142,8 +151,8 @@ func _process(delta: float) -> void:
 			_pulled.erase(id)
 	for c in _clouds:
 		c["x"] += c["v"] * delta
-		if c["x"] - c["w"] > Cfg.W:
-			c["x"] = -c["w"]
+		if c["x"] - c["w"] > Cfg.W + SIDE:
+			c["x"] = -SIDE - c["w"]
 	_shoot_t -= delta
 	if _shoot_t <= 0.0:
 		_shoot_t = _rng.randf_range(6.0, 14.0)
@@ -385,6 +394,11 @@ func _draw_glow() -> void:
 		g.draw_arc(f["pos"], 10.0 + 46.0 * k, 0.0, TAU, 32, col, 3.0 * (1.0 - k) + 0.5, true)
 
 
+## The window changed shape: the vignette is only drawn when asked.
+func refit() -> void:
+	_vignette.queue_redraw()
+
+
 func _draw_vignette() -> void:
 	var v := _vignette
 	var steps := 10
@@ -392,17 +406,17 @@ func _draw_vignette() -> void:
 		var k := float(i) / steps
 		var a := 0.05 * (1.0 - k)
 		var inset := 60.0 * k
-		v.draw_rect(Rect2(-10, -10, Cfg.W + 20, inset + 10), Color(0, 0, 0.05, a))
-		v.draw_rect(Rect2(-10, Cfg.H - inset, Cfg.W + 20, inset + 10), Color(0, 0, 0.05, a))
-		v.draw_rect(Rect2(-10, -10, inset + 10, Cfg.H + 20), Color(0, 0, 0.05, a))
-		v.draw_rect(Rect2(Cfg.W - inset, -10, inset + 10, Cfg.H + 20), Color(0, 0, 0.05, a))
+		v.draw_rect(Rect2(-Art.side - 10, -10, Cfg.W + 2.0 * Art.side + 20, inset + 10), Color(0, 0, 0.05, a))
+		v.draw_rect(Rect2(-Art.side - 10, Cfg.H - inset, Cfg.W + 2.0 * Art.side + 20, inset + 10), Color(0, 0, 0.05, a))
+		v.draw_rect(Rect2(-Art.side - 10, -10, inset + 10, Cfg.H + 20), Color(0, 0, 0.05, a))
+		v.draw_rect(Rect2(Cfg.W + Art.side - inset, -10, inset + 10, Cfg.H + 20), Color(0, 0, 0.05, a))
 
 
 # --- Scenery ---------------------------------------------------------------
 
 func _draw_backdrop() -> void:
 	var bd := Art.tex("backdrop")
-	draw_set_transform(Vector2(-8, -8), 0.0, Vector2(1296.0, 736.0) / (bd.get_size()))
+	draw_set_transform(Vector2(-SIDE - 16.0, -8), 0.0, Vector2(Art.WIDEST + 32.0, 736.0) / (bd.get_size()))
 	draw_texture(bd, Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
 	for s in _stars:
@@ -466,8 +480,32 @@ func _draw_silos() -> void:
 			draw_polyline(PackedVector2Array([Vector2(x - dir * 6, y - 9), Vector2(x, y), Vector2(x - dir * 6, y + 9)]), Color(c.lightened(0.4), a), 3.0, true)
 
 
+## Past the arena's ends, which only a screen wider than 16:9 shows: dimmed,
+## behind a glowing field in each team's colour, since saucers and shots stop there.
+func _draw_sides() -> void:
+	if Art.side <= 0.0:
+		return
+	var s := Art.side + 20.0
+	for team in 2:
+		var x := 0.0 if team == 0 else Cfg.W
+		var d := -1.0 if team == 0 else 1.0
+		draw_rect(Rect2(minf(x, x + d * s), -20, s, Cfg.H + 40), Color(0.01, 0.01, 0.06, 0.42))
+		var c: Color = Color(Cfg.TEAM_COLORS[team]).lightened(0.2)
+		for k in 14: # a soft glow, fading outward
+			draw_rect(Rect2(x + d * k * 3.0 - (3.0 if d < 0.0 else 0.0), -20, 3.0, Cfg.GROUND_Y + 20), Color(c, 0.16 * pow(1.0 - k / 14.0, 2.0)))
+		draw_rect(Rect2(x - 1.0, -20, 2, Cfg.GROUND_Y + 20), Color(c, 0.45))
+		for k in 5: # light drifting up it
+			var y := Cfg.GROUND_Y - fmod(_t * 40.0 + k * 140.0, 700.0)
+			for j in 8:
+				draw_rect(Rect2(x - 1.0, y - j * 6.0, 2, 6), Color(1, 1, 1, 0.5 * sin(PI * (j + 0.5) / 8.0)))
+
+
 func _draw_ground() -> void:
+	if Art.side > 0.0:
+		for o: float in [-Cfg.W, Cfg.W]:
+			Art.draw(self, "ground", -1, 0, Vector2(o, Cfg.GROUND_Y))
 	Art.draw(self, "ground", -1, 0, Vector2(0, Cfg.GROUND_Y))
+	_draw_sides()
 	var m = sim.map
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]

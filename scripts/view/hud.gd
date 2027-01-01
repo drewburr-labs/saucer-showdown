@@ -83,13 +83,14 @@ func _draw() -> void:
 
 
 func _draw_bar() -> void:
-	draw_rect(Rect2(0, 0, Cfg.W, BAR_H), PANEL)
+	var o := Art.side
+	draw_rect(Rect2(-o, 0, Cfg.W + 2.0 * o, BAR_H), PANEL)
 	for i in 8:
-		draw_rect(Rect2(0, BAR_H + i, Cfg.W, 1), Color(0, 0, 0, 0.18 * (1.0 - i / 8.0)))
+		draw_rect(Rect2(-o, BAR_H + i, Cfg.W + 2.0 * o, 1), Color(0, 0, 0, 0.18 * (1.0 - i / 8.0)))
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
-		var x0 := 0.0 if team == 0 else Cfg.W * 0.5
-		draw_rect(Rect2(x0, BAR_H - 3, Cfg.W * 0.5, 3), Color(c, 0.85))
+		var x0 := -o if team == 0 else Cfg.W * 0.5
+		draw_rect(Rect2(x0, BAR_H - 3, Cfg.W * 0.5 + o, 3), Color(c, 0.85))
 	# Centre plate for the score and route
 	var plate := PackedVector2Array([Vector2(452, 0), Vector2(828, 0), Vector2(808, BAR_H + 10), Vector2(472, BAR_H + 10)])
 	draw_colored_polygon(plate, Color(0.07, 0.05, 0.18, 0.95))
@@ -256,7 +257,7 @@ func _vote_line() -> String:
 
 
 func _draw_paused() -> void:
-	draw_rect(Rect2(0, 0, Cfg.W, Cfg.H), Color(0.0, 0.0, 0.05, 0.45))
+	draw_rect(Rect2(-Art.side, 0, Cfg.W + 2.0 * Art.side, Cfg.H), Color(0.0, 0.0, 0.05, 0.45))
 	_text(_title, Vector2(0, 350), "PAUSED", 64, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, Cfg.W, true, 10)
 	var hint := "The host paused the game" if game.role == game.Role.CLIENT else "Esc to resume"
 	_text(_font, Vector2(0, 386), hint, 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, Cfg.W)
@@ -273,7 +274,7 @@ func _draw_net() -> void:
 	if game.role != game.Role.OFFLINE:
 		line += "  ·  you: %s" % (game.you if game.you != "" else "watching")
 	if line != "":
-		_text(_font, Vector2(12, Cfg.H - 10), line, 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 560.0)
+		_text(_font, Vector2(12 - Art.side, Cfg.H - 10), line, 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 560.0)
 	if game.notice_t <= 0.0 or game.notice == "" or game.win_confirmed:
 		return # (the win screen covers the map, so what was said during it is old news)
 	var a := minf(1.0, game.notice_t)
@@ -368,7 +369,7 @@ func _draw_update() -> void:
 	var up = game.updater
 	if up == null:
 		return
-	_text(_font, Vector2(0, Cfg.H - 10), up.version, 12, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_RIGHT, Cfg.W - 12.0)
+	_text(_font, Vector2(0, Cfg.H - 10), up.version, 12, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_RIGHT, Cfg.W + Art.side - 12.0)
 	var status: String = up.status_text()
 	if status == "":
 		return

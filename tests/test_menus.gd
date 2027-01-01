@@ -58,6 +58,9 @@ func _run() -> void:
 	m = g._menu
 	await _frames(3)
 
+	print("window shapes")
+	await _window_shapes()
+
 	print("home")
 	_check(m.page() == "home" and _focus_text() == "Play online", "opens on Play online")
 	_reachable("home")
@@ -376,6 +379,21 @@ func _run() -> void:
 
 
 ## Long enough for the game loop to notice a menu opening or closing.
+## The picture widens with the window, to 32:9 at most, and the arena stays in
+## the middle of it.
+func _window_shapes() -> void:
+	var was := root.size
+	# Each only changes the width, which Godot's size_changed can miss.
+	for c in [[1280, 1280], [1720, 1720], [2560, 2560], [3000, 2560], [960, 1280], [1280, 1280]]:
+		root.size = Vector2i(c[0], 720)
+		await _frames(2)
+		_check(root.content_scale_size == Vector2i(c[1], 720)
+				and root.canvas_transform.origin == Vector2((c[1] - 1280) * 0.5, 0.0),
+				"a %d x 720 window shows %d across" % c)
+	root.size = was
+	await _frames(2)
+
+
 func _ticks() -> void:
 	for i in 3:
 		await physics_frame

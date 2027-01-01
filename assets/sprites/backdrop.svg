@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="720" viewBox="-640 0 2560 720">
   <!-- Night-farm backdrop for the whole screen. Stars, clouds and the ground are drawn in code. -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
@@ -33,7 +33,9 @@
       <stop offset="0" stop-color="#162244"/><stop offset="1" stop-color="#0d1630"/>
     </linearGradient>
   </defs>
-  <rect width="1280" height="720" fill="url(#sky)"/>
+  <rect x="-640" width="2560" height="720" fill="url(#sky)"/>
+  <ellipse cx="-330" cy="230" rx="380" ry="130" fill="url(#neb3)"/>
+  <ellipse cx="1620" cy="250" rx="400" ry="140" fill="url(#neb1)"/>
   <!-- nebulae and milky way -->
   <ellipse cx="330" cy="170" rx="420" ry="150" fill="url(#neb1)"/>
   <ellipse cx="820" cy="110" rx="360" ry="110" fill="url(#neb2)"/>
@@ -47,11 +49,11 @@
     <circle cx="1072" cy="166" r="4.5"/><circle cx="1116" cy="146" r="3"/>
   </g>
   <!-- far mountains -->
-  <path d="M0 500 L70 460 L130 486 L210 430 L300 478 L380 450 L470 492 L560 456 L640 482 L720 440 L800 474 L880 446 L960 486 L1050 436 L1140 470 L1210 448 L1280 474 L1280 720 L0 720 Z" fill="#1b1846"/>
+  <path d="M-640 486 L-560 448 L-480 480 L-390 436 L-300 476 L-220 452 L-130 488 L-60 462 L0 500 L70 460 L130 486 L210 430 L300 478 L380 450 L470 492 L560 456 L640 482 L720 440 L800 474 L880 446 L960 486 L1050 436 L1140 470 L1210 448 L1280 474 L1350 444 L1440 484 L1530 438 L1610 472 L1700 450 L1780 488 L1860 456 L1920 478 L1920 720 L-640 720 Z" fill="#1b1846"/>
   <path d="M210 430 L232 444 L222 446 L212 440 L200 448 L196 438 Z M720 440 L742 454 L730 455 L718 450 L708 456 L704 450 Z M1050 436 L1074 452 L1060 453 L1048 446 L1036 454 L1034 446 Z" fill="#3a3478" opacity="0.8"/>
-  <rect y="430" width="1280" height="160" fill="url(#haze)"/>
+  <rect x="-640" y="430" width="2560" height="160" fill="url(#haze)"/>
   <!-- rolling hills -->
-  <path d="M0 540 Q120 506 260 528 Q400 548 520 520 Q660 490 800 524 Q940 554 1080 518 Q1180 496 1280 516 L1280 720 L0 720 Z" fill="#141a3c"/>
+  <path d="M-640 524 Q-500 496 -360 524 Q-200 556 0 540 Q120 506 260 528 Q400 548 520 520 Q660 490 800 524 Q940 554 1080 518 Q1180 496 1280 516 Q1420 540 1560 522 Q1740 498 1920 528 L1920 720 L-640 720 Z" fill="#141a3c"/>
   <!-- windmill -->
   <g fill="#0b0f26">
     <path d="M226 528 L232 470 L238 470 L244 528 Z"/>
@@ -76,6 +78,20 @@
     <rect x="1150" y="448" width="40" height="24" rx="4"/>
     <path d="M1148 450 L1170 436 L1192 450 Z"/>
   </g>
+  <!-- past the arena: a barn and grain bins on the left, trees and a windmill on the right -->
+  <g fill="#0b0f26">
+    <path d="M-420 548 L-420 506 L-400 484 L-370 474 L-340 484 L-320 506 L-320 548 Z"/>
+    <path d="M-300 548 L-300 486 Q-282 466 -264 486 L-264 548 Z M-258 548 L-258 500 Q-242 482 -226 500 L-226 548 Z"/>
+    <path d="M1571 528 L1577 466 L1583 466 L1589 528 Z"/><circle cx="1580" cy="464" r="4"/>
+  </g>
+  <rect x="-376" y="490" width="12" height="10" fill="#ffb74a" opacity="0.8"/>
+  <path d="M1580 464 L1566 438 M1580 464 L1609 464 M1580 464 L1566 489" stroke="#0b0f26" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#0e1430">
+    <path d="M-560 548 Q-562 512 -536 508 Q-510 512 -512 548 Z M-520 552 Q-522 528 -502 524 Q-482 528 -484 552 Z"/>
+    <path d="M-160 560 Q-162 522 -136 518 Q-110 522 -112 560 Z"/>
+    <path d="M1380 548 Q1376 510 1404 506 Q1432 510 1428 548 Z M1420 552 Q1420 530 1438 526 Q1456 530 1454 552 Z"/>
+    <path d="M1700 544 Q1698 508 1724 504 Q1750 508 1748 544 Z M1790 552 Q1788 524 1810 520 Q1832 524 1830 552 Z"/>
+  </g>
   <!-- tree line -->
   <g fill="#0e1430">
     <path d="M60 548 Q60 516 84 512 Q108 516 106 548 Z"/><path d="M100 552 Q98 526 118 522 Q138 526 136 552 Z"/>
@@ -90,13 +106,13 @@
   </g>
   <path d="M300 520 Q390 534 480 508 Q590 528 700 504 Q790 520 880 498" stroke="#0b0f26" stroke-width="1.2" fill="none"/>
   <!-- the near field and fence -->
-  <path d="M0 586 Q320 570 640 580 Q960 590 1280 576 L1280 720 L0 720 Z" fill="url(#field)"/>
+  <path d="M-640 578 Q-320 596 0 586 Q320 570 640 580 Q960 590 1280 576 Q1600 566 1920 582 L1920 720 L-640 720 Z" fill="url(#field)"/>
   <g stroke="#0f1838" stroke-width="2" opacity="0.8">
-    <path d="M0 612 Q320 600 640 606 Q960 614 1280 602" fill="none"/>
-    <path d="M0 626 Q320 614 640 620 Q960 628 1280 616" fill="none"/>
+    <path d="M-640 604 Q-320 620 0 612 Q320 600 640 606 Q960 614 1280 602 Q1600 594 1920 608" fill="none"/>
+    <path d="M-640 618 Q-320 634 0 626 Q320 614 640 620 Q960 628 1280 616 Q1600 608 1920 622" fill="none"/>
   </g>
   <g fill="#0f1838">
-    <rect x="20" y="600" width="5" height="40"/><rect x="120" y="596" width="5" height="40"/><rect x="220" y="594" width="5" height="40"/>
+    <rect x="-580" y="596" width="5" height="40"/><rect x="-480" y="600" width="5" height="40"/><rect x="-380" y="602" width="5" height="40"/><rect x="-280" y="604" width="5" height="40"/><rect x="-180" y="604" width="5" height="40"/><rect x="-80" y="602" width="5" height="40"/><rect x="1320" y="592" width="5" height="40"/><rect x="1420" y="591" width="5" height="40"/><rect x="1520" y="591" width="5" height="40"/><rect x="1620" y="592" width="5" height="40"/><rect x="1720" y="593" width="5" height="40"/><rect x="1820" y="595" width="5" height="40"/><rect x="20" y="600" width="5" height="40"/><rect x="120" y="596" width="5" height="40"/><rect x="220" y="594" width="5" height="40"/>
     <rect x="320" y="594" width="5" height="40"/><rect x="420" y="596" width="5" height="40"/><rect x="820" y="602" width="5" height="40"/>
     <rect x="920" y="602" width="5" height="40"/><rect x="1020" y="598" width="5" height="40"/><rect x="1120" y="596" width="5" height="40"/>
     <rect x="1220" y="596" width="5" height="40"/>

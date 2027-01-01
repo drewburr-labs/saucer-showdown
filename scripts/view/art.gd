@@ -20,6 +20,11 @@ const LIGHT := "#ff80ff"
 const NEUTRAL := Color("c9d6ff") # a Probe Station nobody has claimed
 const NO_TEAM := 2 # pass as `team` to colour a sprite NEUTRAL
 
+const WIDEST := 2560.0 # how far across backdrop.svg reaches: a 32:9 screen
+
+## How much scenery shows past each end of the arena, on a screen wider than 16:9.
+static var side := 0.0
+
 const DISC_SIZE := 128
 const DISC_FILL := 0.96 # how much of the texture's half-width the circle reaches
 const FEATHER := 1.25 # width of the soft edge draw_circle adds (Godot's FEATHER_SIZE)

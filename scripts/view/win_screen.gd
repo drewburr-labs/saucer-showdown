@@ -22,11 +22,12 @@ const POP_NAMES := ["", "MILITARY VICTORY", "ECONOMIC VICTORY", "BULL VICTORY"]
 ## `hold` is how long the pop-up stays before the board takes over.
 static func draw(hud, game, sim: Sim, t: float, hold: float) -> void:
 	var slide := _ease(clampf((t - hold) / SLIDE, 0.0, 1.0))
-	hud.draw_rect(Rect2(0, 0, Cfg.W, Cfg.H), Color(0.0, 0.0, 0.05, lerpf(0.3, 0.5, slide)))
+	var wide := Cfg.W + 2.0 * Art.side
+	hud.draw_rect(Rect2(-Art.side, 0, wide, Cfg.H), Color(0.0, 0.0, 0.05, lerpf(0.3, 0.5, slide)))
 	if slide < 1.0:
-		_draw_popup(hud, sim, t, -slide * Cfg.W)
+		_draw_popup(hud, sim, t, -slide * wide)
 	if slide > 0.0:
-		_draw_board(hud, game, sim, t - hold - SLIDE, (1.0 - slide) * Cfg.W)
+		_draw_board(hud, game, sim, t - hold - SLIDE, (1.0 - slide) * wide)
 
 
 static func _ease(k: float) -> float:
@@ -48,11 +49,13 @@ static func _draw_popup(hud, sim: Sim, t: float, ox: float) -> void:
 	var h := 150.0 * clampf(t / 0.2, 0.0, 1.0)
 	var mid := 340.0
 	var top := mid - h * 0.5
-	hud.draw_rect(Rect2(ox, top, Cfg.W, h), Color(0.03, 0.02, 0.1, 0.94))
+	var x0 := ox - Art.side
+	var x1 := ox + Cfg.W + Art.side
+	hud.draw_rect(Rect2(x0, top, x1 - x0, h), Color(0.03, 0.02, 0.1, 0.94))
 	for i in 3:
 		var a := 0.9 - i * 0.3
-		hud.draw_line(Vector2(ox, top - i * 3), Vector2(ox + Cfg.W, top - i * 3), Color(c, a), 2.0)
-		hud.draw_line(Vector2(ox, top + h + i * 3), Vector2(ox + Cfg.W, top + h + i * 3), Color(c, a), 2.0)
+		hud.draw_line(Vector2(x0, top - i * 3), Vector2(x1, top - i * 3), Color(c, a), 2.0)
+		hud.draw_line(Vector2(x0, top + h + i * 3), Vector2(x1, top + h + i * 3), Color(c, a), 2.0)
 	if t < 0.05:
 		return
 	var size := int(maxf(8.0, 76.0 * grow))

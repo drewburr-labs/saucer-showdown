@@ -166,7 +166,8 @@ func _ready() -> void:
 	add_child(_keyboard)
 
 	_fps = UI.label("", 14, Color(1, 1, 1, 0.75))
-	_fps.position = Vector2(Cfg.W - 90, 4)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_fps.position = Vector2(get_viewport().get_visible_rect().size.x - 90, 4)
 	_fps.size = Vector2(84, 20)
 	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_fps.add_theme_constant_override("outline_size", 4)
@@ -450,7 +451,7 @@ func _refresh() -> void:
 		_toast_text.text = game.notice
 		_toast.modulate.a = minf(1.0, game.notice_t)
 		_toast.reset_size()
-		_toast.position.x = (Cfg.W - _toast.size.x) * 0.5
+		_toast.position.x = (get_viewport().get_visible_rect().size.x - _toast.size.x) * 0.5
 
 
 # --- Pages ---------------------------------------------------------------

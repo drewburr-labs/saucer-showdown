@@ -36,6 +36,7 @@ const LocalInput = preload("res://scripts/input/local_input.gd")
 const NetPeer = preload("res://scripts/net/net_peer.gd")
 const RelayLink = preload("res://scripts/net/relay_link.gd")
 const RP = preload("res://relay/relay_protocol.gd")
+const Art = preload("res://scripts/view/art.gd")
 const ArenaView = preload("res://scripts/view/arena_view.gd")
 const Sound = preload("res://scripts/audio/sound.gd")
 const Hud = preload("res://scripts/view/hud.gd")
@@ -118,6 +119,7 @@ var _win_ticks := 0
 var _next_sent := false
 var _input = LocalInput.new() # untyped so tests can script it
 var _view: ArenaView
+var _fitted := Vector2i.ZERO # the window size _fit_window() last saw
 var _sound: Sound
 var _hud: Hud
 var _menu: Menus
@@ -148,12 +150,33 @@ var _started := false
 var _drift := 0 # ticks to gain (+) or lose (-) to keep our inputs arriving on time
 
 
+## Widen the picture to the window's shape, up to Art.WIDEST. The arena stays
+## Cfg.W across, in the middle, so a wide screen shows more scenery and never
+## more of the game. Checked every frame: Godot's size_changed says nothing when
+## a window only gets wider, as the picture inside it is still the same size.
+func _fit_window() -> void:
+	var win := get_window()
+	if win.size == _fitted or win.size.y <= 0:
+		return
+	_fitted = win.size
+	var w := roundi(clampf(Cfg.H * win.size.x / win.size.y, Cfg.W, Art.WIDEST))
+	win.content_scale_size = Vector2i(w, int(Cfg.H))
+	Art.side = (w - Cfg.W) * 0.5
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2(Art.side, 0.0))
+	_view.refit()
+
+
+func _process(_delta: float) -> void:
+	_fit_window()
+
+
 func _ready() -> void:
 	randomize()
 	bot_skill = Settings.value("bot_skill")
 	maps_to_win = _saved_maps_to_win()
 	_view = ArenaView.new()
 	add_child(_view)
+	_fit_window()
 	_sound = Sound.new()
 	add_child(_sound)
 	_hud = Hud.new()
