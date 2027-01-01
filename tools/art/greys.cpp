@@ -97,8 +97,11 @@ static void look(int i){// 0 small and slight, 1 heavy, 2 tall and stooped
 struct Q{V pel=V(-.022f,.597f,0);F lean=0,tw=4,pr=3.5f,cr=-3,hy=6,hp=-2,hr=3,mouth=.027f,reach=1;V ft[2]={V(-.115f,.105f,0),V(.15f,.105f,.055f)},wr[2]={V(-.315f,.60f,.05f),V(.315f,.60f,.05f)},ep[2]={V(-.7f,-.2f,-1),V(.7f,-.2f,-1)},hd[2]={V(-.05f,-1,.12f),V(.05f,-1,.12f)},hz[2]={V(-1,0,.35f),V(1,0,.35f)};F fp[2]={0,0},fy[2]={-14,26},cu[2]={.42f,.34f},sp[2]={.19f,.19f};};
 static Q blend(const Q&a,const Q&b,F t){Q r=a;const F*x=(const F*)&a,*y=(const F*)&b;F*z=(F*)&r;for(size_t i=0;i<sizeof(Q)/sizeof(F);i++)z[i]=x[i]+(y[i]-x[i])*t;return r;}
 static Q idle(F ph){Q q;F s=.5f-.5f*cosf(ph);q.pel.y-=.012f*s;q.hp+=1.5f*s;q.cr+=.6f*s;for(int i=0;i<2;i++)q.wr[i].y-=.010f*s;return q;}
+// An arm swung forward from hanging by `up` degrees at the shoulder, and bent `bend` more at the elbow.
+static void swing(Q&q,int i,F up,F bend,F out,F curl,F spread){F k=i?1:-1,a=up*.01745f,b=(up+bend)*.01745f;V e(k*out*.6f,-.22f*cosf(a),.22f*sinf(a)),f(k*out*.4f,-.22f*cosf(b),.22f*sinf(b)),w=e+f;
+ q.wr[i]=V(k*.150f,.975f,0)+w;q.ep[i]=e-w*.5f;q.hd[i]=f;q.hz[i]=V(k,0,0);q.cu[i]=curl;q.sp[i]=spread;}
 static Q run(F ph){Q q;q.pel=V(0,.575f+.02f*fabsf(cosf(ph)),0);q.lean=13;q.tw=sinf(ph)*12;q.pr=q.cr=q.hy=q.hr=0;q.hp=-9;q.reach=0;for(int i=0;i<2;i++){F k=i?1:-1,a=ph+(i?3.14159f:0),sw=sinf(a),up=max(cosf(a),0.f);
-  q.ft[i]=V(k*.075f,.105f+.17f*up+.05f*max(-sw,0.f),.25f*sw-.04f);q.fp[i]=sw<0?38*-sw+18*up:-14*sw;q.fy[i]=k*3;F as=-sw,t=ss(-.35f,.35f,as);q.wr[i]=V(k*(.235f-.05f*max(as,0.f)),.76f+.10f*max(as,0.f),.03f+.235f*as);q.ep[i]=V(k*.45f,-.4f,-1);q.hd[i]=mix(V(0,-.8f,.35f),V(-k*.25f,.35f,1),t);q.hz[i]=V(k,0,0);q.cu[i]=1.35f;q.sp[i]=.06f;}return q;}
+  q.ft[i]=V(k*.075f,.105f+.17f*up+.05f*max(-sw,0.f),.25f*sw-.04f);q.fp[i]=sw<0?38*-sw+18*up:-14*sw;q.fy[i]=k*3;swing(q,i,-4-48*sw,30-14*sw,.07f,.55f,.14f);}return q;}
 static void arms_up(Q&q,F dy,F x,F curl){for(int i=0;i<2;i++){F k=i?1:-1;q.wr[i]=V(k*x,1.15f+dy,.05f);q.ep[i]=V(k*.6f,-.8f,-.2f);q.hd[i]=V(k*.3f,1,.05f);q.hz[i]=V(0,.1f,-1);q.cu[i]=curl;q.sp[i]=.3f;}}
 static Q rise(){Q q;q.pel=V(0,.72f,0);q.lean=4;q.tw=q.pr=q.cr=q.hy=q.hr=0;q.hp=-10;q.ft[0]=V(-.12f,.20f,-.17f);q.fp[0]=40;q.ft[1]=V(.12f,.36f,.13f);q.fp[1]=12;q.fy[1]=14;arms_up(q,-.02f,.435f,.12f);q.wr[1].y+=.06f;return q;}
 static Q fall(){Q q=rise();q.lean=-3;q.hp=6;q.ft[0]=V(-.14f,.22f,-.05f);q.fp[0]=24;q.ft[1]=V(.14f,.26f,.09f);q.fp[1]=6;arms_up(q,.06f,.46f,.05f);q.mouth=-.012f;return q;}
