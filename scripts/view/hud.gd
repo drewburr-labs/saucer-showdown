@@ -179,8 +179,8 @@ func _draw_route(sim: Sim) -> void:
 	var x0 := 500.0
 	var x1 := 780.0
 	var y := 52.0
-	var a: float = sim.map.crop_x[0]
-	var b: float = sim.map.crop_x[1]
+	var a: float = sim.map.pen_x[0]
+	var b: float = sim.map.pen_x[1]
 	draw_line(Vector2(x0, y), Vector2(x1, y), INK, 7.0, true)
 	draw_line(Vector2(x0, y), Vector2(x1, y), Color("3b3f5c"), 3.0, true)
 	var k := clampf((sim.bull.pos.x - a) / (b - a), 0.0, 1.0)
@@ -190,11 +190,13 @@ func _draw_route(sim: Sim) -> void:
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
 		var e := Vector2(x0 if team == 0 else x1, y)
-		draw_set_transform(e, 0.0, Vector2(1.0, 0.45))
-		draw_circle(Vector2.ZERO, 12.0, INK, true, -1.0, true)
-		draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 24, c, 3.0, true)
-		draw_circle(Vector2.ZERO, 3.5, c, true, -1.0, true)
-		draw_set_transform(Vector2.ZERO)
+		# A bit of fence, for its bull pen.
+		for ink: bool in [true, false]:
+			var grow := 1.5 if ink else 0.0
+			for dy: float in [-3.5, 2.0]:
+				draw_rect(Rect2(e.x - 11.0, e.y + dy, 22.0, 2.5).grow(grow), INK if ink else c.darkened(0.15))
+			for dx: float in [-9.0, 0.0, 9.0]:
+				draw_rect(Rect2(e.x + dx - 1.5, e.y - 7.0, 3.0, 14.0).grow(grow), INK if ink else c)
 	var pulse := 0.6 + 0.4 * sin(_t * 8.0)
 	# Glows in the colour of the team it's walking home to, and red as its temper rises.
 	var bl: E.Bull = sim.bull

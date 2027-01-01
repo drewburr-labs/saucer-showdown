@@ -53,7 +53,7 @@ var stations: Array[Vector2] = []
 var wormholes: Array[Vector2] = []
 var silo_zone: Array[Rect2] = []
 var silo_point: Array[Vector2] = []
-var crop_x: Array[float] = []
+var pen_x: Array[float] = [] # where the bull wins, just inside each pen's gate
 var overlord_spawn: Array[Vector2] = []
 var pasture := Vector2(500, 780) # x range, on the ground
 var bull_start := Vector2.ZERO
@@ -89,7 +89,7 @@ func _build_farm() -> void:
 	wormholes = [Vector2(440, T1 - 24), Vector2(Cfg.W - 440, T1 - 24)]
 	silo_zone = [Rect2(0, T2 - 100, 70, 100), Rect2(Cfg.W - 70, T2 - 100, 70, 100)]
 	silo_point = [Vector2(40, T2 - Cfg.GREY_HALF.y), Vector2(Cfg.W - 40, T2 - Cfg.GREY_HALF.y)]
-	crop_x = [150.0, Cfg.W - 150.0]
+	pen_x = [150.0, Cfg.W - 150.0]
 	overlord_spawn = [Vector2(150, 190), Vector2(Cfg.W - 150, 190)]
 	bull_start = Vector2(Cfg.W / 2.0, Cfg.GROUND_Y - Cfg.BULL_HALF.y)
 	barn = Rect2(520, T2, 240, Cfg.GROUND_Y - T2)

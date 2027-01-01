@@ -96,7 +96,7 @@ func spawn_point(u: E.Unit) -> Vector2:
 	return map.grey_spawn(u.team, u.slot)
 
 
-## Which way `team`'s crop circle lies along the ground.
+## Which way `team`'s bull pen lies along the ground.
 func home_dir(team: int) -> float:
 	return -1.0 if team == 0 else 1.0
 
@@ -540,11 +540,11 @@ func _step_bull(dt: float) -> void:
 			if b.mode_t <= 0.0:
 				b.mode = E.Bull.CALM
 	# Whichever pen it ends up in, that team has it.
-	if b.pos.x <= map.crop_x[0]:
-		b.pos.x = map.crop_x[0]
+	if b.pos.x <= map.pen_x[0]:
+		b.pos.x = map.pen_x[0]
 		_win(0, Win.BULL)
-	elif b.pos.x >= map.crop_x[1]:
-		b.pos.x = map.crop_x[1]
+	elif b.pos.x >= map.pen_x[1]:
+		b.pos.x = map.pen_x[1]
 		_win(1, Win.BULL)
 
 

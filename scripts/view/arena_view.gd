@@ -12,7 +12,12 @@ const GOLD := Color("ffd84a")
 const CYAN := Color("59d7ff")
 const INK := Color("140f26")
 const FX_LIFE := 1.1
-const CROP_SQUASH := 0.32 # how flat the crop circles lie
+const PEN_MID := -18.0 # the middle of a pen's sprites, from where the bull wins toward the middle of the map
+const GATE_MID := 69.0 # and of its gate's
+const GATE_POST := Vector2(66.0, 34.0) # the post the gate shuts against, from there too
+const GATE_FRAMES := 16
+const GATE_TIME := 0.45 # seconds it takes to swing shut
+const GATE_BOUNCE := 0.16
 const FUEL_RED := Color("ff4433")
 const FUEL_GREEN := Color("5dff6e")
 const FUEL_SIZE := Vector2(32.0, 5.0)
@@ -57,6 +62,7 @@ var _charging: Array[float] = [] # each station's recharge time left, last frame
 var _probing: Dictionary = {} # cow id -> seconds since it was probed
 var _pulled: Dictionary = {} # and how far the pad then pulled it, which the view eases
 var _shake := 0.0
+var _gate_t := [0.0, 0.0] # seconds since each pen's gate began to shut, or 0 while it's open
 var _shoot_t := 4.0
 var _shooting: Dictionary = {}
 var _font: Font
@@ -140,6 +146,7 @@ func _process(delta: float) -> void:
 		f["t"] += delta
 	_fx = _fx.filter(func(f: Dictionary) -> bool: return f["t"] < FX_LIFE)
 	_step_particles(delta)
+	_step_gates(delta)
 	if sim != null:
 		_spawn_ambient(delta)
 		_track_bolts()
@@ -267,6 +274,8 @@ func _draw() -> void:
 			_draw_grey(u)
 			if u.carrying != null:
 				_draw_cow(u.carrying)
+	for team in 2: # its top rail is level with the ground, so it never hides anyone
+		draw_pen(self, Vector2(sim.map.pen_x[team], Cfg.GROUND_Y), team, true, gate_shut(_gate_t[team]))
 	_draw_particles(false)
 	for b: E.Bolt in sim.bolts:
 		var dir := b.vel.normalized()
@@ -308,12 +317,11 @@ func _draw_glow() -> void:
 			var gx := 32.0 if team == 0 else Cfg.W - 32.0
 			var top := 630.0 - 296.0 * fill
 			_light_rect(g, Rect2(gx - 26, top, 52, 630 - top), Color(c, 0.18))
-	# Crop circles
+	# Bull pens
 	for team in 2:
 		var c: Color = Cfg.TEAM_COLORS[team]
-		var p := Vector2(m.crop_x[team], Cfg.GROUND_Y + 20.0)
-		_light(g, p, 70.0, Color(c, 0.25 + 0.08 * sin(_t * 2.5 + team)), Vector2(1.6, 0.5))
-		_light_rect(g, Rect2(p.x - 3, 360, 6, Cfg.GROUND_Y - 360), Color(c, 0.05 + 0.03 * sin(_t * 2.0)))
+		var p := Vector2(m.pen_x[team], Cfg.GROUND_Y + 20.0)
+		_light(g, p, 80.0, Color(c, 0.13 + 0.04 * sin(_t * 2.5 + team)), Vector2(1.6, 0.5))
 	# Stations: lit while ready, dark while they recharge
 	for i in m.stations.size():
 		var p: Vector2 = m.stations[i]
@@ -506,30 +514,50 @@ func _draw_ground() -> void:
 			Art.draw(self, "ground", -1, 0, Vector2(o, Cfg.GROUND_Y))
 	Art.draw(self, "ground", -1, 0, Vector2(0, Cfg.GROUND_Y))
 	_draw_sides()
-	var m = sim.map
 	for team in 2:
-		var c: Color = Cfg.TEAM_COLORS[team]
-		var p := Vector2(m.crop_x[team], Cfg.GROUND_Y + 20.0)
-		var flat := Vector2(1.0, CROP_SQUASH)
-		_stamp(Art.oval(58.0, CROP_SQUASH), p, Color(0.05, 0.1, 0.06, 0.6))
-		_stamp(Art.ring(54.0, 4.0, CROP_SQUASH), p, c)
-		_stamp(Art.ring(36.0, 3.0, CROP_SQUASH), p, Color(c, 0.7))
-		_stamp(Art.oval(12.0, CROP_SQUASH), p, Color(c, 0.85))
-		for k in 6:
-			_stamp(Art.oval(5.0, CROP_SQUASH), p + Vector2.from_angle(TAU * k / 6.0 + _t * 0.3) * 45.0 * flat, Color(c, 0.85))
-		draw_set_transform(p, 0.0, flat)
-		for k in 6:
-			var a := TAU * k / 6.0 + _t * 0.3
-			draw_line(Vector2.from_angle(a) * 12.0, Vector2.from_angle(a) * 36.0, Color(c, 0.5), 2.0, true)
-		draw_set_transform(Vector2.ZERO)
-		# Beacon pole with a pennant
-		var base := Vector2(p.x, Cfg.GROUND_Y)
-		draw_line(base, base + Vector2(0, -44), Color("8b93b3"), 3.0, true)
-		var wave := sin(_t * 4.0 + team) * 3.0
-		var fd := 1.0 if team == 0 else -1.0
-		draw_colored_polygon(PackedVector2Array([
-			base + Vector2(0, -44), base + Vector2(fd * 22, -38 + wave), base + Vector2(0, -31)]), c)
-		_disc(base + Vector2(0, -46), 3.0, Color.WHITE)
+		draw_pen(self, Vector2(sim.map.pen_x[team], Cfg.GROUND_Y), team, false, gate_shut(_gate_t[team]))
+
+
+## Half of `team`'s bull pen: the ground and back fence, which go behind the bull, or
+## the `front` fence. `at` is where the bull wins, and `shut` how far the gate has
+## swung: open, it's part of the back, and it comes to the front as it shuts. The
+## far end never has a fence, since the pen is no wall: Greys run through it.
+## How to Play draws it too.
+static func draw_pen(ci: CanvasItem, at: Vector2, team: int, front: bool, shut := 0.0, sc := 1.0) -> void:
+	var dir := 1.0 if team == 0 else -1.0
+	var size := Vector2(sc, sc)
+	if not front:
+		Art.draw(ci, "pen_back", team, 0, at + Vector2(PEN_MID * dir * sc, 0), size)
+	if front == (shut > 0.0):
+		Art.draw(ci, "pen_gate", team, roundi(shut * (GATE_FRAMES - 1)), at + Vector2(GATE_MID * dir * sc, 0), size)
+	if front:
+		Art.draw(ci, "pen_front", team, 0, at + Vector2(PEN_MID * dir * sc, 0), size)
+
+
+## How far shut a gate is `t` seconds after it starts to swing (0 if it hasn't):
+## faster and faster until it hits the post, then a small bounce.
+static func gate_shut(t: float) -> float:
+	if t < GATE_TIME:
+		return pow(maxf(t, 0.0) / GATE_TIME, 2.0)
+	return 1.0 - 0.14 * sin(PI * minf((t - GATE_TIME) / GATE_BOUNCE, 1.0))
+
+
+## `team` has won with the bull: its pen's gate swings shut. It opens again with
+## the next round.
+func shut_gate(team: int) -> void:
+	_gate_t[team] = maxf(_gate_t[team], 0.001)
+
+
+func _step_gates(dt: float) -> void:
+	for team in 2:
+		if sim == null or sim.winner < 0:
+			_gate_t[team] = 0.0
+		elif _gate_t[team] > 0.0:
+			var was: float = _gate_t[team]
+			_gate_t[team] += dt
+			if was < GATE_TIME and _gate_t[team] >= GATE_TIME:
+				_dust(Vector2(sim.map.pen_x[team] + GATE_POST.x * (1.0 if team == 0 else -1.0), Cfg.GROUND_Y + GATE_POST.y), 10)
+				_shake = maxf(_shake, 3.0)
 
 
 ## What a deck is made of: steel for the silo ledges and under the Probe

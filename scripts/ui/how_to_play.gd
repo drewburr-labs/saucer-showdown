@@ -63,12 +63,12 @@ const ELEMENTS := [
 		"name": "Bull",
 		"where": "Stands in the middle of the ground at the start of every round.",
 		"cards": [
-			["bull_shoo", "The bull walks away from Greys on the ground near it. Stand on the far side of the bull to send it toward your crop circle."],
+			["bull_shoo", "The bull walks away from Greys on the ground near it. Stand on the far side of the bull to send it toward your pen."],
 			["bull_more", "More Greys on one side move the bull faster. Greys on the other side cancel them out, one for one. Warriors, shielded Greys and Greys carrying a cow don't count."],
 			["bull_beam", "Your Overlord can hold {beam} over the bull to stop it walking. A charging bull breaks free."],
 			["bull_temper", "Every Grey near the bull past the first raises its temper, shown by the ring over its back. So does every shot that hits it. A lone Grey lets the bull cool down."],
 			["bull_charge", "When the ring fills, the bull charges the bigger crowd, or the nearest Grey if the sides are even. It flattens every Grey it hits, from either team. Press {jump} to clear it."],
-			["bull_flag", "Whichever crop circle the bull walks into, that team wins the round."],
+			["bull_pen", "Whichever team's pen the bull walks into wins the round."],
 		],
 	},
 	{
@@ -192,7 +192,7 @@ func _goal() -> Control:
 	var c: Color = Cfg.TEAM_COLORS[Pic.US]
 	row.add_child(_card("military", "Military", "Shoot down the rival Overlord 3 times. A saucer takes 3 hits to bring down.", c))
 	row.add_child(_card("economic", "Economic", "Bank 12 cows in your silo. A probed cow counts for 2, or 3 if you stole it.", c))
-	row.add_child(_card("bull_home", "Bull", "Herd the farmer's bull all the way into your crop circle.", c))
+	row.add_child(_card("bull_home", "Bull", "Herd the farmer's bull all the way into your pen.", c))
 	box.add_child(UI.spacer(2))
 	for line: String in [
 		"A match is a single round, best of 3 or best of 5, picked before it starts. Every round is on the same farm and starts afresh: cows, stations, the bull and speed boosts all reset.",
@@ -203,7 +203,7 @@ func _goal() -> Control:
 
 
 func _map() -> Control:
-	var box := _section("Farm map", "Zeta Fleet (purple) holds the left side and Kepler Collective (green) the right. Each team's silo and crop circle are on its own side.")
+	var box := _section("Farm map", "Zeta Fleet (purple) holds the left side and Kepler Collective (green) the right. Each team's silo and bull pen are on its own side.")
 	box.add_child(Pic.make("map", Vector2(CONTENT_W, CONTENT_W * Cfg.H / Cfg.W * 0.92)))
 	return box
 

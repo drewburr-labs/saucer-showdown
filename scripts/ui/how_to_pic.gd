@@ -5,7 +5,7 @@ extends Control
 ## The "map" picture draws the farm itself from MapData, with labels.
 ##
 ## Scenes play out left to right, so "your" team is Kepler (green), whose silo,
-## crop circle are on the right; Zeta (purple) is the enemy.
+## and bull pen are on the right; Zeta (purple) is the enemy.
 
 const Cfg = preload("res://scripts/sim/config.gd")
 const Art = preload("res://scripts/view/art.gd")
@@ -22,6 +22,7 @@ const GREY_SCALE := WinScreen.GREY_SCALE
 const US := 1
 const THEM := 0
 const LOOKS := [2, 0] # which Grey each team sends
+const PEN_GROUND := 34.0 # deeper ground, for the pictures with a pen in
 
 var kind := ""
 var _t := 0.0
@@ -52,7 +53,9 @@ func _draw() -> void:
 	sb.bg_color = Color("0b0a22")
 	sb.set_corner_radius_all(10)
 	draw_style_box(sb, Rect2(Vector2.ZERO, size))
-	if kind != "map" and kind not in ["military", "economic", "damage"]:
+	if kind in ["bull_home", "bull_shoo", "bull_pen"]:
+		_ground(w, h, PEN_GROUND)
+	elif kind != "map" and kind not in ["military", "economic", "damage"]:
 		_ground(w, h)
 	if has_method("_" + kind):
 		call("_" + kind, w, h)
@@ -71,9 +74,11 @@ func _economic(w: float, h: float) -> void:
 
 
 func _bull_home(w: float, h: float) -> void:
-	var gy := h - 14.0
-	_crop_flag(Vector2(w - 44.0, gy), US, 0.75)
-	WinScreen._bull_icon(self, Vector2(w * 0.38, gy - 37.0 * 1.15), 1.15, US, _t)
+	var gy := h - PEN_GROUND
+	var pen := Vector2(w - 62.0, gy)
+	ArenaView.draw_pen(self, pen, US, false, 0.0, 0.75)
+	WinScreen._bull_icon(self, Vector2(w * 0.27, gy - 37.0 * 0.95), 0.95, US, _t)
+	ArenaView.draw_pen(self, pen, US, true, 0.0, 0.75)
 
 
 # --- Overlord ----------------------------------------------------------------------
@@ -623,19 +628,21 @@ func _heist(w: float, h: float) -> void:
 
 # --- Bull ---------------------------------------------------------------------------
 
-## A Grey walks up behind the bull, and it ambles off toward the Grey's crop circle.
+## A Grey walks up behind the bull, and it ambles off toward the Grey's pen.
 func _bull_shoo(w: float, h: float) -> void:
 	var cycle := 3.8
 	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var sc := 0.8
-	_crop_flag(Vector2(w - 26.0, gy), US, 0.5)
+	var gy := h - PEN_GROUND
+	var sc := 0.7
+	var pen := Vector2(w - 52.0, gy)
+	ArenaView.draw_pen(self, pen, US, false, 0.0, sc)
 	var arrive := 0.7
 	var go := maxf(0.0, k - arrive - 0.2)
 	var bx := w * 0.42 + go * 20.0
 	var gx := lerpf(-12.0, w * 0.42 - 50.0, minf(k / arrive, 1.0)) + go * 20.0
 	_bull(Vector2(bx, gy - Cfg.BULL_HALF.y * sc), sc, 1.0, go * 9.0)
 	_grey(Vector2(gx, gy), sc, US, _t * 11.0 if k < arrive else go * 5.0)
+	ArenaView.draw_pen(self, pen, US, true, 0.0, sc)
 	if go > 0.0:
 		_chevrons(Vector2(bx + 44.0, gy - 52.0), 1.0, 2, Cfg.TEAM_COLORS[US].lightened(0.2))
 
@@ -811,27 +818,23 @@ func _charge_jump(w: float, h: float) -> void:
 		_word(Vector2(gx + 14.0, 26.0), "jump", 18, GOLD)
 
 
-## A Grey shoos the bull into the crop circle by its flag.
-func _bull_flag(w: float, h: float) -> void:
-	var cycle := 3.8
-	var k := fmod(_t, cycle)
-	var gy := h - 14.0
-	var circle := Vector2(w * 0.74, gy)
-	_crop_flag(circle, US, 0.8, true, false)
+## A Grey shoos the bull into the pen, and the gate shuts behind it.
+func _bull_pen(w: float, h: float) -> void:
+	var k := fmod(_t, 4.2)
+	var gy := h - PEN_GROUND
 	var sc := 0.75
-	var f := _smooth(k / 2.2)
-	var x := lerpf(w * 0.24, circle.x, f)
-	var moving := k < 2.2
+	var pen := Vector2(w * 0.72, gy)
+	var arrive := 1.8
+	var x := lerpf(w * 0.3, pen.x, minf(k / arrive, 1.0))
+	var moving := k < arrive
+	var shut := ArenaView.gate_shut(k - arrive)
+	ArenaView.draw_pen(self, pen, US, false, shut, sc)
 	_bull(Vector2(x, gy - Cfg.BULL_HALF.y * sc), sc, 1.0, k * 9.0 if moving else 0.0)
-	_grey(Vector2(x - 48.0, gy), sc, US, _t * 6.0 if moving else 0.0)
-	_crop_flag(circle, US, 0.8, false, true) # the flag in front, so the bull never hides it
-	if k > 2.2:
-		var p := clampf((k - 2.2) / 0.3, 0.0, 1.0)
-		_word(Vector2(w * 0.5 - 30.0, 34.0), "WIN!", int(14 + 14 * p), GOLD)
-		for i in 6:
-			var ang := TAU * i / 6.0 + k
-			var d := 20.0 + 30.0 * fmod(k - 2.2, 0.8) / 0.8
-			draw_circle(circle + Vector2(0, -30) + Vector2.from_angle(ang) * d, 2.5, Color(GOLD, 0.8), true, -1.0, true)
+	_grey(Vector2(x - 62.0, gy), sc, US, _t * 6.0 if moving else 0.0)
+	ArenaView.draw_pen(self, pen, US, true, shut, sc)
+	var won := k - arrive - ArenaView.GATE_TIME
+	if won > 0.0:
+		_word(Vector2(w * 0.5 - 30.0, 34.0), "WIN!", int(14 + 14 * clampf(won / 0.3, 0.0, 1.0)), GOLD)
 
 
 ## The bull as the arena draws it, centred on `o` and facing `face`: `walk` is its
@@ -1041,7 +1044,8 @@ func _map(w: float, h: float) -> void:
 		draw_rect(r, c.darkened(0.5))
 		draw_rect(Rect2(r.position.x + (r.size.x - 6.0 if team == 0 else 0.0), r.position.y, 6.0, r.size.y), c.darkened(0.2))
 		draw_arc(Vector2(r.get_center().x, r.position.y), r.size.x * 0.5, PI, TAU, 16, c, 3.0, true)
-		_crop_flag(at.call(Vector2(m.crop_x[team], Cfg.GROUND_Y)), team, s * 1.3)
+		for front: bool in [false, true]:
+			ArenaView.draw_pen(self, at.call(Vector2(m.pen_x[team], Cfg.GROUND_Y)), team, front, 0.0, s)
 	for i in m.stations.size():
 		_station_at(at.call(m.stations[i]), -1, s * 1.1)
 	for p: Vector2 in m.wormholes:
@@ -1066,8 +1070,8 @@ func _map(w: float, h: float) -> void:
 	lbl.call(Vector2(m.wormholes[0].x, m.wormholes[0].y - 34.0), "Wormhole")
 	lbl.call(Vector2(m.wormholes[1].x, m.wormholes[1].y - 34.0), "Wormhole")
 	lbl.call(Vector2(640, Cfg.GROUND_Y + 34.0), "Bull · pasture with cows")
-	lbl.call(Vector2(m.crop_x[0], Cfg.GROUND_Y + 34.0), "Zeta crop circle")
-	lbl.call(Vector2(m.crop_x[1], Cfg.GROUND_Y + 34.0), "Kepler crop circle")
+	lbl.call(Vector2(m.pen_x[0], Cfg.GROUND_Y + 34.0), "Zeta pen")
+	lbl.call(Vector2(m.pen_x[1], Cfg.GROUND_Y + 34.0), "Kepler pen")
 	lbl.call(Vector2(14, 246), "Zeta silo", false)
 	var kw := Art.title_font().get_string_size("Kepler silo", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	lbl.call(Vector2(Cfg.W - 14 - kw / s, 246), "Kepler silo", false)
@@ -1084,9 +1088,9 @@ static func _smooth(k: float) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
 
-func _ground(w: float, h: float) -> void:
-	draw_rect(Rect2(0, h - 14.0, w, 14.0), Color("2a2140"))
-	draw_line(Vector2(0, h - 14.0), Vector2(w, h - 14.0), Color("4f7a3a"), 3.0)
+func _ground(w: float, h: float, deep := 14.0) -> void:
+	draw_rect(Rect2(0, h - deep, w, deep), Color("2a2140"))
+	draw_line(Vector2(0, h - deep), Vector2(w, h - deep), Color("4f7a3a"), 3.0)
 
 
 func _plank(x0: float, x1: float, y: float) -> void:
@@ -1240,31 +1244,3 @@ func _wormhole(p: Vector2, sc := 1.0) -> void:
 	WinScreen._tex(self, "swirl", -1, p, Vector2(32, 32), 0.5 * sc, -_t * 1.5 + 1.0, Color(Color("b48cff"), 0.8))
 	draw_circle(p, 4.0 * sc, Color.WHITE, true, -1.0, true)
 	draw_arc(p, r + 1.0 * sc, 0.0, TAU, 40, Color(CYAN, 0.8), 2.5 * sc, true)
-
-
-## A team's crop circle with its beacon pole and pennant, as the arena draws
-## them, centred on `base` on the ground.
-func _crop_flag(base: Vector2, team: int, sc: float, circle := true, flag := true) -> void:
-	var c: Color = Cfg.TEAM_COLORS[team]
-	if circle:
-		_crop_circle(base + Vector2(0, 4.0 * sc), c, sc)
-	if not flag:
-		return
-	var wave := sin(_t * 4.0 + team) * 3.0 * sc
-	var fd := (1.0 if team == 0 else -1.0) * sc
-	draw_line(base, base + Vector2(0, -44) * sc, Color("8b93b3"), 3.0 * sc, true)
-	draw_colored_polygon(PackedVector2Array([
-		base + Vector2(0, -44) * sc, base + Vector2(fd * 22, -38 * sc + wave), base + Vector2(0, -31) * sc]), c)
-	draw_circle(base + Vector2(0, -46) * sc, 3.0 * sc, Color.WHITE, true, -1.0, true)
-
-
-func _crop_circle(p: Vector2, c: Color, sc: float) -> void:
-	draw_set_transform(p, 0.0, Vector2(sc, 0.32 * sc))
-	draw_circle(Vector2.ZERO, 58.0, Color(0.05, 0.1, 0.06, 0.6), true, -1.0, true)
-	draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, c, 4.0, true)
-	draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color(c, 0.7), 3.0, true)
-	draw_circle(Vector2.ZERO, 12.0, Color(c, 0.85), true, -1.0, true)
-	for k in 6:
-		var a := TAU * k / 6.0 + _t * 0.3
-		draw_circle(Vector2.from_angle(a) * 45.0, 5.0, Color(c, 0.85), true, -1.0, true)
-	draw_set_transform(Vector2.ZERO)

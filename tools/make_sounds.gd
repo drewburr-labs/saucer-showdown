@@ -20,7 +20,7 @@ enum F { LP, BP, HP }
 const SOUNDS := [
 	"shot_saucer", "shot_ray", "hit", "shield_up", "shield_block", "boom_big", "boom_small", "jump", "land",
 	"moo1", "moo2", "pickup", "beam_loop", "deposit",
-	"bull_snort", "bull_charge",
+	"bull_snort", "bull_charge", "gate",
 	"heist", "upgrade", "powerup", "speed", "probe", "claim", "respawn_saucer", "respawn_grey",
 	"ui_move", "ui_click", "go", "win_map", "win_match", "music_menu", "music_battle",
 	"music_hoedown", "music_showdown", "music_tractor",
@@ -175,6 +175,31 @@ func _bull_charge() -> void:
 	var n := _tone(_buf(0.6), 0.0, 0.5, 1.0, 1.0, W.NOISE, 0.5, 0.02, 0.16)
 	b = _mix(b, _filt(n, F.LP, 900.0, 300.0, 0.8, 0.4), 0.7)
 	_wav("bull_charge", _clip(b, 1.4))
+
+
+## A bull pen's gate: dry hinges creak as it swings, then it bangs against the post,
+## bounces and settles. The bang is at arena_view.gd's GATE_TIME, the bounce GATE_BOUNCE later.
+func _gate() -> void:
+	# The creak: a stick-slip ratchet that quickens with the gate, through a wooden box.
+	var c := _buf(1.0)
+	var t := 0.02
+	while t < 0.43:
+		var k := t / 0.45
+		c = _tone(c, t, 0.02, 620.0 + 260.0 * k, 540.0 + 200.0 * k, W.SAW, 0.25 + 0.25 * k, 0.001, 0.006)
+		t += (0.021 - 0.012 * k) * _rng.randf_range(0.85, 1.15)
+	c = _mix(_filt(c.duplicate(), F.BP, 780.0, 1150.0, 3.0, 0.45), _filt(c, F.BP, 340.0, -1.0, 2.0), 0.6)
+	var b := _mix(_buf(1.0), c, 0.55)
+	# The bangs: a low knock, the planks' own ring, and the latch's click.
+	for hit: Array in [[0.45, 1.0], [0.61, 0.4]]:
+		var at: float = hit[0]
+		var v: float = hit[1]
+		b = _tone(b, at, 0.3, 150.0, 82.0, W.SINE, 1.1 * v, 0.001, 0.06, {"curve": 0.5})
+		b = _tone(b, at, 0.2, 318.0, 300.0, W.TRI, 0.5 * v, 0.001, 0.035)
+		b = _tone(b, at, 0.1, 745.0, 730.0, W.SINE, 0.25 * v, 0.001, 0.018)
+		var n := _tone(_buf(1.0), at, 0.06, 1.0, 1.0, W.NOISE, 0.7 * v, 0.001, 0.012)
+		b = _mix(b, _filt(n, F.BP, 1500.0, -1.0, 0.8))
+	b = _tone(b, 0.625, 0.08, 2150.0, 2100.0, W.SINE, 0.12, 0.001, 0.02)
+	_wav("gate", _clip(b, 1.3))
 
 
 func _pickup() -> void:

@@ -1203,7 +1203,7 @@ func _test_personas() -> void:
 	for i in Bot.GREYS.size():
 		sim.bull.pos = sim.map.bull_start
 		var calm := _choices(grey, i, "bull")
-		sim.bull.pos.x += 200.0 # towards the other team's crop circle
+		sim.bull.pos.x += 200.0 # towards the other team's pen
 		_check(_choices(grey, i, "bull") > calm * 1.3, "a %s should help push the bull back" % Bot.GREYS[i]["name"])
 
 

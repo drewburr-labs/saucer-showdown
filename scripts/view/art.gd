@@ -41,6 +41,9 @@ const SHEETS := {
 	"barn": [Vector2(284, 194), Vector2(2, 2), 1, false],
 	"silo": [Vector2(88, 406), Vector2(4, 4), 1, true],
 	"station": [Vector2(56, 18), Vector2(28, -12), 1, false],
+	"pen_back": [Vector2(192, 94), Vector2(96, 50), 1, true], # each at PEN_MID or GATE_MID from pen_x; see draw_pen()
+	"pen_front": [Vector2(192, 94), Vector2(96, 50), 1, true],
+	"pen_gate": [Vector2(90, 94), Vector2(45, 50), 4, true], # swinging from open to shut
 	"ground": [Vector2(1312, 74), Vector2(16, 14), 1, false],
 	"board": [Vector2(34, 20), Vector2(17, 4), 4, false],
 	"steel": [Vector2(34, 20), Vector2(17, 4), 4, false],

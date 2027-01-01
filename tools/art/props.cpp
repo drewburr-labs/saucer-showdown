@@ -1,4 +1,4 @@
-// The barn, silos, platforms, Probe Station and ground.
+// The barn, silos, platforms, Probe Station, bull pens and ground.
 #include "engine.h"
 // Kept dark and low in contrast, the doors most of all: units fight right in front of it.
 // boards, shingles and trim, all with real thickness so the light catches their edges
@@ -97,6 +97,52 @@ static auto ground(){Stage S;S.tilt=V(-10,0,0);S.wx=-16;S.wy=14;S.W=1312;S.H=74;
   {F k=floorf(p.x/5);for(int e=-1;e<=1;e++){F kk=k+e;F h=2.2f+6.5f*powf(rnd(kk,1),2.4f);F x=(kk+.2f+.6f*rnd(kk,2))*5,z=9-7*rnd(kk,4),le=(rnd(kk,3)-.5f)*4;U(cap(p,V(x,-1,z),V(x+le,h,z),1.25f,.25f)*.85f,BLADE);}}
   return r;};
  auto tint=[](V p,V n,int m,V c){if(m==DIRT||m==STONE)c=c*(1-.55f*ss(-18,-62,p.y));if(m==DIRT&&noise(p*.35f)>.68f)c=c*1.16f;if(m==TURF&&noise(V(p.x*.12f,p.y*.3f,1))>.6f)c=c*.88f;return c;};return scene(S,map,tint);}
+// A team's bull pen: its ground slants down the picture (lay() does that), so there's
+// room inside for the bull to stand, and the fences still face the light. x is from where the bull wins, toward the middle of the map
+// (so team 1's is the mirror of team 0's), and z from the ground line toward the viewer.
+// The back is drawn behind the bull and the front over it, with the gate going from one
+// to the other as it swings shut. The far end has no fence: Greys run through there from
+// where they spawn, so nothing may look like a wall. arena_view.gd's draw_pen() puts them
+// together.
+enum{PWOOD,PRAIL,PAINT,MUD,STRAW,PNAIL};
+static const F PEN_BACK=-8,PEN_FRONT=58,HINGE=34,LATCH=66,FAR=-38,GATE_SHUT=64;// the far end's posts are the gate's mirrored about FAR/2
+static Stage pen(int team,F cx){Stage S;S.tilt=V(0,0,0);S.wx=(team?-cx:cx)-96;S.wy=50;S.W=192;S.H=94;S.ao=1.8f;S.jump=1.8f;S.zr=90;S.step=.62f;S.ink=1.2f;V T=team?hexc(0x5fd35f):hexc(0xa66bff);
+ S.mats={{hexc(0xa5825e),hexc(0x7c5d47),hexc(0x443338),0},{hexc(0x97755a),hexc(0x6f5343),hexc(0x3d2e36),0},{mix(T,V(1),.35f),T,T*.5f,0},{hexc(0x5a4438),hexc(0x493730),hexc(0x2b2129),0},{hexc(0xd9b866),hexc(0xb08f4c),hexc(0x6a5434),NOINK},{hexc(0x8b86a4),hexc(0x4a4660),hexc(0x2a2638),NOINK}};return S;}
+DRAWN_BEGIN
+static inline V lay(V p,int team){return V(team?-p.x:p.x,(p.y+.6f*p.z)*1.25f,p.z);}
+static inline F post(V p,F x,F z,F h,F w,F k){V q=p-V(x,h*.5f-2,z);q=rotz(q,(rnd(k,3)-.5f)*3);return smax(box(q,V(w,h*.5f+2,w),1.0f),(q.y-h*.5f)*.8f+fabsf(q.x)*.35f-.6f,.8f);}
+static inline F postcap(V p,F x,F z,F h,F w){return box(p-V(x,h-1.5f,z),V(w+1.1f,3.2f,w+1.1f),1.1f);}
+// a rail from a to b, a little bowed and rough
+static inline F rail(V p,V a,V b,F hh,F k){V d=b-a;F L=len(d);d=d*(1/L);V q=p-(a+b)*.5f;F al=dot(q,d);V side=nrm(cross(d,V(0,1,0)));V up=cross(side,d);F y=dot(q,up)+.5f*sinf(al*.045f+k*2)+.25f*sinf(al*.31f+k*5);return box(V(al,y,dot(q,side)),V(L*.5f,hh,1.5f),.9f)*.85f;}
+DRAWN_END
+static auto pen_wood(int seed){return [=](V p,V,int m,V c){if(m==PWOOD||m==PRAIL){F g=m==PWOOD?noise(V(p.x*1.1f,p.y*.14f,p.z*1.1f+seed)):noise(V((p.x+p.z)*.10f,p.y*1.1f,seed));if(g>.66f)c=c*.82f;if(m==PWOOD)c=c*(.72f+.28f*ss(0,9,p.y));}
+ if(m==MUD)c=c*(.84f+.3f*noise(V(p.x*.13f,p.z*.13f,seed)));return c;};}
+static auto pen_back(int team){Stage S=pen(team,-18);
+ auto map=[=](V p,bool){p=lay(p,team);Hit r{1e9f,0};F zk=(p.z-PEN_BACK)/(PEN_FRONT-PEN_BACK);
+  F l=mixf(-72,-104,zk),rr=mixf(HINGE,LATCH,zk),e=2.2f*noise(V(p.x*.16f,p.z*.16f,2));
+  F f=max(max(l-p.x,p.x-rr)*.9f,max(PEN_BACK+3-p.z,p.z-PEN_FRONT))+e;U(smax(max(f,-3-p.y),p.y-.8f-.5f*noise(V(p.x*.2f,p.z*.2f,5)),1)*.8f,MUD);
+  if(p.y<4&&f<2){F k=floorf(p.x/7),j=floorf(p.z/7);for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){F u=k+a,v=j+b;if(rnd(u+200,v+3)>.4f)continue;F an=rnd(u,v+40)*6.28f,L=2+2.2f*rnd(u+9,v);V c((u+.5f)*7+3*(rnd(u,v)-.5f),1.2f,(v+.5f)*7+3*(rnd(v,u)-.5f));
+   F zz=(c.z-PEN_BACK)/(PEN_FRONT-PEN_BACK);if(zz<.1f||zz>.95f||c.x<mixf(-72,-104,zz)+6||c.x>mixf(HINGE,LATCH,zz)-5)continue;V d(cosf(an)*L,0,sinf(an)*L);U(cap(p,c-d,c+d,.6f,.5f),STRAW);}}
+  F zb=PEN_BACK;for(int i=0;i<2;i++){F h=17+i*16;U(rail(p,V(-73,h,zb+2.6f),V(-18,h+(i?-.8f:.8f),zb+2.6f),2.9f,i),PRAIL);U(rail(p,V(-20,h,zb+2.6f),V(HINGE,h,zb+2.6f),2.9f,i+4),PRAIL);}
+  U(post(p,-19,zb,42,3.1f,2),PWOOD);
+  for(int e=0;e<2;e++){F x=e?HINGE:FAR-HINGE;U(post(p,x,zb,46,3.7f,.5f+e),PWOOD);U(postcap(p,x,zb,47,3.7f),PAINT);}
+  return r;};return scene(S,map,pen_wood(1));}
+static auto pen_front(int team){Stage S=pen(team,-18);
+ auto map=[=](V p,bool){p=lay(p,team);Hit r{1e9f,0};F z=PEN_FRONT;
+  for(int i=0;i<2;i++)for(int k=0;k<3;k++){F h=13+i*14,a=-104+k*56.7f;U(rail(p,V(a-1.5f,h+(rnd(k,i)-.5f)*2,z+2.8f),V(a+58.2f,h+(rnd(k,i+2)-.5f)*2,z+2.8f),2.9f,i*3+k),PRAIL);
+   U(ell(p-V(a+(k?0:1),h,z+4.6f),V(.9f,.9f,.7f)),PNAIL);}
+  for(int k=1;k<3;k++)U(post(p,-104+k*56.7f,z,36,3.3f,k+3),PWOOD);
+  for(int e=0;e<2;e++){F x=e?LATCH:FAR-LATCH;U(post(p,x,z,38,3.7f,.5f+e),PWOOD);U(postcap(p,x,z,39,3.7f),PAINT);}
+  return r;};return scene(S,map,pen_wood(2));}
+// The gate, `k` of the way from open to shut.
+static auto pen_gate(int team,F k){Stage S=pen(team,0);S.wx=(team?-1:1)*(HINGE+35)-45;S.W=90;
+ F an=k*GATE_SHUT*.0174533f,c=cosf(an),s=sinf(an);
+ auto map=[=](V p,bool){p=lay(p,team);Hit r{1e9f,0};V q=p-V(HINGE,0,PEN_BACK);q=V(q.x*c+q.z*s,q.y,-q.x*s+q.z*c);// along the gate, up, and out from it
+  for(int i=0;i<3;i++){F h=9+i*13.5f;F d=box(q-V(37,h,0),V(31,2.5f,1.5f),.9f)*.85f;U(d,i==2?PAINT:PRAIL);}
+  {V a(8,9,-1.8f),b(66,36,-1.8f);V dd=nrm(b-a),z=q-(a+b)*.5f;U(box(V(dot(z,dd),dot(z,V(-dd.y,dd.x,0)),z.z),V(31,2.1f,1.0f),.7f)*.85f,PRAIL);}
+  U(box(q-V(7.5f,22.5f,0),V(2.5f,17.5f,2.1f),.9f),PWOOD);U(box(q-V(67,22.5f,0),V(2.5f,17.5f,2.1f),.9f),PWOOD);
+  for(int i=0;i<2;i++)U(cap(q,V(2,11+i*23,0),V(8,11+i*23,0),1.3f,1.3f),PNAIL);
+  return r;};return scene(S,map,pen_wood(3));}
 int main(int c,char**v){start(c,v);
  SPRITE("barn")One("barn",1).add(barn(),3);
  SPRITE("station")One("station",1).add(station(),4);
@@ -107,4 +153,7 @@ int main(int c,char**v){start(c,v);
  SPRITE("ridge"){One s("ridge",4);for(int k=0;k<4;k++)s.add(ridge(k),4);}
  SPRITE("brace"){One s("brace",2);for(int metal=0;metal<2;metal++)for(int right=0;right<2;right++)s.add(brace(right,metal),4);}
  SPRITE("lantern")One("lantern",1).add(lantern(),4);
+ SPRITE("pen_back")for(int t=0;t<2;t++)One("pen_back_"+to_string(t),1).add(pen_back(t),4);
+ SPRITE("pen_front")for(int t=0;t<2;t++)One("pen_front_"+to_string(t),1).add(pen_front(t),4);
+ SPRITE("pen_gate")for(int t=0;t<2;t++){One s("pen_gate_"+to_string(t),4);for(int k=0;k<16;k++)s.add(pen_gate(t,k/15.f),3);}
  return finish();}

@@ -32,7 +32,7 @@ const GAIN := {
 	"beam_loop": -17.0, "deposit": -7.0,
 	"heist": -8.0, "upgrade": -9.0, "powerup": -8.0, "speed": -10.0, "probe": -9.0, "claim": -8.0,
 	"respawn_saucer": -12.0, "respawn_grey": -18.0, "ui_move": -16.0, "ui_click": -11.0,
-	"bull_snort": -6.0, "bull_charge": -6.0,
+	"bull_snort": -6.0, "bull_charge": -6.0, "gate": -5.0,
 	"go": -8.0, "win_map": -3.0, "win_match": -2.0,
 }
 

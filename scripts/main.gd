@@ -1264,6 +1264,9 @@ func _check_win() -> void:
 		if map_wins[sim.winner] >= maps_to_win:
 			match_winner = sim.winner
 		_sound.win(match_winner >= 0)
+		if sim.win_reason == Sim.Win.BULL:
+			_view.shut_gate(sim.winner)
+			_sound.play("gate", sim.bull.pos)
 	_win_ticks += 1
 	if match_winner >= 0 and _win_ticks > BACK_TO_LOBBY and role != Role.CLIENT:
 		end_match()
